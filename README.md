@@ -4,22 +4,85 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE) ![Skills](https://img.shields.io/badge/skills-183-blue) ![Claude Code](https://img.shields.io/badge/Claude_Code-compatible-orange)
 
-## Install all skills (one command)
+## Installation
+
+Install all 183 skills on **macOS**, **Linux** or **Windows** — pick your operating system below.
+
+### macOS
+
+**Option 1 — one command** (requires [Node.js](https://nodejs.org)):
 
 ```bash
 npx skills add muhaiminulhasananas-cloud/awesome-claude-code-skills
 ```
 
-Or clone and copy the skills manually into `~/.claude/skills`:
+**Option 2 — clone and install:**
 
 ```bash
 git clone https://github.com/muhaiminulhasananas-cloud/awesome-claude-code-skills.git
-cp -r awesome-claude-code-skills/skills/* ~/.claude/skills/
+cd awesome-claude-code-skills
+./install.sh
 ```
 
-Install a single skill by copying its folder: `cp -r skills/<skill-name> ~/.claude/skills/`
+Or copy manually:
 
-Or run `./install.sh` after cloning to copy all 183 skills (including their helper scripts) into `~/.claude/skills`.
+```bash
+mkdir -p ~/.claude/skills
+cp -r skills/* ~/.claude/skills/
+```
+
+### Linux
+
+**Option 1 — one command** (requires [Node.js](https://nodejs.org)):
+
+```bash
+npx skills add muhaiminulhasananas-cloud/awesome-claude-code-skills
+```
+
+**Option 2 — clone and install:**
+
+```bash
+git clone https://github.com/muhaiminulhasananas-cloud/awesome-claude-code-skills.git
+cd awesome-claude-code-skills
+./install.sh
+```
+
+Or copy manually:
+
+```bash
+mkdir -p ~/.claude/skills
+cp -r skills/* ~/.claude/skills/
+```
+
+### Windows
+
+**Option 1 — one command** (requires [Node.js](https://nodejs.org); run in PowerShell or Command Prompt):
+
+```powershell
+npx skills add muhaiminulhasananas-cloud/awesome-claude-code-skills
+```
+
+**Option 2 — clone and copy** (PowerShell):
+
+```powershell
+git clone https://github.com/muhaiminulhasananas-cloud/awesome-claude-code-skills.git
+cd awesome-claude-code-skills
+New-Item -ItemType Directory -Force $HOME\.claude\skills
+Copy-Item -Recurse skills\* $HOME\.claude\skills\
+```
+
+> Note: `./install.sh` is a Unix shell script — on Windows it only runs inside **Git Bash** or **WSL**. In plain PowerShell, use the `Copy-Item` commands above instead.
+
+### Install a single skill
+
+Copy just that skill's folder into your skills directory:
+
+- macOS / Linux: `cp -r skills/<skill-name> ~/.claude/skills/`
+- Windows (PowerShell): `Copy-Item -Recurse skills\<skill-name> $HOME\.claude\skills\`
+
+### Verify the installation
+
+Restart Claude Code (or your AI coding agent), then ask it to list its available skills — you should see the 183 skills from this library. If a skill does not appear, check that its folder (containing `SKILL.md`) sits directly inside `~/.claude/skills/` on macOS/Linux, or `$HOME\.claude\skills\` on Windows.
 
 ## What are Agent Skills?
 
