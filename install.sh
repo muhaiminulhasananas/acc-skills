@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Install all skills from awesome-claude-code-skills into ~/.claude/skills
+# Install all skills from acc-skills (Awesome Claude Code Skills) into ~/.claude/skills
 set -e
 DEST="${CLAUDE_SKILLS_DIR:-$HOME/.claude/skills}"
 SRC="$(cd "$(dirname "$0")" && pwd)/skills"

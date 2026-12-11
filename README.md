@@ -7,8 +7,8 @@
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"></a>
   <img src="https://img.shields.io/badge/skills-512-blue" alt="512 skills">
-  <img src="https://img.shields.io/github/stars/muhaiminulhasananas/awesome-claude-code-skills?style=flat" alt="GitHub stars">
-  <img src="https://img.shields.io/github/forks/muhaiminulhasananas/awesome-claude-code-skills?style=flat" alt="GitHub forks">
+  <img src="https://img.shields.io/github/stars/muhaiminulhasananas/acc-skills?style=flat" alt="GitHub stars">
+  <img src="https://img.shields.io/github/forks/muhaiminulhasananas/acc-skills?style=flat" alt="GitHub forks">
   <img src="https://img.shields.io/badge/Claude_Code-compatible-orange" alt="Claude Code compatible">
   <img src="https://img.shields.io/badge/Open_Source-free-brightgreen" alt="Open Source">
 </p>
@@ -37,14 +37,14 @@ Install all 512 skills on **macOS**, **Linux** or **Windows** — pick your oper
 **Option 1 — one command** (requires [Node.js](https://nodejs.org)):
 
 ```bash
-npx skills add muhaiminulhasananas/awesome-claude-code-skills
+npx skills add muhaiminulhasananas/acc-skills
 ```
 
 **Option 2 — clone and install:**
 
 ```bash
-git clone https://github.com/muhaiminulhasananas/awesome-claude-code-skills.git
-cd awesome-claude-code-skills
+git clone https://github.com/muhaiminulhasananas/acc-skills.git
+cd acc-skills
 ./install.sh
 ```
 
@@ -60,14 +60,14 @@ cp -r skills/* ~/.claude/skills/
 **Option 1 — one command** (requires [Node.js](https://nodejs.org)):
 
 ```bash
-npx skills add muhaiminulhasananas/awesome-claude-code-skills
+npx skills add muhaiminulhasananas/acc-skills
 ```
 
 **Option 2 — clone and install:**
 
 ```bash
-git clone https://github.com/muhaiminulhasananas/awesome-claude-code-skills.git
-cd awesome-claude-code-skills
+git clone https://github.com/muhaiminulhasananas/acc-skills.git
+cd acc-skills
 ./install.sh
 ```
 
@@ -83,14 +83,14 @@ cp -r skills/* ~/.claude/skills/
 **Option 1 — one command** (requires [Node.js](https://nodejs.org); run in PowerShell or Command Prompt):
 
 ```powershell
-npx skills add muhaiminulhasananas/awesome-claude-code-skills
+npx skills add muhaiminulhasananas/acc-skills
 ```
 
 **Option 2 — clone and copy** (PowerShell):
 
 ```powershell
-git clone https://github.com/muhaiminulhasananas/awesome-claude-code-skills.git
-cd awesome-claude-code-skills
+git clone https://github.com/muhaiminulhasananas/acc-skills.git
+cd acc-skills
 New-Item -ItemType Directory -Force $HOME\.claude\skills
 Copy-Item -Recurse skills\* $HOME\.claude\skills\
 ```
