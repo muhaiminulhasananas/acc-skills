@@ -1,95 +1,63 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 320" width="1280" height="320" role="img" aria-labelledby="title desc">
-  <title id="title">SkillForge</title>
-  <desc id="desc">512 production-ready AI agent skills for Claude Code and AI coding agents. One command install, MIT, Open Source.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 360" width="1280" height="360" role="img" aria-labelledby="title desc">
+  <title id="title">SkillForge — ACC Skills</title>
+  <desc id="desc">SkillForge (ACC Skills): 512 production-ready AI agent skills for Claude Code and AI coding agents. One-command install, MIT open source.</desc>
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#050914"/>
-      <stop offset="0.45" stop-color="#0a1428"/>
-      <stop offset="0.78" stop-color="#0d1b36"/>
-      <stop offset="1" stop-color="#03060d"/>
+      <stop offset="0" stop-color="#04060f"/>
+      <stop offset="0.42" stop-color="#0a1226"/>
+      <stop offset="0.75" stop-color="#0d1834"/>
+      <stop offset="1" stop-color="#03050c"/>
     </linearGradient>
     <linearGradient id="gold" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#b8860b"/>
-      <stop offset="0.35" stop-color="#f5c451"/>
-      <stop offset="0.65" stop-color="#ffe9a8"/>
-      <stop offset="1" stop-color="#d4a017"/>
+      <stop offset="0" stop-color="#c9930a"/>
+      <stop offset="0.38" stop-color="#f6c453"/>
+      <stop offset="0.68" stop-color="#ffedb3"/>
+      <stop offset="1" stop-color="#e0aa1e"/>
     </linearGradient>
-    <linearGradient id="line" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#f5c451" stop-opacity="0"/>
-      <stop offset="0.5" stop-color="#f5c451"/>
-      <stop offset="1" stop-color="#ff6b5a" stop-opacity="0"/>
+    <linearGradient id="sheen" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#f6c453" stop-opacity="0.85"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
     </linearGradient>
     <radialGradient id="glowGold" cx="0.5" cy="0.5" r="0.5">
-      <stop offset="0" stop-color="#f5c451" stop-opacity="0.28"/>
-      <stop offset="1" stop-color="#f5c451" stop-opacity="0"/>
+      <stop offset="0" stop-color="#f6c453" stop-opacity="0.30"/>
+      <stop offset="0.55" stop-color="#f6c453" stop-opacity="0.10"/>
+      <stop offset="1" stop-color="#f6c453" stop-opacity="0"/>
     </radialGradient>
-    <radialGradient id="glowCoral" cx="0.5" cy="0.5" r="0.5">
-      <stop offset="0" stop-color="#ff6b5a" stop-opacity="0.20"/>
-      <stop offset="1" stop-color="#ff6b5a" stop-opacity="0"/>
+    <radialGradient id="glowBlue" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#3b6fe0" stop-opacity="0.26"/>
+      <stop offset="1" stop-color="#3b6fe0" stop-opacity="0"/>
     </radialGradient>
-    <pattern id="dots" width="28" height="28" patternUnits="userSpaceOnUse">
-      <circle cx="1.5" cy="1.5" r="1.5" fill="#ffffff" opacity="0.07"/>
+    <pattern id="dots" width="34" height="34" patternUnits="userSpaceOnUse">
+      <circle cx="1.6" cy="1.6" r="1.6" fill="#ffffff" fill-opacity="0.05"/>
     </pattern>
-    <clipPath id="clip"><rect width="1280" height="320" rx="0"/></clipPath>
   </defs>
-
-  <g clip-path="url(#clip)" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
-    <rect width="1280" height="320" fill="url(#bg)"/>
-    <rect width="1280" height="320" fill="url(#dots)"/>
-
-    <!-- ambient glows -->
-    <ellipse cx="180" cy="40" rx="340" ry="190" fill="url(#glowGold)"/>
-    <ellipse cx="1130" cy="300" rx="360" ry="200" fill="url(#glowCoral)"/>
-    <ellipse cx="640" cy="165" rx="430" ry="150" fill="url(#glowGold)" opacity="0.45"/>
-
-    <!-- decorative geometry -->
-    <g fill="none" stroke="#f5c451" stroke-opacity="0.16">
-      <circle cx="1165" cy="58" r="92"/>
-      <circle cx="1165" cy="58" r="62" stroke-opacity="0.10"/>
-      <circle cx="105" cy="278" r="78"/>
-      <circle cx="105" cy="278" r="48" stroke-opacity="0.10"/>
-      <path d="M0 252 L210 320 M1070 0 L1280 78" stroke-opacity="0.12"/>
-    </g>
-    <g fill="#f5c451">
-      <circle cx="150" cy="62" r="3" opacity="0.9"/><circle cx="212" cy="98" r="2" opacity="0.55"/>
-      <circle cx="96" cy="150" r="2.5" opacity="0.7"/><circle cx="1088" cy="210" r="3" opacity="0.85"/>
-      <circle cx="1148" cy="150" r="2" opacity="0.55"/><circle cx="1022" cy="84" r="2.5" opacity="0.7"/>
-      <circle cx="320" cy="48" r="2" opacity="0.45"/><circle cx="960" cy="272" r="2" opacity="0.45"/>
-    </g>
-    <g fill="#ff6b5a">
-      <circle cx="252" cy="252" r="2.5" opacity="0.8"/><circle cx="1038" cy="262" r="2.5" opacity="0.8"/>
-      <circle cx="1178" cy="112" r="2" opacity="0.65"/><circle cx="72" cy="92" r="2" opacity="0.65"/>
-    </g>
-    <!-- corner brackets -->
-    <g fill="none" stroke="url(#gold)" stroke-width="2.5" stroke-linecap="round" opacity="0.9">
-      <path d="M28 52 V28 H52"/><path d="M1228 28 H1252 V52"/>
-      <path d="M1252 268 V292 H1228"/><path d="M52 292 H28 V268"/>
-    </g>
-
-    <!-- eyebrow badge -->
-    <g text-anchor="middle">
-      <rect x="525" y="42" width="230" height="30" rx="15" fill="#f5c451" fill-opacity="0.10" stroke="#f5c451" stroke-opacity="0.45"/>
-      <circle cx="558" cy="57" r="4" fill="#f5c451"/>
-      <text x="652" y="62" font-size="13" font-weight="700" letter-spacing="3.5" fill="#f5c451">SKILL.MD LIBRARY</text>
-    </g>
-
-    <!-- title -->
-    <text x="640" y="142" text-anchor="middle" font-size="84" font-weight="800" letter-spacing="-1" fill="#ffffff">Skill<tspan fill="url(#gold)">Forge</tspan></text>
-
-    <!-- divider -->
-    <rect x="440" y="162" width="400" height="2.5" rx="1.25" fill="url(#line)"/>
-    <path d="M640 155 l7 8.5 -7 8.5 -7 -8.5 Z" fill="#f5c451"/>
-
-    <!-- subtitle -->
-    <text x="640" y="202" text-anchor="middle" font-size="24" font-weight="500" fill="#cbd5e1">512 production-ready AI agent skills for Claude Code &amp; AI coding agents</text>
-
-    <!-- tagline pill -->
-    <g text-anchor="middle">
-      <rect x="462" y="226" width="356" height="36" rx="18" fill="#ffffff" fill-opacity="0.06" stroke="#ffffff" stroke-opacity="0.18"/>
-      <text x="640" y="249" font-size="15" font-weight="600" letter-spacing="0.4" fill="#e2e8f0">One command install <tspan fill="#f5c451">·</tspan> MIT <tspan fill="#ff6b5a">·</tspan> Open Source</text>
-    </g>
-
-    <!-- author -->
-    <text x="640" y="292" text-anchor="middle" font-size="13" font-weight="500" letter-spacing="1.6" fill="#94a3b8">BY MUHAIMINUL HASAN ANAS</text>
+  <rect width="1280" height="360" fill="url(#bg)"/>
+  <rect width="1280" height="360" fill="url(#dots)"/>
+  <ellipse cx="1055" cy="30" rx="430" ry="250" fill="url(#glowGold)"/>
+  <ellipse cx="140" cy="360" rx="460" ry="260" fill="url(#glowBlue)"/>
+  <ellipse cx="640" cy="392" rx="520" ry="130" fill="url(#glowGold)" opacity="0.55"/>
+  <rect x="18" y="18" width="1244" height="324" rx="20" fill="none" stroke="#f6c453" stroke-opacity="0.28" stroke-width="1.4"/>
+  <rect x="25" y="25" width="1230" height="310" rx="16" fill="none" stroke="#ffffff" stroke-opacity="0.06"/>
+  <g transform="translate(640,74)">
+    <polygon points="0,-34 29,-17 29,17 0,34 -29,17 -29,-17" fill="#0b152c" stroke="url(#gold)" stroke-width="2.2"/>
+    <polygon points="0,-25 22,-12.5 22,12.5 0,25 -22,12.5 -22,-12.5" fill="none" stroke="#f6c453" stroke-opacity="0.25"/>
+    <path d="M -11 10 L 0 -13 L 11 10 L 4.5 10 L 0 -1 L -4.5 10 Z" fill="url(#gold)"/>
+    <circle cx="0" cy="16.5" r="2.6" fill="#ffedb3"/>
+  </g>
+  <g font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif">
+    <rect x="442" y="122" width="396" height="30" rx="15" fill="#f6c453" fill-opacity="0.08" stroke="#f6c453" stroke-opacity="0.45"/>
+    <text x="640" y="142" text-anchor="middle" font-size="13.5" font-weight="700" letter-spacing="3.2" fill="#f6c453">ACC SKILLS · AWESOME CLAUDE CODE</text>
+  </g>
+  <text x="640" y="222" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="82" font-weight="800" letter-spacing="-1.5"><tspan fill="#ffffff">Skill</tspan><tspan fill="url(#gold)">Forge</tspan></text>
+  <rect x="470" y="238" width="340" height="2" rx="1" fill="url(#sheen)"/>
+  <text x="640" y="272" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="20.5" fill="#c9d4ea">512 production-ready AI agent skills for Claude Code &amp; AI coding agents</text>
+  <g font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="600">
+    <rect x="372" y="292" width="176" height="32" rx="16" fill="#ffffff" fill-opacity="0.05" stroke="#ffffff" stroke-opacity="0.16"/>
+    <text x="460" y="313" text-anchor="middle" fill="#e8eefb">One-command install</text>
+    <rect x="562" y="292" width="156" height="32" rx="16" fill="#ffffff" fill-opacity="0.05" stroke="#ffffff" stroke-opacity="0.16"/>
+    <text x="640" y="313" text-anchor="middle" fill="#e8eefb">MIT · Open Source</text>
+    <rect x="732" y="292" width="176" height="32" rx="16" fill="#ffffff" fill-opacity="0.05" stroke="#ffffff" stroke-opacity="0.16"/>
+    <text x="820" y="313" text-anchor="middle" fill="#e8eefb">macOS · Linux · Windows</text>
   </g>
 </svg>
