@@ -115,22 +115,6 @@ plan -> test -> implement -> review -> verify -> remember -> improve
 6. **Remember** — save decisions and lessons where the next session finds them.
 7. **Improve** — fix weak skills while the lesson is fresh; turn repeated wins into skills.
 
-## The core loop — how to use this library
-
-Start every non-trivial task with [`agent-core-workflow`](skills/agent-core-workflow/SKILL.md):
-
-```
-plan -> test -> implement -> review -> verify -> remember -> improve
-```
-
-1. **Plan** — restate the goal, split the task, pick the most specific skill per part.
-2. **Test** — define how success will be proven before building anything.
-3. **Implement** — smallest working version first, identifiers copied from source.
-4. **Review** — re-read as a hostile reviewer: facts, links, edge cases, security, leaks.
-5. **Verify** — run the proof and read the result back from the real target.
-6. **Remember** — save decisions and lessons where the next session finds them.
-7. **Improve** — fix weak skills while the lesson is fresh; turn repeated wins into skills.
-
 ## What are Agent Skills?
 
 Agent Skills are reusable instruction packs (`SKILL.md` files) that teach an AI agent how to do a job properly — the workflow, the quality bar, the pitfalls and the verification steps. Drop a skill folder into your agent's skills directory and the agent loads it when a matching task arrives. Each skill here is self-contained: a main `SKILL.md`, focused sub-skills for each phase, and reference files where needed.
