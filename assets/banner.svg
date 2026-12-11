@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 360" width="1280" height="360" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 420" width="1280" height="420" role="img" aria-labelledby="title desc">
   <title id="title">SkillForge — ACC Skills</title>
-  <desc id="desc">SkillForge (ACC Skills): 512 production-ready AI agent skills for Claude Code and AI coding agents. One-command install, MIT open source.</desc>
+  <desc id="desc">SkillForge (ACC Skills): 512 production-ready AI agent skills for Claude Code and AI coding agents. Install all with one command. MIT open source.</desc>
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#04060f"/>
@@ -32,32 +32,49 @@
       <circle cx="1.6" cy="1.6" r="1.6" fill="#ffffff" fill-opacity="0.05"/>
     </pattern>
   </defs>
-  <rect width="1280" height="360" fill="url(#bg)"/>
-  <rect width="1280" height="360" fill="url(#dots)"/>
-  <ellipse cx="1055" cy="30" rx="430" ry="250" fill="url(#glowGold)"/>
-  <ellipse cx="140" cy="360" rx="460" ry="260" fill="url(#glowBlue)"/>
-  <ellipse cx="640" cy="392" rx="520" ry="130" fill="url(#glowGold)" opacity="0.55"/>
-  <rect x="18" y="18" width="1244" height="324" rx="20" fill="none" stroke="#f6c453" stroke-opacity="0.28" stroke-width="1.4"/>
-  <rect x="25" y="25" width="1230" height="310" rx="16" fill="none" stroke="#ffffff" stroke-opacity="0.06"/>
-  <g transform="translate(640,74)">
+  <rect width="1280" height="420" fill="url(#bg)"/>
+  <rect width="1280" height="420" fill="url(#dots)"/>
+  <ellipse cx="1060" cy="20" rx="440" ry="260" fill="url(#glowGold)"/>
+  <ellipse cx="130" cy="420" rx="470" ry="270" fill="url(#glowBlue)"/>
+  <ellipse cx="640" cy="455" rx="540" ry="140" fill="url(#glowGold)" opacity="0.5"/>
+  <rect x="18" y="18" width="1244" height="384" rx="20" fill="none" stroke="#f6c453" stroke-opacity="0.28" stroke-width="1.4"/>
+  <rect x="25" y="25" width="1230" height="370" rx="16" fill="none" stroke="#ffffff" stroke-opacity="0.06"/>
+
+  <!-- logo mark + eyebrow -->
+  <g transform="translate(640,72)">
     <polygon points="0,-34 29,-17 29,17 0,34 -29,17 -29,-17" fill="#0b152c" stroke="url(#gold)" stroke-width="2.2"/>
     <polygon points="0,-25 22,-12.5 22,12.5 0,25 -22,12.5 -22,-12.5" fill="none" stroke="#f6c453" stroke-opacity="0.25"/>
     <path d="M -11 10 L 0 -13 L 11 10 L 4.5 10 L 0 -1 L -4.5 10 Z" fill="url(#gold)"/>
     <circle cx="0" cy="16.5" r="2.6" fill="#ffedb3"/>
   </g>
   <g font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif">
-    <rect x="442" y="122" width="396" height="30" rx="15" fill="#f6c453" fill-opacity="0.08" stroke="#f6c453" stroke-opacity="0.45"/>
-    <text x="640" y="142" text-anchor="middle" font-size="13.5" font-weight="700" letter-spacing="3.2" fill="#f6c453">ACC SKILLS · AWESOME CLAUDE CODE</text>
+    <rect x="442" y="120" width="396" height="30" rx="15" fill="#f6c453" fill-opacity="0.08" stroke="#f6c453" stroke-opacity="0.45"/>
+    <text x="640" y="140" text-anchor="middle" font-size="13.5" font-weight="700" letter-spacing="3.2" fill="#f6c453">ACC SKILLS · AWESOME CLAUDE CODE</text>
   </g>
-  <text x="640" y="222" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="82" font-weight="800" letter-spacing="-1.5"><tspan fill="#ffffff">Skill</tspan><tspan fill="url(#gold)">Forge</tspan></text>
+
+  <!-- wordmark -->
+  <text x="640" y="222" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="84" font-weight="800" letter-spacing="-1.5"><tspan fill="#ffffff">Skill</tspan><tspan fill="url(#gold)">Forge</tspan></text>
   <rect x="470" y="238" width="340" height="2" rx="1" fill="url(#sheen)"/>
   <text x="640" y="272" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="20.5" fill="#c9d4ea">512 production-ready AI agent skills for Claude Code &amp; AI coding agents</text>
-  <g font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="600">
-    <rect x="372" y="292" width="176" height="32" rx="16" fill="#ffffff" fill-opacity="0.05" stroke="#ffffff" stroke-opacity="0.16"/>
-    <text x="460" y="313" text-anchor="middle" fill="#e8eefb">One-command install</text>
-    <rect x="562" y="292" width="156" height="32" rx="16" fill="#ffffff" fill-opacity="0.05" stroke="#ffffff" stroke-opacity="0.16"/>
-    <text x="640" y="313" text-anchor="middle" fill="#e8eefb">MIT · Open Source</text>
-    <rect x="732" y="292" width="176" height="32" rx="16" fill="#ffffff" fill-opacity="0.05" stroke="#ffffff" stroke-opacity="0.16"/>
-    <text x="820" y="313" text-anchor="middle" fill="#e8eefb">macOS · Linux · Windows</text>
+
+  <!-- stats row -->
+  <g font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" text-anchor="middle">
+    <text x="470" y="318" font-size="27" font-weight="800" fill="#ffffff">512</text>
+    <text x="470" y="340" font-size="11.5" font-weight="700" letter-spacing="2.4" fill="#8fa3c4">SKILLS</text>
+    <line x1="565" y1="296" x2="565" y2="340" stroke="#ffffff" stroke-opacity="0.14"/>
+    <text x="640" y="318" font-size="27" font-weight="800" fill="#ffffff">1</text>
+    <text x="640" y="340" font-size="11.5" font-weight="700" letter-spacing="2.4" fill="#8fa3c4">COMMAND</text>
+    <line x1="715" y1="296" x2="715" y2="340" stroke="#ffffff" stroke-opacity="0.14"/>
+    <text x="810" y="318" font-size="27" font-weight="800" fill="url(#gold)">MIT</text>
+    <text x="810" y="340" font-size="11.5" font-weight="700" letter-spacing="2.4" fill="#8fa3c4">OPEN SOURCE</text>
+  </g>
+
+  <!-- install command bar -->
+  <g>
+    <rect x="340" y="358" width="600" height="36" rx="10" fill="#02040a" fill-opacity="0.72" stroke="#f6c453" stroke-opacity="0.35"/>
+    <circle cx="366" cy="376" r="4.5" fill="#ff5f57"/>
+    <circle cx="384" cy="376" r="4.5" fill="#febc2e"/>
+    <circle cx="402" cy="376" r="4.5" fill="#28c840"/>
+    <text x="662" y="381" text-anchor="middle" font-family="'SF Mono', Consolas, 'Courier New', monospace" font-size="13" fill="#e8eefb"><tspan fill="#f6c453">$</tspan> npx skills add muhaiminulhasananas/awesome-claude-code-skills</text>
   </g>
 </svg>

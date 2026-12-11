@@ -1,12 +1,21 @@
 <p align="center">
-  <img src="assets/banner.svg" alt="SkillForge" width="100%">
+  <img src="assets/banner.svg" alt="SkillForge — ACC Skills" width="100%">
+</p>
+
+<p align="center"><strong>The awesome collection of 512 Claude Code &amp; AI agent skills — install them all with one command.</strong></p>
+
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"></a>
+  <img src="https://img.shields.io/badge/skills-512-blue" alt="512 skills">
+  <img src="https://img.shields.io/github/stars/muhaiminulhasananas/awesome-claude-code-skills?style=flat" alt="GitHub stars">
+  <img src="https://img.shields.io/github/forks/muhaiminulhasananas/awesome-claude-code-skills?style=flat" alt="GitHub forks">
+  <img src="https://img.shields.io/badge/Claude_Code-compatible-orange" alt="Claude Code compatible">
+  <img src="https://img.shields.io/badge/Open_Source-free-brightgreen" alt="Open Source">
 </p>
 
 # SkillForge (ACC Skills) — 512 Free AI Agent Skills (SKILL.md) for Claude Code & AI Coding Agents
 
 > **Install 512 production-ready AI agent skills with one command.** A free, open-source library of `SKILL.md` skills for Claude Code, Claude AI, Cursor, Codex, Gemini CLI and other AI coding agents — coding, debugging, code review, deep research, prompt engineering, video editing, YouTube automation, SEO, marketing, documents, data analysis, business, design and exam preparation.
-
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE) ![Skills](https://img.shields.io/badge/skills-512-blue) ![Claude Code](https://img.shields.io/badge/Claude_Code-compatible-orange) ![Open Source](https://img.shields.io/badge/Open_Source-free-brightgreen)
 
 ## Why SkillForge
 
