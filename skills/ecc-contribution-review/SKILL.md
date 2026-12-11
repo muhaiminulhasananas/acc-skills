@@ -1,67 +1,29 @@
 ---
 name: ecc-contribution-review
-description: Prepare an ECC skill contribution for review by organizing repository, install-surface, cross-harness, validation, security, and commit observations into a local proposal. Use when preparing a skill contribution for review.
-metadata:
-  origin: ECC
+description: Prepare a contribution to a shared skill library for maintainer review — verify the change is bounded and canonical, check install/catalog coverage, cross-harness consistency, validation and security evidence, and assemble a review packet that never overclaims. Use when preparing a skill contribution for review.
 ---
 
-# ECC Skill Contribution Review Packet
+# Skill Library Contribution Review
 
-Use this workflow to prepare skill contribution observations for maintainer review.
-This version supports `changeKind: "skill"` with canonical source under `skills/`.
-It compiles supplied observations; it does not independently inspect Git,
-files, CI, test results, coverage, or referenced evidence. Treat every imported
-claim as unverified until a reviewer checks its evidence.
+A contribution packet exists so a maintainer can decide quickly and trust what they're reading. Its cardinal rule: **compile observations, never fabricate verification.** Every claim points at evidence a reviewer can re-check; anything unchecked is labelled unchecked.
 
 ## Workflow
 
-1. Start from the active ECC checkout. Record the branch, base and head, package
-   lock, install manifests, catalog generator, skill placement policy, and a
-   checkpoint.
-2. Identify the canonical source under `skills/` for curated workflows. Keep
-   generated, learned, and imported content outside shipped sources.
-3. Record the change intent, artifact graph, install coverage, harness copies,
-   catalog and registry counts, test phases, coverage, security review,
-   budgets, and commit proposal with evidence references.
-4. Run the required validators and tests separately. Record exact commands,
-   results, and evidence. The compiler does not execute them.
-5. Copy the template, then edit the copy to replace every placeholder with
-   current observations and references to evidence you gathered. The template
-   is intentionally incomplete and must not be treated as an observation.
-   After editing it, compile the packet:
+1. **Anchor the change.** Record repo, branch, base/head commits, and the canonical source path (e.g. `skills/<name>/SKILL.md`). Generated, imported, or learned content does not belong in shipped sources — flag it if present.
+2. **Bound the scope.** One skill (or one coherent change) per packet. List every file touched and why; unrelated edits, drive-by reformatting, and unnecessary command shims get split out or justified.
+3. **Check the surfaces.** Wherever the library publishes the skill — catalog/index, install manifests/profiles, per-harness copies (Claude/Codex/Cursor/etc.) — confirm the new/changed skill appears consistently, counts reconcile, and copies haven't drifted. Intentional exclusions are listed with reasons.
+4. **Run validators and tests separately, then record them.** Exact commands, results, and where output lives. The packet records evidence; it does not execute or invent it. Failing or unrun checks are stated as such.
+5. **Security review.** Read every script/hook in the contribution before recommending it: what it executes, what it reads, network calls, credential handling, prompt-injection surface in skill text (instructions that would make an agent exfiltrate data or bypass safeguards). No personal data, secrets, or unsafe instructions ship.
+6. **Assemble the packet** from `templates/review-packet.md`: intent, scope, surfaces, evidence, security notes, risks, and a conventional-commit proposal. `scripts/check_packet.py` verifies the packet has no unfilled placeholders and required sections — structural completeness only, never approval.
+7. **Reviewer decision stays human.** Packet status is at most "ready for review". Contradictions between claims and evidence reject the packet back to the contributor; missing evidence requests review, not assumption.
 
-   ```bash
-   mkdir -p .memory-kit
-   cp skills/ecc-contribution-review/templates/contribution-review-observation.json \
-     .memory-kit/contribution-review-observation.json
-   python3 skills/ecc-contribution-review/scripts/compile_contribution_review.py \
-     .memory-kit/contribution-review-observation.json \
-     --output .memory-kit/ecc-contribution-review.json
-   ```
+## Quality bar
 
-   `--output` writes a new capsule file in the existing parent directory and
-   refuses to overwrite any existing path. The compiler does not create
-   directories, modify source files, run tests, update catalogs, commit, push,
-   or open a pull request. Exit code 0 means a packet was emitted without
-   reported faults or contradictions; review is still required. Exit code 2
-   means validation faults, contradictions, or an input/output error. A
-   diagnostic packet may still be emitted with exit code 2. Inspect the packet
-   and stderr; the exit code alone does not establish whether output exists.
+- Skill text is original or properly licensed, trigger description accurate, workflow verifiable, pitfalls honest.
+- No claim in the packet lacks an evidence reference or an explicit "not checked".
+- Counts (catalog, manifests, harness copies) reconciled numerically, not eyeballed.
+- Recompile/re-verify after any change to head, manifests, or evidence — stale packets mislead.
 
-6. Review every reported contradiction and semantic page fault. The compiler
-   returns `require_review` for structurally valid input and never approves a
-   contribution. It does not prove that supplied claims are true or CI passed.
-7. Recompile after changes to HEAD, policy, manifests, catalog, adapters, tests,
-   coverage, security findings, or review evidence.
+## Pitfalls
 
-## Local Contract
-
-The packet describes source ownership, generated-root exclusion, install
-coverage, normalized harness identity, catalog reconciliation, TDD claims,
-security review, validation gates, and a conventional-commit proposal. Runner
-proposals are typed argument arrays and remain unexecuted. All generated
-authority and external effects remain false.
-
-See [the workflow](docs/WORKFLOW.md), [the design](docs/DESIGN.md), and [the
-contract](references/contribution-review-contract.md). The JSON input is an
-illustrative fixture, not a current repository observation.
+Packet asserting CI passed when it merely describes CI · generated files committed as source · harness copies drifting from canonical · security review skipped because "it's just markdown" (skill text is instructions to an agent — review it as code) · scope creep smuggled under a small title.

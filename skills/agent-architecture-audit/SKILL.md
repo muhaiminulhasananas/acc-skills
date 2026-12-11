@@ -1,257 +1,168 @@
 ---
 name: agent-architecture-audit
-description: Full-stack diagnostic for agent and LLM applications. Audits the 12-layer agent stack for wrapper regression, memory pollution, tool discipline failures, hidden repair loops, and rendering corruption. Produces severity-ranked findings with code-first fixes. Essential for developers building agent applications, autonomous loops, or any LLM-powered feature. Use when an agent or LLM feature misbehaves and the failing layer is unknown, or before shipping an agent stack.
-metadata:
-  origin: oh-my-agent-check
-tools: Read, Write, Edit, Bash, Grep, Glob
+description: Diagnose why an LLM agent system misbehaves by auditing every layer between the model and the user — prompts, history, memory, retrieval, tool routing and execution, output shaping, rendering, and hidden retry or repair passes. Use when the same model works in isolation but degrades inside your wrapper, tools are skipped or faked, stale context leaks between sessions, or output changes between generation and delivery.
 ---
 
 # Agent Architecture Audit
 
-A diagnostic workflow for agent systems that hide failures behind wrapper layers, stale memory, retry loops, or transport/rendering mutations.
+When an agent "gets worse", the model is rarely the first suspect. Between
+the model and the user sits a stack of your own machinery — prompt assembly,
+history replay, memory retrieval, summarizers, tool routers, formatters,
+fallbacks — and any layer can silently corrupt a good answer. This audit
+finds which layer is lying, with evidence, before you change anything.
 
-## When to Activate
+## The Prime Rule
 
-**MANDATORY for:**
-- Releasing any agent or LLM-powered application to production
-- Shipping features with tool calling, memory, or multi-step workflows
-- Agent behavior degrades after adding wrapper layers
-- User reports "the agent is getting worse" or "tools are flaky"
-- Same model works in playground but breaks inside your wrapper
-- Debugging agent behavior for more than 15 minutes without finding root cause
+**Falsify the wrapper before blaming the model.** Run the failing prompt
+against the bare model (playground or direct API). If it answers correctly
+there and wrongly in your system, your stack introduced the defect. If it
+fails in both places, you have a model/prompt problem, not an architecture
+problem — stop auditing layers and fix the prompt or model choice.
 
-**Especially critical when:**
-- You've added new prompt layers, tool definitions, or memory systems
-- Different agents in your system behave inconsistently
-- The model was fine yesterday but is hallucinating today
-- You suspect hidden repair/retry loops silently mutating responses
+## Map the Stack You Actually Have
 
-**Do not use for:**
-- General code debugging — use `agent-introspection-debugging`
-- Code review — use language-specific reviewer agents
-- Security scanning — use `security-review` or `security-review/scan`
-- Agent performance benchmarking — use `agent-eval`
-- Writing new features — use the appropriate workflow skill
+Draw the real pipeline from code, not from the design doc. Typical layers,
+in the order data flows:
 
-## The 12-Layer Stack
+1. **System prompt assembly** — static text plus injected rules, personas,
+   tool descriptions. Watch for contradictions and bloat.
+2. **Session history** — what prior turns are replayed, trimmed, or edited.
+3. **Long-term memory / retrieval** — what is recalled, how it is ranked,
+   who can write to it.
+4. **Compaction / distillation** — summaries that re-enter later as if they
+   were facts.
+5. **Tool selection** — how the model (or router) picks tools; what happens
+   when it picks none.
+6. **Tool execution** — whether calls really run, with what arguments,
+   timeouts, and validation.
+7. **Tool-result interpretation** — how results are truncated, wrapped, or
+   re-injected into context.
+8. **Answer shaping** — format enforcement, post-processing, "polish" passes.
+9. **Transport / rendering** — streaming, markdown/JSON parsing, UI mutation.
+10. **Hidden passes** — retries, repair agents, fallback models, auto-fix
+    loops that run a second LLM call nobody documented.
+11. **Persistence** — cached artifacts, expired state reused as live evidence.
 
-Every agent system has these layers. Any of them can corrupt the answer:
+Mark which layers exist in this system. Layers that "shouldn't exist" but do
+(especially #10) are prime suspects.
 
-| # | Layer | What Goes Wrong |
-|---|-------|----------------|
-| 1 | System prompt | Conflicting instructions, instruction bloat |
-| 2 | Session history | Stale context injection from previous turns |
-| 3 | Long-term memory | Pollution across sessions, old topics in new conversations |
-| 4 | Distillation | Compressed artifacts re-entering as pseudo-facts |
-| 5 | Active recall | Redundant re-summary layers wasting context |
-| 6 | Tool selection | Wrong tool routing, model skips required tools |
-| 7 | Tool execution | Hallucinated execution — claims to call but doesn't |
-| 8 | Tool interpretation | Misread or ignored tool output |
-| 9 | Answer shaping | Format corruption in final response |
-| 10 | Platform rendering | Transport-layer mutation (UI, API, CLI mutates valid answers) |
-| 11 | Hidden repair loops | Silent fallback/retry agents running second LLM pass |
-| 12 | Persistence | Expired state or cached artifacts reused as live evidence |
+## Evidence Collection
 
-## Common Failure Patterns
+Read code and logs, in this order:
 
-### 1. Wrapper Regression
-
-The base model produces correct answers, but the wrapper layers make it worse.
-
-**Symptoms:**
-- Model works fine in playground or direct API call, breaks in your agent
-- Added a new prompt layer, existing behavior degraded
-- Agent sounds confident but is confidently wrong
-- "It was working before the last update"
-
-### 2. Memory Contamination
-
-Old topics leak into new conversations through history, memory retrieval, or distillation.
-
-**Symptoms:**
-- Agent brings up unrelated past topics
-- User corrections don't stick (old memory overwrites new)
-- Same-session artifacts re-enter as pseudo-facts
-- Memory grows without bound, degrading response quality over time
-
-### 3. Tool Discipline Failure
-
-Tools are declared in the prompt but not enforced in code. The model skips them or hallucinates execution.
-
-**Symptoms:**
-- "Must use tool X" in prompt, but model answers without calling it
-- Tool results look correct but were never actually executed
-- Different tools fight over the same responsibility
-- Model uses tool when it shouldn't, or skips it when it must
-
-### 4. Rendering/Transport Corruption
-
-The agent's internal answer is correct, but the platform layer mutates it during delivery.
-
-**Symptoms:**
-- Logs show correct answer, user sees broken output
-- Markdown rendering, JSON parsing, or streaming fragments corrupt valid responses
-- Hidden fallback agent quietly replaces the answer before delivery
-- Output differs between terminal and UI
-
-### 5. Hidden Agent Layers
-
-Silent repair, retry, summarization, or recall agents run without explicit contracts.
-
-**Symptoms:**
-- Output changes between internal generation and user delivery
-- "Auto-fix" loops run a second LLM pass the user doesn't know about
-- Multiple agents modify the same output without coordination
-- Answers get "smoothed" or "corrected" by invisible layers
-
-## Audit Workflow
-
-### Phase 1: Scope
-
-Define what you're auditing:
-
-- **Target system** — what agent application?
-- **Entrypoints** — how do users interact with it?
-- **Model stack** — which LLM(s) and providers?
-- **Symptoms** — what does the user report?
-- **Time window** — when did it start?
-- **Layers to audit** — which of the 12 layers apply?
-
-### Phase 2: Evidence Collection
-
-Gather evidence from the codebase:
-
-- **Source code** — agent loop, tool router, memory admission, prompt assembly
-- **Logs** — historical session traces, tool call records
-- **Config** — prompt templates, tool schemas, provider settings
-- **Memory files** — SOPs, knowledge bases, session archives
-
-Use `rg` to search for anti-patterns:
+- The agent loop and prompt-assembly code — what *exactly* is sent, per turn.
+- One full failing transcript with raw tool calls and raw model output,
+  captured before any shaping/rendering.
+- Memory write/read paths: admission criteria, correction handling, expiry.
+- Every place a second model call can fire:
 
 ```bash
-# Tool requirements expressed only in prompt text (not code)
-rg "must.*tool|必须.*工具|required.*call" --type md
-
-# Tool execution without validation
-rg "tool_call|toolCall|tool_use" --type py --type ts
-
-# Hidden LLM calls outside main agent loop
-rg "completion|chat\.create|messages\.create|llm\.invoke"
-
-# Memory admission without user-correction priority
-rg "memory.*admit|long.*term.*update|persist.*memory" --type py --type ts
-
-# Fallback loops that run additional LLM calls
-rg "fallback|retry.*llm|repair.*prompt|re-?prompt" --type py --type ts
-
-# Silent output mutation
-rg "mutate|rewrite.*response|transform.*output|shap" --type py --type ts
+rg -n "chat\.create|messages\.create|completion|invoke\(|generate\(" src/
+rg -n "fallback|retry|repair|rewrite|re-?prompt|summar" src/
+rg -n "must (use|call)|always call|required tool" prompts/   # prompt-only rules
 ```
 
-### Phase 3: Failure Mapping
+Compare three artifacts for the same turn: what the model produced, what
+the system stored, what the user saw. Any divergence names the guilty layer.
 
-For each finding, document:
+## Failure Patterns Worth Hunting
 
-- **Symptom** — what the user sees
-- **Mechanism** — how the wrapper causes it
-- **Source layer** — which of the 12 layers
-- **Root cause** — the deepest cause
-- **Evidence** — file:line or log:row reference
-- **Confidence** — 0.0 to 1.0
+**Wrapper regression.** Bare model fine, wrapped agent wrong. Usually
+contradictory instructions, duplicated context (same fact in system prompt +
+history + memory + summary, possibly in conflicting versions), or a shaping
+pass that mangles correct output.
 
-### Phase 4: Fix Strategy
+**Memory contamination.** Old topics surface uninvited; user corrections
+don't stick because an older memory outranks them; the agent's own past
+speculation was saved and now returns as fact. Trace one contaminated answer
+back to the exact memory record that fed it.
 
-Default fix order (code-first, not prompt-first):
+**Tool discipline failure.** "Must call search first" lives only in prompt
+text, so the model sometimes answers from memory — or worse, narrates a tool
+call that never executed. Check logs: does every claimed call have a real
+execution record with arguments and result?
 
-1. **Code-gate tool requirements** — enforce in code, not just prompt text
-2. **Remove or narrow hidden repair agents** — make fallback explicit with contracts
-3. **Reduce context duplication** — same info through prompt + history + memory + distillation
-4. **Tighten memory admission** — user corrections > agent assertions
-5. **Tighten distillation triggers** — don't compress what shouldn't be compressed
-6. **Reduce rendering mutation** — pass-through, don't transform
-7. **Convert to typed JSON envelopes** — structured internal flow, not freeform prose
+**Silent second passes.** A repair/fallback agent rewrites output without a
+contract, so answers change between generation and delivery and nobody can
+reproduce them. Find every model call outside the main loop and demand its
+trigger, input, and authority to override.
 
-## Severity Model
+**Rendering corruption.** Logs show a correct answer; the user sees broken
+markdown, truncated JSON, or streaming fragments stitched wrongly. Diff raw
+output against delivered output byte for byte.
 
-| Level | Meaning | Action |
-|-------|---------|--------|
-| `critical` | Agent can confidently produce wrong operational behavior | Fix before next release |
-| `high` | Agent frequently degrades correctness or stability | Fix this sprint |
-| `medium` | Correctness usually survives but output is fragile or wasteful | Plan for next cycle |
-| `low` | Mostly cosmetic or maintainability issues | Backlog |
+**Stale-state reuse.** Cached plans, expired tokens, or yesterday's
+distillation presented as current evidence. Check timestamps on everything
+injected into context.
 
-## Output Format
+## Seven Diagnostic Questions
 
-Present findings to the user in this order:
+Answer each from evidence, not intuition:
 
-1. **Severity-ranked findings** (most critical first)
-2. **Architecture diagnosis** (which layer corrupted what, and why)
-3. **Ordered fix plan** (code-first, not prompt-first)
+1. Can the model skip a required tool and still produce a final answer?
+2. Is any "must" rule enforced only by prompt wording?
+3. Does content from a previous session/topic appear uninvited?
+4. Is the same information injected through two or more layers?
+5. Can the agent's own output be written to memory without verification?
+6. Does any code path call a model outside the main loop?
+7. Does delivered output ever differ from raw model output?
 
-Do not lead with compliments or summaries. If the system is broken, say so directly.
+Every "yes" is a finding. Rank them; don't fix them in the order found.
 
-## Quick Diagnostic Questions
+## Writing Findings
 
-When auditing an agent system, answer these:
+Each finding needs: symptom the user sees, mechanism (how the layer causes
+it), layer, root cause, evidence (`file:line` or log reference), and
+confidence. Severity by blast radius:
 
-| # | Question | If Yes → |
-|---|----------|----------|
-| 1 | Can the model skip a required tool and still answer? | Tool not code-gated |
-| 2 | Does old conversation content appear in new turns? | Memory contamination |
-| 3 | Is the same info in system prompt AND memory AND history? | Context duplication |
-| 4 | Does the platform run a second LLM pass before delivery? | Hidden repair loop |
-| 5 | Does the output differ between internal generation and user delivery? | Rendering corruption |
-| 6 | Are "must use tool X" rules only in prompt text? | Tool discipline failure |
-| 7 | Can the agent's own monologue become persistent memory? | Memory poisoning |
+- **Critical** — agent can confidently take wrong action or state false
+  operational facts. Fix before release.
+- **High** — frequent correctness/stability degradation. Fix this cycle.
+- **Medium** — usually survives, but fragile or wasteful. Schedule it.
+- **Low** — cosmetic or maintainability. Backlog.
 
-## Anti-Patterns to Avoid
+No evidence, no finding. "Memory feels polluted" is a hypothesis; "record
+#4821, written from an unverified agent claim on Mar 3, retrieved in 14 of
+the last 20 sessions" is a finding.
 
-- Avoid blaming the model before falsifying wrapper-layer regressions.
-- Avoid blaming memory without showing the contamination path.
-- Do not let a clean current state erase a dirty historical incident.
-- Do not treat markdown prose as a trustworthy internal protocol.
-- Do not accept "must use tool" in prompt text when code never enforces it.
-- Keep findings direct, evidence-backed, and severity-ranked.
+## Fix Order (Code Before Prompts)
 
-## Report Schema
+1. **Gate required tools in code.** If search must happen, the loop runs it
+   or refuses to answer — prompt text is a request, code is a guarantee.
+2. **Expose or remove hidden passes.** Every extra model call gets a named
+   trigger, a contract, and logging — or gets deleted.
+3. **Deduplicate context.** One fact, one layer. Corrections outrank the
+   memories they correct.
+4. **Tighten memory admission.** Verified facts and explicit user statements
+   in; agent speculation out. Add expiry where facts decay.
+5. **Make transport pass-through.** Render what the model produced; parse
+   defensively; log raw vs delivered when they differ.
+6. **Type the internal protocol.** Structured envelopes between layers beat
+   freeform prose that downstream layers must guess at.
 
-Audits should produce structured reports following this shape:
+Re-run the original failing cases after each fix. A fix that doesn't change
+the reproduction is decoration.
 
-```json
-{
-  "schema_version": "ecc.agent-architecture-audit.report.v1",
-  "executive_verdict": {
-    "overall_health": "high_risk",
-    "primary_failure_mode": "string",
-    "most_urgent_fix": "string"
-  },
-  "scope": {
-    "target_name": "string",
-    "model_stack": ["string"],
-    "layers_to_audit": ["string"]
-  },
-  "findings": [
-    {
-      "severity": "critical|high|medium|low",
-      "title": "string",
-      "mechanism": "string",
-      "source_layer": "string",
-      "root_cause": "string",
-      "evidence_refs": ["file:line"],
-      "confidence": 0.0,
-      "recommended_fix": "string"
-    }
-  ],
-  "ordered_fix_plan": [
-    { "order": 1, "goal": "string", "why_now": "string", "expected_effect": "string" }
-  ]
-}
+## Report Shape
+
+Lead with the verdict, not compliments:
+
+```
+VERDICT: <overall health> — primary failure mode, most urgent fix
+SCOPE: system, models, layers audited, time window
+FINDINGS: severity-ranked, each with mechanism + evidence + fix
+FIX PLAN: ordered, code-first, with expected effect per step
+NOT CHECKED: layers or paths you could not inspect, and why
 ```
 
-## Related Skills
+## Pitfalls
 
-- `agent-introspection-debugging` — Debug agent runtime failures (loops, timeouts, state errors)
-- `agent-eval` — Benchmark agent performance head-to-head
-- `security-review` — Security audit for code and configuration
-- `autonomous-agent-harness` — Set up autonomous agent operations
-- `agent-harness-construction` — Build agent harnesses from scratch
+- Auditing the architecture you intended instead of the one in the repo.
+- Accepting a clean current state as proof a historical incident didn't happen.
+- Treating markdown prose between agents as a trustworthy protocol.
+- Fixing five things at once, then being unable to say which one mattered.
+- Ending with prompt tweaks when the defect is structural.
+
+Related: `agent-introspection-debugging` for a single failing run,
+`agent-eval` for measuring agent quality, `agent-security-hardening` for
+trust boundaries.

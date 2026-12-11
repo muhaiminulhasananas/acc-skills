@@ -1,306 +1,125 @@
 ---
 name: homelab-wireguard-vpn
-description: WireGuard VPN server setup, peer configuration, key generation, split tunneling vs full tunnel routing, and remote access to a home network from mobile and laptop clients. Use when setting up WireGuard for remote access to a home network, or deciding between split and full tunnel routing.
-metadata:
-  origin: community
+description: Set up WireGuard remote access to a home network — per-device keys, server and peer configuration, split vs full tunnel routing, DDNS, firewall scoping, and troubleshooting handshakes. Use when adding VPN access from phone/laptop to home services.
 ---
 
-# Homelab WireGuard VPN
+# WireGuard Remote Access
 
-WireGuard is a fast, modern VPN protocol. It is the right choice for remote access to a
-home network — simpler to configure than OpenVPN and faster than most alternatives.
+WireGuard gives each device its own keypair and a tunnel interface with
+explicit routing: `AllowedIPs` decides what enters the tunnel, which is
+both its routing table and its access control. The design work is
+deciding how much of your network each peer may reach — default to the
+least that satisfies the need.
 
-All configuration examples show common setups. Review each command — especially the
-iptables forwarding rules and key file permissions — before applying them to your
-system, and make changes in a maintenance window.
+## Before you start
 
-## When to Use
+- **Reachability:** inbound WireGuard needs a public IP (or a relay).
+  Check whether the gateway WAN address is public or behind ISP CGNAT;
+  behind CGNAT, port forwarding cannot work and you need a different
+  architecture (e.g. a small VPS relay or a mesh VPN service).
+- **Address plan:** pick a tunnel subnet that collides with nothing —
+  not the LAN, not common hotel/café ranges. E.g. `10.8.0.0/24`, server
+  `.1`, one address per peer.
+- **Rollback:** note current firewall/port-forward state; the change is
+  additive (one UDP port forward to the WireGuard host) and removable.
+- Warn the household only if gateway restarts are involved; usually none are.
 
-- Setting up WireGuard server on a Raspberry Pi, Linux host, pfSense, or router
-- Generating WireGuard keypairs and writing peer config files
-- Configuring remote access from a phone or laptop to a home network
-- Explaining split tunneling (route only home traffic) vs full tunnel (route all traffic)
-- Troubleshooting WireGuard connections that will not come up
-- Automating peer configuration generation for multiple clients
+## Keys and peer discipline
 
-## How WireGuard Works
+Generate a unique keypair per device — phone, laptop, tablet each get
+their own. Private keys never leave their device, never enter git, chat,
+or screenshots; config files holding them get `0600` permissions. Sharing
+one keypair across devices breaks revocation (lose a phone, rekey
+everything) and confuses routing. Revoking a peer = deleting its
+`[Peer]` block and reloading; rehearse that before you need it.
 
-```
-Your phone (WireGuard client)
-    │
-    │  Encrypted UDP tunnel (port 51820)
-    │
-Your home router (WireGuard server — needs a public IP or DDNS)
-    │
-    Your home network (192.168.1.0/24, NAS, Pi, etc.)
+## Server shape (Linux example)
 
-Every device has a keypair (public + private key).
-The server knows each client's public key.
-The client knows the server's public key + endpoint (IP:port).
-Traffic is encrypted end-to-end with no central server or certificate authority.
-```
-
-## Server Setup (Linux)
-
-```bash
-# Install WireGuard
-sudo apt update && sudo apt install wireguard -y
-
-# Generate server keypair — create files with private permissions from the start
-sudo mkdir -p /etc/wireguard
-sudo sh -c 'umask 077; wg genkey > /etc/wireguard/server_private.key'
-sudo sh -c 'wg pubkey < /etc/wireguard/server_private.key > /etc/wireguard/server_public.key'
-
-# Write server config — substitute the actual private key value
-# Do not store private keys in version control or share them
-sudo tee /etc/wireguard/wg0.conf << 'EOF'
+```ini
+# /etc/wireguard/wg0.conf  (chmod 600)
 [Interface]
-Address = 10.8.0.1/24              # VPN subnet — server gets .1
+Address = 10.8.0.1/24
 ListenPort = 51820
-PrivateKey = <paste_server_private_key_here>
+PrivateKey = <server private key>
+# Scoped forwarding: only tunnel traffic, only where intended.
+PostUp = iptables -A FORWARD -i wg0 -o eth0 -j ACCEPT; iptables -A FORWARD -i eth0 -o wg0 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT; iptables -t nat -A POSTROUTING -o eth0 -j MASQUERADE
+PostDown = iptables -D FORWARD -i wg0 -o eth0 -j ACCEPT; iptables -D FORWARD -i eth0 -o wg0 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT; iptables -t nat -D POSTROUTING -o eth0 -j MASQUERADE
 
-# Scoped forwarding rules: allow VPN traffic in/out, not a blanket FORWARD ACCEPT
-PostUp   = iptables -A FORWARD -i wg0 -o eth0 -j ACCEPT
-PostUp   = iptables -A FORWARD -i eth0 -o wg0 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
-PostUp   = iptables -t nat -A POSTROUTING -o eth0 -j MASQUERADE
-PostDown = iptables -D FORWARD -i wg0 -o eth0 -j ACCEPT
-PostDown = iptables -D FORWARD -i eth0 -o wg0 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
-PostDown = iptables -t nat -D POSTROUTING -o eth0 -j MASQUERADE
-
-[Peer]
-# Phone — replace with the actual phone public key
-PublicKey = <phone_public_key>
+[Peer]  # phone
+PublicKey = <phone public key>
 AllowedIPs = 10.8.0.2/32
-
-[Peer]
-# Laptop — replace with the actual laptop public key
-PublicKey = <laptop_public_key>
-AllowedIPs = 10.8.0.3/32
-EOF
-sudo chmod 600 /etc/wireguard/wg0.conf
-
-# Replace eth0 with your actual outbound interface name
-# Check with: ip route show default
-
-# Enable IP forwarding (required for routing traffic through the server)
-echo "net.ipv4.ip_forward=1" | sudo tee /etc/sysctl.d/99-wireguard.conf
-sudo sysctl --system
-
-# Start WireGuard and enable on boot
-sudo wg-quick up wg0
-sudo systemctl enable wg-quick@wg0
 ```
 
-## Client Configuration
+Adapt interface names (`ip route show default`), enable IP forwarding
+(`net.ipv4.ip_forward=1`, persisted), start with `wg-quick up wg0` and
+enable on boot. On pfSense/OPNsense/router firmware, the same concepts
+appear as tunnel + peer entries plus firewall rules on the WireGuard
+interface — allow VPN clients to the specific LAN hosts/ports they need,
+not the whole LAN by reflex. Forward UDP 51820 (or your chosen port)
+from the gateway to the WireGuard host only; nothing else gets forwarded.
 
-```bash
-# Generate a unique keypair for each client device
-# Run on the client, or on the server and transfer the private key securely — never in plaintext
-umask 077
-wg genkey | tee phone_private.key | wg pubkey > phone_public.key
+Prefer routed access with firewall rules over NAT where the platform
+allows; where NAT is used, understand that LAN devices see the server's
+address, which affects logging and per-device rules.
 
-# Client config file (phone_wg0.conf):
+## Client config and tunnel scope
+
+```ini
 [Interface]
-PrivateKey = <phone_private_key>
-Address = 10.8.0.2/32
-DNS = 192.168.1.2                  # Optional: use Pi-hole for DNS over the tunnel
+PrivateKey = <device private key>
+Address = 10.8.0.2/24
+DNS = 10.10.30.5          # home resolver: filtering + local names
 
 [Peer]
-PublicKey = <server_public_key>
-Endpoint = your-home-ip.ddns.net:51820  # Your public IP or DDNS hostname
-AllowedIPs = 192.168.1.0/24            # Split tunnel: only home network traffic
-# AllowedIPs = 0.0.0.0/0, ::/0        # Full tunnel: all traffic through VPN
-
-PersistentKeepalive = 25              # Keep NAT hole open (required for mobile clients)
+PublicKey = <server public key>
+Endpoint = vpn.example.com:51820
+AllowedIPs = 10.10.30.0/24, 10.8.0.0/24   # split tunnel: home only
+PersistentKeepalive = 25                  # mobile/NAT traversal
 ```
 
-## Split Tunnel vs Full Tunnel
+- **Split tunnel** (`AllowedIPs` = home subnets): only home traffic uses
+  the tunnel; everything else goes direct. Right default for phones —
+  fast, battery-friendly, still reaches NAS/services and home DNS for
+  those routes. Note DNS behavior: with a home DNS set, lookups may
+  travel the tunnel even in split mode depending on client/OS.
+- **Full tunnel** (`0.0.0.0/0, ::/0`): all traffic exits via home. Right
+  on untrusted Wi-Fi or when you want home filtering everywhere; cost is
+  your home upload speed for everything.
+- Include every home subnet the peer should reach — the classic bug is
+  `AllowedIPs = 192.168.1.0/24` while the NAS lives on another VLAN.
+- `PersistentKeepalive = 25` on mobile/NAT'd clients; not needed on the
+  server side for peers with stable endpoints.
 
-```
-# Split tunnel: AllowedIPs = 192.168.1.0/24
-  Only traffic destined for your home network goes through the VPN.
-  Internet traffic (YouTube, Spotify) goes directly — better performance on mobile.
-  Best for: "I just want to reach my NAS and Pi from anywhere."
-
-# Full tunnel: AllowedIPs = 0.0.0.0/0, ::/0
-  ALL traffic goes through your home internet connection.
-  Useful for: piggybacking home DNS/Pi-hole ad blocking.
-  Downside: home upload speed becomes your bottleneck everywhere.
-
-# Multi-subnet split tunnel (most common homelab use case):
-  AllowedIPs = 192.168.10.0/24, 192.168.20.0/24, 192.168.30.0/24, 10.8.0.0/24
-  Routes all your VLANs through the tunnel; internet stays direct.
-```
-
-## Key Generation and Peer Management
-
-```python
-import subprocess
-
-def generate_keypair() -> tuple[str, str]:
-    """Generate a WireGuard keypair. Returns (private_key, public_key)."""
-    private = subprocess.check_output(["wg", "genkey"]).decode().strip()
-    public = subprocess.run(
-        ["wg", "pubkey"], input=private.encode(), capture_output=True
-    ).stdout.decode().strip()
-    return private, public
-
-def generate_preshared_key() -> str:
-    return subprocess.check_output(["wg", "genpsk"]).decode().strip()
-
-def build_client_config(
-    client_private_key: str,
-    client_vpn_ip: str,       # e.g. "10.8.0.3"
-    server_public_key: str,
-    server_endpoint: str,     # e.g. "home.example.com:51820"
-    allowed_ips: str = "192.168.1.0/24",
-    dns: str = "",
-) -> str:
-    dns_line = f"DNS = {dns}\n" if dns else ""
-    return f"""[Interface]
-PrivateKey = {client_private_key}
-Address = {client_vpn_ip}/32
-{dns_line}
-[Peer]
-PublicKey = {server_public_key}
-Endpoint = {server_endpoint}
-AllowedIPs = {allowed_ips}
-PersistentKeepalive = 25
-"""
-
-def build_server_peer_block(
-    client_public_key: str,
-    client_vpn_ip: str,
-    comment: str = "",
-) -> str:
-    comment_line = f"# {comment}\n" if comment else ""
-    return f"""
-{comment_line}[Peer]
-PublicKey = {client_public_key}
-AllowedIPs = {client_vpn_ip}/32
-"""
-```
-
-Keep private keys out of source control. If you use this script, write key material
-to files with mode 600 and never log or print it.
-
-## pfSense / OPNsense WireGuard
-
-```
-# pfSense: VPN → WireGuard → Add Tunnel
-  Interface Keys: Generate (creates keypair automatically)
-  Listen Port: 51820
-  Interface Address: 10.8.0.1/24
-
-# Add Peer (one per client):
-  Public Key: <client public key>
-  Allowed IPs: 10.8.0.2/32
-
-# Assign the WireGuard interface:
-  Interfaces → Assignments → Add (select wg0)
-  Enable interface, no IP needed (it is set in the tunnel config)
-
-# Firewall rules:
-  WAN → Allow UDP port 51820 inbound (so clients can reach the server)
-  WireGuard interface → Allow traffic to LAN networks you want reachable
-```
-
-## DDNS (Dynamic DNS) for Home Servers
-
-Most home internet connections have a dynamic IP. Use DDNS so your VPN endpoint
-stays reachable after an IP change.
-
-```bash
-# Option 1: Cloudflare DDNS — store credentials in a secrets file, not inline
-# docker-compose entry using an env file:
-  ddns-updater:
-    image: qmcgaw/ddns-updater
-    env_file: ./ddns.env   # store zone_id and token here, not in compose
-    restart: unless-stopped
-
-# ddns.env (chmod 600, not committed to git):
-# SETTINGS_CLOUDFLARE_ZONE_ID=your_zone_id
-# SETTINGS_CLOUDFLARE_TOKEN=your_api_token
-
-# Option 2: DuckDNS (free, simple)
-  Sign up at duckdns.org → get a token and subdomain (myhome.duckdns.org)
-  Store token in /etc/ddns.env (mode 600), then use a small root-owned script:
-
-  # /usr/local/bin/update-duckdns
-  #!/bin/sh
-  set -eu
-  . /etc/ddns.env
-  curl --fail --silent --show-error --max-time 10 \
-    --get "https://www.duckdns.org/update" \
-    --data-urlencode "domains=myhome" \
-    --data-urlencode "token=${DUCKDNS_TOKEN}" \
-    --data-urlencode "ip="
-
-  # Cron job:
-  */5 * * * * /usr/local/bin/update-duckdns >/dev/null 2>&1
-```
+Dynamic home IP: use DDNS (router feature or a provider client) with
+credentials in a secrets file (`chmod 600`, never committed), and point
+`Endpoint` at the hostname.
 
 ## Troubleshooting
 
-```bash
-# Check WireGuard status and last handshake
-sudo wg show
+`wg show` is the first stop: no recent handshake means packets are not
+arriving or keys mismatch — check UDP forward, endpoint hostname/IP,
+server public key in the client, and that the server is listening.
+Handshake but no traffic: IP forwarding off, firewall forwarding rules
+missing, or `AllowedIPs` not covering the target subnet. Works on LAN
+Wi-Fi but not remotely: you tested the wrong path — always test from
+cellular/another network. Intermittent drops on mobile: keepalive
+missing or aggressive battery optimization killing the client.
 
-# If "latest handshake" is never or very old, the tunnel is not connected.
-# Check:
-# 1. Is UDP port 51820 open on the router/firewall?
-sudo ufw status  # or check pfSense/UniFi firewall rules
+## Verification gate
 
-# 2. Is the server public key in the client config correct?
-sudo wg show wg0 public-key   # Compare to what is in the client config
+- [ ] Unique keypair per device; private keys `0600`, nowhere in git/chat
+- [ ] Only the WireGuard UDP port forwarded, to the VPN host alone
+- [ ] Peer `AllowedIPs` scoped to needed subnets; firewall limits LAN reach
+- [ ] Tested from an external network: handshake fresh, services reachable,
+      non-allowed hosts unreachable
+- [ ] DDNS (if needed) updates correctly; revocation procedure known
+- [ ] Server starts on boot; config backed up securely
 
-# 3. Is IP forwarding enabled on the server?
-cat /proc/sys/net/ipv4/ip_forward  # Should be 1
+## Pitfalls
 
-# 4. Does the client AllowedIPs cover the IP you are trying to reach?
-# If AllowedIPs = 192.168.1.0/24 and you are trying to reach 192.168.3.5, it will not route.
-
-# Check kernel logs for WireGuard errors
-dmesg | grep wireguard
-
-# Restart WireGuard
-sudo wg-quick down wg0 && sudo wg-quick up wg0
-```
-
-## Anti-Patterns
-
-```
-# BAD: Storing private keys in version control or sharing them
-# Private keys are equivalent to passwords — never commit them to git
-
-# BAD: Using AllowedIPs = 0.0.0.0/0 on mobile without considering the impact
-# Full tunnel routes all mobile traffic through your home upload — usually slow
-
-# BAD: Not setting PersistentKeepalive on mobile clients
-# Mobile clients behind NAT drop idle tunnels without it
-
-# BAD: Opening port 51820 in the firewall but forgetting IP forwarding on the server
-# Tunnel connects but no traffic routes — confusing to debug
-
-# BAD: Sharing a keypair across multiple client devices
-# Each device must have its own unique keypair — shared keys break the security model
-
-# BAD: Using a broad "FORWARD ACCEPT" iptables rule
-# Scope forwarding rules to the wg0 interface and direction only
-```
-
-## Best Practices
-
-- Generate a unique keypair per client device — never reuse keys
-- Use split tunneling (`AllowedIPs = <home subnets>`) for mobile
-- Set `PersistentKeepalive = 25` on all mobile clients
-- Use DDNS if your ISP assigns a dynamic IP; store credentials in env files, not inline
-- Use scoped iptables forwarding rules (inbound on wg0 only) rather than a blanket FORWARD ACCEPT
-- Add Pi-hole's IP as `DNS =` in client configs to get ad blocking over the VPN
-- Rotate the server keypair periodically and update all client configs
-
-## Related Skills
-
-- homelab-network-setup
-- homelab-vlan-segmentation
-- homelab-pihole-dns
+- Full tunnel on mobile by default, then blaming WireGuard for slow everything.
+- Blanket `FORWARD ACCEPT` instead of rules scoped to the tunnel interface.
+- One shared keypair for all devices; lost phone = full rekey.
+- Testing only from home Wi-Fi and discovering CGNAT at the airport.
+- Exposing extra services "while I'm at it" — the VPN is the door; keep
+  every other port closed.

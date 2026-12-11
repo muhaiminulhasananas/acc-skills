@@ -1,158 +1,70 @@
 ---
 name: benchmark-optimization-loop
-description: >-
-  Turn a user's improvement goal into a bounded benchmark-guided loop: define success and hard constraints, establish a baseline, test one-hypothesis variants, and promote the best measured admissible result with reproducible commands. Use for repeated measured improvements to correctness, quality, task completion, reliability, speed, or cost, including recursive optimization and implementation comparisons.
-license: MIT
-metadata:
-  origin: ECC
+description: Run a bounded, measurement-led improvement loop — define the user outcome and hard constraints, freeze a benchmark and baseline, test one-hypothesis variants, and promote only the best admissible result with reproducible commands. Use for repeated improvements to correctness, quality, completion, reliability, speed, or cost, including recursive or hyperparameter search.
 ---
 
 # Benchmark Optimization Loop
 
-Start with what the user needs to accomplish, then choose the benchmark. A
-request to improve correctness or quality need not become a speed optimization.
-Requests such as "make it 20x faster" or "try 50 recursive optimizations" still
-need a bounded, measurable loop.
+Optimisation without a frozen yardstick is just editing with confidence. This skill keeps the search honest: outcome first, metric second, variants third, promotion last.
 
-## When to Activate
+## 1. Frame before measuring
 
-Use for goal-driven implementation changes that need repeated measured
-comparisons, or to establish the benchmark and plan for such a task. Reuse an
-existing adequate regression check for a one-off fix; do not add a search loop
-without a reason.
+Write down, before touching code:
 
-## Tool Requirements
+- **Outcome**: what the user can do better when this succeeds (not "make it faster" — faster *at what, for whom*).
+- **Primary metric** with unit and direction: p95 latency, cost per resolved task, mismatch count, completion rate, rubric score…
+- **Hard constraints** that must stay green regardless of the metric: correctness tests, safety checks, output completeness, budget ceilings. These are gates, not trade-offs, unless the user explicitly reclassifies one.
+- **Budget**: maximum variants, wall-clock, spend, and data impact. "Try 50 recursive optimisations" still gets a bound.
+- **Why this metric proxies the outcome** — and where the proxy can lie. Improving a proxy is not proof the outcome improved.
 
-Use the host's already-authorized Read, Write, Edit, Bash, Grep, and Glob tools
-or their equivalents. Loading this workflow does not grant tools or expand
-existing permissions.
+If a material threshold or trade-off is genuinely undecided, propose a concrete default and get the user's call. A plan-only request stays a plan; paid calls, production load, and deployment keep their own authorisation.
 
-## Required Baseline
+## 2. Freeze the benchmark
 
-Do not optimize until these exist:
+- Representative inputs, versioned. Expected results derived **independently** of the candidate implementation — never copied from its output.
+- Evaluator/rubric versioned and frozen for the comparison. For subjective quality, calibrate the rubric on accepted examples and record reviewer disagreement; the optimiser's self-score is not acceptance evidence.
+- Baseline measured under recorded conditions: implementation, inputs, evaluator, environment, exact command.
+- Reserve independent acceptance cases the tuning loop never sees, where feasible. A replay of known cases is regression evidence, not generalisation evidence. Once acceptance feedback informs tuning, those cases become development data — get fresh ones for the final check, or state plainly that independent acceptance wasn't possible.
 
-- the user task, operation being optimized, and desired outcome;
-- the success threshold and correctness, quality, safety, or behavior constraints
-  that must stay green;
-- the primary metric, its direction and definition: for example discrepancy
-  amount, task completion rate, rubric score, wall time, p95 latency, rows/sec,
-  cost/resolved task, memory, or error rate;
-- representative inputs and independent expected results or a calibrated rubric;
-- the current baseline with implementation, input, evaluator, and environment
-  versions sufficient to rerun it;
-- the search budget: max variants, max time, max spend, max data impact.
+## 3. Run variants like experiments
 
-Reuse confirmed requirements and authorization. If a material success threshold
-or tradeoff is missing, propose a concrete choice and obtain the user's decision.
-If the user asks for an unrealistic target, keep the ambition but make the loop
-bounded and measurable. A plan-only request stays a plan; paid calls, production
-load, and deployment retain their existing authorization boundaries.
+Each variant tests **one hypothesis** ("batching cuts round trips", not "batching + caching + parallelism"). Same inputs, same evaluator, comparable conditions. Keep a ledger row per run:
 
-Freeze the metric, sample set, expected results, and evaluator for the comparison.
-Expected results must not be copied from the candidate implementation. Evaluate
-hard constraints separately from aggregate scores. For subjective quality,
-calibrate the rubric against accepted examples and record reviewer disagreement;
-the optimizing agent's self-score alone is not acceptance evidence.
+`variant · hypothesis · exact command · versions · cases run · primary result · hard-constraint results · failures/timeouts/retries and their cost · decision`
 
-Record why the metric represents the user outcome. A proxy may help diagnosis,
-but improving it does not by itself prove that the user's task improved.
+Failures stay in the denominator. If a statistic covers successes only, report failure and timeout rates beside it, and distinguish single attempts from complete tasks.
 
-## Loop
-
-1. Measure the baseline, reusing reliable prior evidence only when comparable.
-2. Identify the gap from evidence relevant to the user goal.
-3. Generate variants that test one hypothesis each.
-4. Run variants with the same input shape and evaluation rules under comparable
-   conditions; record failures, timeouts, retries, and their costs.
-5. Reject variants that fail correctness, other hard constraints, safety, or
-   reproducibility.
-6. Promote the best measured admissible variant against the agreed objective.
-7. Codify the winning path in a script, command, test, config, or doc.
-8. Rerun the baseline and winner to confirm the delta, then perform the agreed
-   independent acceptance check before declaring the goal met.
-
-Keep a ledger for every run: hypothesis, exact command, implementation and
-benchmark versions, case counts, primary result, hard-constraint results,
-failures/retries, evidence location, and the keep/reject decision. Failures remain
-in task-level denominators. If a statistic covers successes only, report failure
-rates and timeouts beside it; distinguish single attempts from complete tasks.
-
-Optimize the implementation rather than quietly lowering the standard. If a
-sample or evaluator is wrong, document the evidence. A revision that changes the
-meaning of success needs user confirmation; version it and rerun both baseline
-and candidate under the revised rules, preserving the original evidence.
-
-## Variant Tables
-
-The following values are illustrative, not measured evidence or default targets.
-For a speed goal, track variants like this:
+Illustrative ledger (invented numbers, real shape):
 
 ```text
-Variant | Hypothesis | Command | Time | Correct? | Notes
-baseline | current path | npm run job | 120s | yes | stable
-batch-500 | fewer round trips | npm run job -- --batch 500 | 42s | yes | winner
-parallel-8 | more workers | npm run job -- --workers 8 | 31s | no | rate limited
+baseline   current path        npm run job                 120s  correct  —
+batch-500  fewer round trips   npm run job -- --batch 500   42s  correct  candidate
+parallel-8 more workers        npm run job -- --workers 8   31s  FAILED   rate-limited; reject
 ```
 
-For a report-correctness goal, independently supplied reconciliation totals
-could define the primary measure; faster runtime would not excuse wrong totals:
+Note the fastest row loses: it broke a hard constraint. For a correctness goal the same logic flips — a variant that is quick because it skips hard periods is rejected for incompleteness, however clean its mismatch count looks.
 
-```text
-Variant | Hypothesis | Critical mismatches | All periods processed? | Decision
-baseline | current mapping | 4 | yes | baseline
-mapping-fix | handle missing category | 0 | yes | candidate for acceptance
-skip-errors | omit failing periods | 0 | no | reject: incomplete task
-```
+## 4. Stop rules
 
-## Recursive Search
+Stop searching when any of these fires: goal reached; improvement inside measurement noise; a hard constraint fails; budget exhausted; variants start changing more variables than the ledger can explain. Keep the prior accepted winner and report the remaining gap honestly. Say "best measured admissible variant", not "optimum", unless the space was truly exhausted.
 
-For recursive or hyperparameter work:
+## 5. Changing the yardstick
 
-- persist every run to a ledger;
-- compare against the prior accepted winner, not only the previous run;
-- reserve independent acceptance cases where feasible, controlling answer
-  visibility; a known replay check is regression evidence, not an independent
-  generalization check;
-- once acceptance feedback informs further tuning, treat those cases as
-  development evidence and obtain fresh independent cases for final acceptance;
-- stop when improvement is within noise, correctness or another hard constraint
-  fails, cost exceeds the budget, or the search starts changing more variables
-  than it can explain; retain the prior accepted winner and report the gap;
-- stop optional search when the requested goal is achieved.
+If a sample or evaluator turns out wrong, document the evidence. A revision that changes what success *means* needs user confirmation; version it, rerun baseline and candidate under the new rules, and keep the original evidence. Never quietly lower the standard to make a variant pass.
 
-Use phrases like "best measured admissible variant" instead of "global optimum"
-unless the search space was actually exhaustive. If independent cases are
-unavailable, state that limitation instead of claiming independent acceptance.
+## Promotion gate
 
-## Promotion Gate
+A variant becomes the default only when all hold:
 
-A variant cannot become the new default until:
+- [ ] Correctness and every hard constraint pass
+- [ ] The delta repeats on rerun (baseline and winner both), or the variance is explained
+- [ ] Independent acceptance supports the user outcome; proxy-only and untested paths are named
+- [ ] Rollback is obvious and written down
+- [ ] The winning path is codified (script, test, config, or runbook), not living in shell history
+- [ ] Final summary carries exact commands, versions, measurements, and limits
 
-- correctness tests and all other hard constraints pass;
-- the objective's measured delta is repeated or explained;
-- the agreed acceptance check supports the user goal, with untested paths and
-  proxy-only results explicitly identified;
-- rollback is obvious;
-- the change is encoded in source control or a durable runbook;
-- the final summary includes exact commands, versions, measurements, and limits.
+Report three things separately: benchmark result, independent acceptance, and deployed user outcome. They are different claims with different evidence.
 
-Report benchmark success, independent acceptance, and deployed user outcomes
-separately. If deployment is authorized, follow the project's release process
-and verify the deployed version against the same user-outcome definition;
-otherwise report the candidate's pre-deployment status. This skill does not
-install a scheduler or grant release authority.
+## Pitfalls
 
-## Related Skills and Sources
-
-Reuse related skills when available in the host's installed profile; optional
-references below link to ECC's canonical sources.
-
-- [benchmark](../benchmark/SKILL.md) collects browser/API/build performance
-  baselines; reuse it when those measurements serve the chosen goal.
-- [eval-harness](https://github.com/affaan-m/ECC/blob/main/skills/eval-harness/SKILL.md) provides agent capability/regression
-  evals and grader methods; reuse an appropriate existing evaluator.
-- [loop-design-check](https://github.com/affaan-m/ECC/blob/main/skills/loop-design-check/SKILL.md) designs or reviews feedback
-  loops and runaway prevention; this skill conducts the measured search.
-- [benchmark-methodology](https://github.com/affaan-m/ECC/blob/main/skills/benchmark-methodology/SKILL.md) scores competitors
-  for competitive analysis, rather than implementation variants.
-- [Sources and scope](references/sources.md) records this extension's provenance.
+Tuning against the acceptance set; dropping failed runs from averages; comparing across changed inputs; declaring victory on a proxy; unbounded recursive search; promoting on a single noisy run.

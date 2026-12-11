@@ -1,325 +1,81 @@
 ---
 name: cpp-testing
-description: Use only when writing/updating/fixing C++ tests, configuring GoogleTest/CTest, diagnosing failing or flaky tests, or adding coverage/sanitizers.
-metadata:
-  origin: ECC
+description: Write, fix, and organize C++ tests with GoogleTest/GoogleMock and CMake/CTest, including coverage, sanitizers, and flaky-test diagnosis. Use only for C++ test work, test configuration, or failing/flaky test investigation.
 ---
 
-# C++ Testing (Agent Skill)
+# C++ Testing
 
-Agent-focused testing workflow for modern C++ (C++17/20) using GoogleTest/GoogleMock with CMake/CTest.
+Testing modern C++ with GoogleTest/GoogleMock under CMake/CTest — plus the sanitizers and habits that catch what assertions can't: memory errors, undefined behavior, and data races.
 
-## When to Use
+## Workflow
 
-- Writing new C++ tests or fixing existing tests
-- Designing unit/integration test coverage for C++ components
-- Adding test coverage, CI gating, or regression protection
-- Configuring CMake/CTest workflows for consistent execution
-- Investigating test failures or flaky behavior
-- Enabling sanitizers for memory/race diagnostics
+1. **Understand before writing:** what behavior is being pinned down, what's the public interface, what already has coverage. Test behavior through public APIs, not private internals.
+2. **Red → green → refactor** for new behavior: failing test first (confirm it fails for the right reason), minimal implementation, then clean up with tests green.
+3. **Run narrow, then wide:** the single test, its suite, then the full CTest run before declaring done.
 
-### When NOT to Use
+## Writing good tests
 
-- Implementing new product features without test changes
-- Large-scale refactors unrelated to test coverage or failures
-- Performance tuning without test regressions to validate
-- Non-C++ projects or non-test tasks
-
-## Core Concepts
-
-- **TDD loop**: red → green → refactor (tests first, minimal fix, then cleanups).
-- **Isolation**: prefer dependency injection and fakes over global state.
-- **Test layout**: `tests/unit`, `tests/integration`, `tests/testdata`.
-- **Mocks vs fakes**: mock for interactions, fake for stateful behavior.
-- **CTest discovery**: use `gtest_discover_tests()` for stable test discovery.
-- **CI signal**: run subset first, then full suite with `--output-on-failure`.
-
-## TDD Workflow
-
-Follow the RED → GREEN → REFACTOR loop:
-
-1. **RED**: write a failing test that captures the new behavior
-2. **GREEN**: implement the smallest change to pass
-3. **REFACTOR**: clean up while tests stay green
+- One behavior per test; name states it: `TEST(CartTest, RejectsNegativeQuantity)`, not `Test1` or `CartWorks`.
+- Arrange–Act–Assert structure; setup shared via fixtures (`TEST_F`) only when genuinely common — over-fixtured tests hide their preconditions.
+- Parameterize (`TEST_P` / `INSTANTIATE_TEST_SUITE_P`) for input tables instead of copy-pasted tests.
+- Assert on outcomes and observable state, not implementation details that refactor will break.
+- Death tests (`EXPECT_DEATH`) sparingly, for contract violations that must abort.
+- Mocks (gmock) for collaborators at boundaries — network, clock, filesystem — not for the class under test or value types. Prefer fakes/stubs when behavior is simple; strict mocks that break on any refactor are a smell. Set expectations on interactions that matter, `NiceMock` elsewhere.
 
 ```cpp
-// tests/add_test.cpp
-#include <gtest/gtest.h>
-
-int Add(int a, int b); // Provided by production code.
-
-TEST(AddTest, AddsTwoNumbers) { // RED
-  EXPECT_EQ(Add(2, 3), 5);
-}
-
-// src/add.cpp
-int Add(int a, int b) { // GREEN
-  return a + b;
-}
-
-// REFACTOR: simplify/rename once tests pass
-```
-
-## Code Examples
-
-### Basic Unit Test (gtest)
-
-```cpp
-// tests/calculator_test.cpp
-#include <gtest/gtest.h>
-
-int Add(int a, int b); // Provided by production code.
-
-TEST(CalculatorTest, AddsTwoNumbers) {
-    EXPECT_EQ(Add(2, 3), 5);
+TEST(ParserTest, RejectsTrailingGarbage) {
+  auto result = Parse("42xyz");
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(result.error(), ParseError::kTrailingInput);
 }
 ```
 
-### Fixture (gtest)
+## CMake / CTest setup
 
-```cpp
-// tests/user_store_test.cpp
-// Pseudocode stub: replace UserStore/User with project types.
-#include <gtest/gtest.h>
-#include <memory>
-#include <optional>
-#include <string>
+- Link `GTest::gtest_main` (or provide your own main only if needed); register tests with `gtest_discover_tests` so each `TEST` is individually runnable and reported by CTest.
+- Pin GoogleTest version per project policy (FetchContent with a fixed tag, or system package) — never floating `main`.
+- Keep test targets separate from production libraries; tests link the library, never the reverse.
+- Useful invocations: `ctest --test-dir build -R ParserTest --output-on-failure`, `ctest --repeat until-fail:20` for flake hunting, `--parallel` for speed (only once tests are isolation-safe).
 
-struct User { std::string name; };
-class UserStore {
-public:
-    explicit UserStore(std::string /*path*/) {}
-    void Seed(std::initializer_list<User> /*users*/) {}
-    std::optional<User> Find(const std::string &/*name*/) { return User{"alice"}; }
-};
+## Sanitizers (non-negotiable for C++)
 
-class UserStoreTest : public ::testing::Test {
-protected:
-    void SetUp() override {
-        store = std::make_unique<UserStore>(":memory:");
-        store->Seed({{"alice"}, {"bob"}});
-    }
+Run test suites under sanitizers in CI, at least on one configuration:
 
-    std::unique_ptr<UserStore> store;
-};
+- **ASan + UBSan** together: use-after-free, overflows, signed overflow, invalid casts.
+- **TSan** separately for concurrent code: data races assertions will never catch.
+- **MSan** where feasible: uninitialized reads (needs instrumented deps; often impractical — note if skipped).
 
-TEST_F(UserStoreTest, FindsExistingUser) {
-    auto user = store->Find("alice");
-    ASSERT_TRUE(user.has_value());
-    EXPECT_EQ(user->name, "alice");
-}
-```
-
-### Mock (gmock)
-
-```cpp
-// tests/notifier_test.cpp
-#include <gmock/gmock.h>
-#include <gtest/gtest.h>
-#include <string>
-
-class Notifier {
-public:
-    virtual ~Notifier() = default;
-    virtual void Send(const std::string &message) = 0;
-};
-
-class MockNotifier : public Notifier {
-public:
-    MOCK_METHOD(void, Send, (const std::string &message), (override));
-};
-
-class Service {
-public:
-    explicit Service(Notifier &notifier) : notifier_(notifier) {}
-    void Publish(const std::string &message) { notifier_.Send(message); }
-
-private:
-    Notifier &notifier_;
-};
-
-TEST(ServiceTest, SendsNotifications) {
-    MockNotifier notifier;
-    Service service(notifier);
-
-    EXPECT_CALL(notifier, Send("hello")).Times(1);
-    service.Publish("hello");
-}
-```
-
-### CMake/CTest Quickstart
-
-```cmake
-# CMakeLists.txt (excerpt)
-cmake_minimum_required(VERSION 3.20)
-project(example LANGUAGES CXX)
-
-set(CMAKE_CXX_STANDARD 20)
-set(CMAKE_CXX_STANDARD_REQUIRED ON)
-
-include(FetchContent)
-# Prefer project-locked versions. If using a tag, use a pinned version per project policy.
-set(GTEST_VERSION v1.17.0) # Adjust to project policy.
-FetchContent_Declare(
-  googletest
-  # Google Test framework (official repository)
-  URL https://github.com/google/googletest/archive/refs/tags/${GTEST_VERSION}.zip
-)
-FetchContent_MakeAvailable(googletest)
-
-add_executable(example_tests
-  tests/calculator_test.cpp
-  src/calculator.cpp
-)
-target_link_libraries(example_tests GTest::gtest GTest::gmock GTest::gtest_main)
-
-enable_testing()
-include(GoogleTest)
-gtest_discover_tests(example_tests)
-```
-
-```bash
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
-cmake --build build -j
-ctest --test-dir build --output-on-failure
-```
-
-## Running Tests
-
-```bash
-ctest --test-dir build --output-on-failure
-ctest --test-dir build -R ClampTest
-ctest --test-dir build -R "UserStoreTest.*" --output-on-failure
-```
-
-```bash
-./build/example_tests --gtest_filter=ClampTest.*
-./build/example_tests --gtest_filter=UserStoreTest.FindsExistingUser
-```
-
-## Debugging Failures
-
-1. Re-run the single failing test with gtest filter.
-2. Add scoped logging around the failing assertion.
-3. Re-run with sanitizers enabled.
-4. Expand to full suite once the root cause is fixed.
+A test suite green without sanitizers proves less than it appears to. If sanitizers find pre-existing issues unrelated to your change, report them; don't silently suppress.
 
 ## Coverage
 
-Prefer target-level settings instead of global flags.
+- Measure with gcov/llvm-cov; use coverage to find *untested behavior*, not to chase a percentage. 100% line coverage with weak assertions is theater.
+- Prioritize: error paths, boundary conditions, and recently changed code. Branch coverage beats line coverage for logic-heavy code.
+- New code should arrive with tests; coverage gates in CI should ratchet, not demand instant perfection from legacy code.
 
-```cmake
-option(ENABLE_COVERAGE "Enable coverage flags" OFF)
+## Flaky tests
 
-if(ENABLE_COVERAGE)
-  if(CMAKE_CXX_COMPILER_ID MATCHES "GNU")
-    target_compile_options(example_tests PRIVATE --coverage)
-    target_link_options(example_tests PRIVATE --coverage)
-  elseif(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-    target_compile_options(example_tests PRIVATE -fprofile-instr-generate -fcoverage-mapping)
-    target_link_options(example_tests PRIVATE -fprofile-instr-generate)
-  endif()
-endif()
-```
+Flakiness is a bug in the test or the code — never "just rerun it":
 
-GCC + gcov + lcov:
+1. Reproduce: repeat-run (`--repeat until-fail:N`), shuffle order (`--gtest_shuffle`), run in parallel.
+2. Usual causes: shared mutable state between tests, timing/sleep dependence, unseeded randomness, filesystem/network assumptions, order dependence, data races (TSan it).
+3. Fix the cause: isolate state (temp dirs, fresh fixtures), inject clocks/seeds, wait on conditions not durations.
+4. Quarantine only as a temporary, tracked measure with an owner — a permanently disabled test is deleted coverage pretending to exist.
 
-```bash
-cmake -S . -B build-cov -DENABLE_COVERAGE=ON
-cmake --build build-cov -j
-ctest --test-dir build-cov
-lcov --capture --directory build-cov --output-file coverage.info
-lcov --remove coverage.info '/usr/*' --output-file coverage.info
-genhtml coverage.info --output-directory coverage
-```
+## Debugging failures
 
-Clang + llvm-cov:
+Read the first failure, not the cascade. Reproduce locally with the exact filter; add `SCOPED_TRACE` or print inputs for parameterized cases; check whether the test or the code is wrong before changing either — "fixing" a correct test to match buggy code is the worst outcome. For crashes, sanitizer output first, debugger second.
 
-```bash
-cmake -S . -B build-llvm -DENABLE_COVERAGE=ON -DCMAKE_CXX_COMPILER=clang++
-cmake --build build-llvm -j
-LLVM_PROFILE_FILE="build-llvm/default.profraw" ctest --test-dir build-llvm
-llvm-profdata merge -sparse build-llvm/default.profraw -o build-llvm/default.profdata
-llvm-cov report build-llvm/example_tests -instr-profile=build-llvm/default.profdata
-```
+## Beyond unit tests
 
-## Sanitizers
+- **Fuzzing** (libFuzzer/AFL) for parsers and anything eating untrusted input; seed with valid samples, run in CI briefly and longer offline.
+- **Property-based tests** for invariants (round-trip encode/decode, idempotence) where example tests undersample.
+- **Integration tests** for real wiring (DB, files, processes) — fewer, slower, clearly separated from the unit suite so the fast loop stays fast.
 
-```cmake
-option(ENABLE_ASAN "Enable AddressSanitizer" OFF)
-option(ENABLE_UBSAN "Enable UndefinedBehaviorSanitizer" OFF)
-option(ENABLE_TSAN "Enable ThreadSanitizer" OFF)
+## Pitfalls
 
-if(ENABLE_ASAN)
-  add_compile_options(-fsanitize=address -fno-omit-frame-pointer)
-  add_link_options(-fsanitize=address)
-endif()
-if(ENABLE_UBSAN)
-  add_compile_options(-fsanitize=undefined -fno-omit-frame-pointer)
-  add_link_options(-fsanitize=undefined)
-endif()
-if(ENABLE_TSAN)
-  add_compile_options(-fsanitize=thread)
-  add_link_options(-fsanitize=thread)
-endif()
-```
-
-## Flaky Tests Guardrails
-
-- Never use `sleep` for synchronization; use condition variables or latches.
-- Make temp directories unique per test and always clean them.
-- Avoid real time, network, or filesystem dependencies in unit tests.
-- Use deterministic seeds for randomized inputs.
-
-## Best Practices
-
-### DO
-
-- Keep tests deterministic and isolated
-- Prefer dependency injection over globals
-- Use `ASSERT_*` for preconditions, `EXPECT_*` for multiple checks
-- Separate unit vs integration tests in CTest labels or directories
-- Run sanitizers in CI for memory and race detection
-
-### DON'T
-
-- Don't depend on real time or network in unit tests
-- Don't use sleeps as synchronization when a condition variable can be used
-- Don't over-mock simple value objects
-- Don't use brittle string matching for non-critical logs
-
-### Common Pitfalls
-
-- **Using fixed temp paths** → Generate unique temp directories per test and clean them.
-- **Relying on wall clock time** → Inject a clock or use fake time sources.
-- **Flaky concurrency tests** → Use condition variables/latches and bounded waits.
-- **Hidden global state** → Reset global state in fixtures or remove globals.
-- **Over-mocking** → Prefer fakes for stateful behavior and only mock interactions.
-- **Missing sanitizer runs** → Add ASan/UBSan/TSan builds in CI.
-- **Coverage on debug-only builds** → Ensure coverage targets use consistent flags.
-
-## Optional Appendix: Fuzzing / Property Testing
-
-Only use if the project already supports LLVM/libFuzzer or a property-testing library.
-
-- **libFuzzer**: best for pure functions with minimal I/O.
-- **RapidCheck**: property-based tests to validate invariants.
-
-Minimal libFuzzer harness (pseudocode: replace ParseConfig):
-
-```cpp
-#include <cstddef>
-#include <cstdint>
-#include <string>
-
-extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
-    std::string input(reinterpret_cast<const char *>(data), size);
-    // ParseConfig(input); // project function
-    return 0;
-}
-```
-
-## Alternatives to GoogleTest
-
-- **Catch2**: header-only, expressive matchers
-- **doctest**: lightweight, minimal compile overhead
+- Testing privates via `FRIEND_TEST` sprawl instead of fixing the interface.
+- Sleeps as synchronization.
+- Mocking everything, then asserting the mocks were called — tests that mirror implementation and catch nothing.
+- Ignoring sanitizer findings because "tests pass".
+- One giant test binary where a crash hides all other results; discover tests individually.

@@ -1,294 +1,88 @@
 ---
 name: fal-ai-media
-description: Unified media generation via fal.ai MCP — image, video, and audio. Covers text-to-image (Nano Banana), text/image-to-video (Seedance, Kling, Veo 3), text-to-speech (CSM-1B), and video-to-audio (ThinkSound). Use when the user wants to generate images, videos, or audio with AI.
-metadata:
-  origin: ECC
+description: Generate and edit AI media through fal.ai — text-to-image and image editing, text/image-to-video, text-to-speech, and video-to-audio — choosing models by speed, fidelity, and cost. Use when the user wants an image, clip, voiceover, or sound generated or transformed with AI. Confirm the currently available models and pricing before committing to a run.
 ---
 
 # fal.ai Media Generation
 
-> **Drift-prone skill.** fal.ai model IDs, pricing, inputs, and MCP tool names
-> change quickly. Search or fetch the current model metadata before promising a
-> specific model, parameter, output format, or cost.
+fal.ai hosts many media models behind one API/MCP surface. The skill is not
+"call the endpoint" — it is picking the right model tier for the job,
+writing a prompt that survives the model, and not spending video money on a
+draft that a still image could have approved.
 
-Generate images, videos, and audio using fal.ai models via MCP.
+## Choose by job, then by tier
 
-## When to Activate
+- **Image**: fast models for drafts, variations, and layout exploration;
+  high-fidelity models for final assets, text-in-image, and brand work.
+  Editing (image-to-image) when composition must be preserved — product
+  shots, character consistency, style transfer.
+- **Video**: text-to-video for new scenes; image-to-video when the first
+  frame must match an approved still (the reliable path for product and
+  character work). Longer, higher-resolution, audio-synced models cost
+  multiples more — earn them with an approved storyboard.
+- **Audio**: text-to-speech for narration (check language/voice fit with a
+  short sample first); video-to-audio for ambience/effects matched to
+  picture; music generation where licensing terms fit the use.
 
-- User wants to generate images from text prompts
-- Creating videos from text or images
-- Generating speech, music, or sound effects
-- Any media generation task
-- User says "generate image", "create video", "text to speech", "make a thumbnail", or similar
+Model names, limits, and prices change often. Discover what is currently
+available through the connected tools/docs rather than reciting a list from
+memory, and state the expected cost before an expensive run.
 
-## MCP Requirement
+## Workflow
 
-fal.ai MCP server must be configured. Add to `~/.claude.json`:
+1. **Pin the brief**: subject, style, aspect ratio, duration/resolution,
+   where it will be used, and what "good" looks like. One reference image
+   beats three adjectives.
+2. **Draft cheap**: generate stills or short low-res clips, several seeds.
+   Select direction before spending on fidelity.
+3. **Refine the winner**: edit/upscale the chosen draft, or animate the
+   approved still. Change one variable per iteration (prompt, seed, model)
+   so you know what helped.
+4. **Check the output like an editor**: hands/faces/text artifacts, brand
+   colours, audio sync, loop points, safe margins for captions.
+5. **Deliver with provenance**: file, model, prompt, seed/settings, and cost,
+   so the result is reproducible and licensable questions can be answered.
 
-```json
-"fal-ai": {
-  "command": "npx",
-  "args": ["-y", "fal-ai-mcp-server"],
-  "env": { "FAL_KEY": "YOUR_FAL_KEY_HERE" }
-}
-```
+## Prompt craft
 
-Get an API key at [fal.ai](https://fal.ai).
+Describe subject, action, environment, lighting, camera/framing, and style
+in that order; keep one clear focal subject per generation. For video, add
+motion explicitly ("slow push-in", "hair moves in wind") — models otherwise
+invent camera work. Negative prompts help where supported, but rewriting
+positively ("empty street") beats forbidding ("no people") on many models.
+Text in images: keep it short, quote it exactly, and verify spelling in the
+output; regenerate rather than accept near-miss lettering.
 
-## MCP Tools
+## Cost discipline
 
-The fal.ai MCP provides these tools:
-- `search` — Find available models by keyword
-- `find` — Get model details and parameters
-- `generate` — Run a model with parameters
-- `result` — Check async generation status
-- `status` — Check job status
-- `cancel` — Cancel a running job
-- `estimate_cost` — Estimate generation cost
-- `models` — List popular models
-- `upload` — Upload files for use as inputs
+Estimate before generating: images are cheap, video seconds are not, and
+retries multiply. Batch drafts at low settings, cap attempts per concept,
+and confirm with the user before a run that is an order of magnitude above
+the drafts. Upload source media through the provider's storage flow; never
+expose API keys in prompts, filenames, or shared links.
 
----
+## Rights and safety
 
-## Image Generation
+Only transform media the user has rights to; do not generate deceptive
+likenesses of real people or pass AI output off as documentary footage.
+Check the model's licence for commercial use before delivering client work.
 
-### Nano Banana 2 (Fast)
-Best for: quick iterations, drafts, text-to-image, image editing.
+## Example
 
-```
-generate(
-  app_id: "fal-ai/nano-banana-2",
-  input_data: {
-    "prompt": "a futuristic cityscape at sunset, cyberpunk style",
-    "image_size": "landscape_16_9",
-    "num_images": 1,
-    "seed": 42
-  }
-)
-```
+"Launch teaser for our app": draft 6 stills (fast image model, 16:9) →
+pick composition → high-fidelity render → image-to-video, 5 s, slow
+push-in → TTS voiceover sampled first at one sentence, then full line →
+assemble, check caption-safe area, deliver with settings and total cost.
 
-### Nano Banana Pro (High Fidelity)
-Best for: production images, realism, typography, detailed prompts.
+## Pitfalls
 
-```
-generate(
-  app_id: "fal-ai/nano-banana-pro",
-  input_data: {
-    "prompt": "professional product photo of wireless headphones on marble surface, studio lighting",
-    "image_size": "square",
-    "num_images": 1,
-    "guidance_scale": 7.5
-  }
-)
-```
+- Starting at maximum quality/duration; you pay final prices for exploration.
+- Prompting a scene with five subjects and blaming the model for mush.
+- Accepting garbled in-image text because the rest looks great.
+- Losing the seed/prompt, making the approved result unreproducible.
 
-### Common Image Parameters
+## Verification gate
 
-| Param | Type | Options | Notes |
-|-------|------|---------|-------|
-| `prompt` | string | required | Describe what you want |
-| `image_size` | string | `square`, `portrait_4_3`, `landscape_16_9`, `portrait_16_9`, `landscape_4_3` | Aspect ratio |
-| `num_images` | number | 1-4 | How many to generate |
-| `seed` | number | any integer | Reproducibility |
-| `guidance_scale` | number | 1-20 | How closely to follow the prompt (higher = more literal) |
-
-### Image Editing
-Use Nano Banana 2 with an input image for inpainting, outpainting, or style transfer:
-
-```
-# First upload the source image
-upload(file_path: "/path/to/image.png")
-
-# Then generate with image input
-generate(
-  app_id: "fal-ai/nano-banana-2",
-  input_data: {
-    "prompt": "same scene but in watercolor style",
-    "image_url": "<uploaded_url>",
-    "image_size": "landscape_16_9"
-  }
-)
-```
-
----
-
-## Video Generation
-
-### Seedance 1.0 Pro (ByteDance)
-Best for: text-to-video, image-to-video with high motion quality.
-
-```
-generate(
-  app_id: "fal-ai/seedance-1-0-pro",
-  input_data: {
-    "prompt": "a drone flyover of a mountain lake at golden hour, cinematic",
-    "duration": "5s",
-    "aspect_ratio": "16:9",
-    "seed": 42
-  }
-)
-```
-
-### Kling Video v3 Pro
-Best for: text/image-to-video with native audio generation.
-
-```
-generate(
-  app_id: "fal-ai/kling-video/v3/pro",
-  input_data: {
-    "prompt": "ocean waves crashing on a rocky coast, dramatic clouds",
-    "duration": "5s",
-    "aspect_ratio": "16:9"
-  }
-)
-```
-
-### Veo 3 (Google DeepMind)
-Best for: video with generated sound, high visual quality.
-
-```
-generate(
-  app_id: "fal-ai/veo-3",
-  input_data: {
-    "prompt": "a bustling Tokyo street market at night, neon signs, crowd noise",
-    "aspect_ratio": "16:9"
-  }
-)
-```
-
-### Image-to-Video
-Start from an existing image:
-
-```
-generate(
-  app_id: "fal-ai/seedance-1-0-pro",
-  input_data: {
-    "prompt": "camera slowly zooms out, gentle wind moves the trees",
-    "image_url": "<uploaded_image_url>",
-    "duration": "5s"
-  }
-)
-```
-
-### Video Parameters
-
-| Param | Type | Options | Notes |
-|-------|------|---------|-------|
-| `prompt` | string | required | Describe the video |
-| `duration` | string | `"5s"`, `"10s"` | Video length |
-| `aspect_ratio` | string | `"16:9"`, `"9:16"`, `"1:1"` | Frame ratio |
-| `seed` | number | any integer | Reproducibility |
-| `image_url` | string | URL | Source image for image-to-video |
-
----
-
-## Audio Generation
-
-### CSM-1B (Conversational Speech)
-Text-to-speech with natural, conversational quality.
-
-```
-generate(
-  app_id: "fal-ai/csm-1b",
-  input_data: {
-    "text": "Hello, welcome to the demo. Let me show you how this works.",
-    "speaker_id": 0
-  }
-)
-```
-
-### ThinkSound (Video-to-Audio)
-Generate matching audio from video content.
-
-```
-generate(
-  app_id: "fal-ai/thinksound",
-  input_data: {
-    "video_url": "<video_url>",
-    "prompt": "ambient forest sounds with birds chirping"
-  }
-)
-```
-
-### ElevenLabs (via API, no MCP)
-For professional voice synthesis, use ElevenLabs directly:
-
-```python
-import os
-import requests
-
-resp = requests.post(
-    "https://api.elevenlabs.io/v1/text-to-speech/<voice_id>",
-    headers={
-        "xi-api-key": os.environ["ELEVENLABS_API_KEY"],
-        "Content-Type": "application/json"
-    },
-    json={
-        "text": "Your text here",
-        "model_id": "eleven_turbo_v2_5",
-        "voice_settings": {"stability": 0.5, "similarity_boost": 0.75}
-    }
-)
-with open("output.mp3", "wb") as f:
-    f.write(resp.content)
-```
-
-### VideoDB Generative Audio
-If VideoDB is configured, use its generative audio:
-
-```python
-# Voice generation
-audio = coll.generate_voice(text="Your narration here", voice="alloy")
-
-# Music generation
-music = coll.generate_music(prompt="upbeat electronic background music", duration=30)
-
-# Sound effects
-sfx = coll.generate_sound_effect(prompt="thunder crack followed by rain")
-```
-
----
-
-## Cost Estimation
-
-Before generating, check estimated cost:
-
-```
-estimate_cost(
-  estimate_type: "unit_price",
-  endpoints: {
-    "fal-ai/nano-banana-pro": {
-      "unit_quantity": 1
-    }
-  }
-)
-```
-
-## Model Discovery
-
-Find models for specific tasks:
-
-```
-search(query: "text to video")
-find(endpoint_ids: ["fal-ai/seedance-1-0-pro"])
-models()
-```
-
-## Tips
-
-- Use `seed` for reproducible results when iterating on prompts
-- Start with lower-cost models (Nano Banana 2) for prompt iteration, then switch to Pro for finals
-- For video, keep prompts descriptive but concise — focus on motion and scene
-- Image-to-video produces more controlled results than pure text-to-video
-- Check `estimate_cost` before running expensive video generations
-
-## Related Skills
-
-- `tasteforge-video` — Offline taste distillation and modality planning. Its
-  endpoint candidates and request manifests are reference-only, not submitted
-  jobs or saved Fal workflows. A TasteForge handoff does not authorize upload
-  or generation; use a separately authorized provider workflow and verify its
-  current endpoint schema before executing.
-- `videodb` — Video processing, editing, and streaming
-- `video-editing` — AI-powered video editing workflows
-- `content-engine` — Content creation for social platforms
+Output inspected at full size (not thumbnail), brief requirements checked
+one by one, cost and settings recorded, licence fit confirmed for the
+intended use.

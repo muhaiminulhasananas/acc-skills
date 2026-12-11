@@ -1,165 +1,66 @@
 ---
 name: blender-motion-state-inspection
-description: Inspects Blender characters, rigs, poses, animation retargeting, ground contact, facing direction, or model-vs-motion alignment where screenshots alone are not enough.
-metadata:
-  origin: ECC
-tools: Read, Write, Edit, Bash, Grep, Glob
+description: Diagnose Blender character, rig, pose, retargeting, ground-contact, and facing problems from measured scene state — bones, bounds, axes, and sampled frames — instead of screenshots alone. Use when an animated avatar looks twisted, mirrored, flattened, offset, or foot-sliding, or when model-versus-motion alignment must be verified.
 ---
 
 # Blender Motion State Inspection
 
-## When to Use
+A screenshot shows that something looks wrong; it cannot tell you whether the cause is axis convention, bone roll, inherited scale, or a proxy mesh you mistook for the character. Extract structured state first, then use renders to confirm what the numbers imply.
 
-- A Blender character looks twisted, mirrored, flattened, offset, or foot-sliding in an animation.
-- A user asks whether an imported avatar, armature, or retargeted motion matches an expected pose.
-- You need to compare rendered evidence with structured facts such as bones, bounding boxes, contacts, and facing vectors.
-- A workflow depends on deciding whether a model is a character, prop, proxy mesh, control rig, or broken import.
+## Workflow
 
-## Core Principle
+### 1. Inventory before judging
+List meshes, armatures, empties, cameras, lights, modifiers, parents, and hidden objects. Separate character geometry from helpers/proxies before forming any opinion about "the avatar". Record object-space and world-space bounding boxes, and note scene unit scale (assume metres unless told otherwise).
 
-Do not judge animated 3D assets only from screenshots. Screenshots are review evidence, but they hide axis conventions, bone names, object scale, local transforms, parented meshes, material slots, and frame-by-frame contact state.
+### 2. Identify the skeleton semantically
+Capture armature name, pose bones with head/tail positions, roll, parent chains, constraints, and rest-pose axes. Map meaning to names — hips/pelvis, spine, neck, head, shoulders, elbows, wrists, thighs, knees, ankles, toes — and flag missing left/right pairs or naming schemes that suggest a broken import.
 
-First extract structured Blender state, then use viewport screenshots or renders to confirm what the facts imply.
+### 3. Establish axes from several landmarks
+Determine forward/up/side from pelvis, shoulders, head/face direction, and toe direction together; no single normal is trustworthy. Compare armature-local axes with world axes and with the source convention (glTF is Y-up, Blender Z-up). If face and toes point one way while root motion travels the opposite way, suspect a backwards or mirrored import before touching animation curves.
 
-## How It Works
+### 4. Sample frames that expose errors
+At minimum: first frame, a mid-action frame, contact frames, airborne frames, and extremes. Sample densely around landings, turns, flips, and collisions. Per frame record root position/heading, pelvis height, torso lean, limb directions, foot clearance, and mesh bounds.
 
-1. Establish the clean scene and asset baseline before judging motion.
-2. Extract structured facts from Blender using an exporter or Blender Python run inside Blender's own interpreter.
-3. Sample the frames most likely to expose contact, orientation, scale, and retargeting errors.
-4. Compare the measured facts against the user's expected pose, direction, ground plane, and render goal.
-5. Return a concise report that separates confirmed facts, likely causes, and required fixes.
+### 5. Check the model before blaming the motion
+Verify the clean baseline shape (rest or frame-1 pose) and preserve original mesh, materials, armature, and skinning unless repair was explicitly requested. Blobs, giant proxies, or crushed bodies are import/selection problems until proven otherwise. Never bake away the baseline before recording it, and never reshape body proportions to force a pose match unless mesh repair is the task.
 
-## Inspection Workflow
+### 6. Diagnose by measurement
+- **Ground penetration** — lowest foot/shoe vertices vs floor height per frame; >1–2 cm is visible on hard floors.
+- **Foot sliding** — world position of a planted foot across its contact frames; movement while planted is skating, whatever the camera angle suggests.
+- **Leg crossover** — left/right ordering of thigh, knee, ankle; a side-order flip even during airborne inversion is a risk flag.
+- **Twist damage** — separate limb swing direction from roll around the limb axis.
+- **Scale drift** — animated bounds vs baseline bounds; a sudden >5% change points at rig/constraint/inherited-transform trouble.
+- **Heading snaps** — root heading jumps >30°/frame are suspicious unless the source motion has a snap turn.
 
-1. Inventory the scene.
-   - List meshes, armatures, empties, cameras, lights, modifiers, parent relationships, and hidden objects.
-   - Separate character meshes from helper/proxy geometry before judging the avatar.
-   - Record object-space and world-space bounding boxes.
+## Getting the data
 
-2. Identify the skeleton.
-   - Capture armature names, pose bones, bone heads/tails, roll, parent chains, constraints, and rest-pose axes.
-   - Map semantic bones such as hips, spine, neck, head, shoulders, elbows, hands, thighs, knees, ankles, and feet.
-   - Flag missing left/right pairs and unusual naming schemes.
+Prefer an exporter that emits JSON (meshes, armatures, pose bones, materials, bounds, sampled frames). Without one, run a small script through Blender's own interpreter — `bpy` does not exist in system Python:
 
-3. Determine forward, up, and side axes.
-   - Use the pelvis, spine, shoulders, hips, head, and feet together; do not rely on a single mesh normal.
-   - Compare local armature axes with world axes and imported file conventions such as glTF Y-up vs Blender Z-up.
-   - Mark likely mirrored or backwards imports when face/head/feet direction conflicts with root motion.
-
-4. Sample animation frames.
-   - Inspect first, middle, contact, airborne, and extreme frames.
-   - Record root location, root heading, pelvis height, torso lean, limb directions, foot clearance, and mesh bounds.
-   - For long or fast motion, sample more densely around flips, landings, turns, collisions, and floor contacts.
-
-5. Check model integrity before retargeting blame.
-   - Confirm the clean baseline shape before applying animation.
-   - Preserve original mesh, materials, armature, and skinning unless the user explicitly asks for repair.
-   - Treat unexplained sphere-like blobs, giant proxy meshes, or crushed bodies as import/selection issues until proven otherwise.
-
-6. Diagnose contact and motion issues.
-   - Ground penetration: compare lowest foot or shoe vertices with floor height per frame.
-   - Foot sliding: compare foot world positions across planted frames.
-   - Leg crossover: compare left/right thigh, knee, ankle, and foot side ordering.
-   - Twist damage: compare bone swing direction separately from roll/twist around the limb axis.
-   - Scale drift: compare animated mesh bounds against the clean baseline bounds.
-
-7. Report facts before opinions.
-   - Include frame numbers, object names, bone names, world coordinates, and thresholds.
-   - Separate confirmed failures from visual suspicions.
-   - Attach screenshots only after the structured state explains what to look for.
-
-## Recommended Report Shape
-
-```markdown
-## Blender Motion Inspection
-
-### Scene Inventory
-- Character candidates:
-- Armatures:
-- Helper/proxy objects:
-- Cameras/lights:
-
-### Orientation
-- World up:
-- Character forward:
-- Root heading:
-- Mirrored/backwards risk:
-
-### Baseline Integrity
-- Clean mesh bounds:
-- Animated mesh bounds:
-- Materials/skin preserved:
-- Suspicious non-character meshes:
-
-### Frame Findings
-| Frame | Finding | Evidence |
-| --- | --- | --- |
-| 1 | Clean baseline pose | hips/spine/feet aligned |
-| 96 | Foot penetrates floor | left_foot min_z = -0.04 |
-
-### Verdict
-- Pass/fail:
-- Required fix:
-- Render readiness:
+```bash
+blender --background scene.blend --python collect_motion_state.py
 ```
 
-## Examples
+Keep the inspection read-only: collect and report; modify only when asked.
 
-### Walk Cycle With Foot Sliding
+## Report shape
 
-Scenario: a retargeted character appears to skate during a walk cycle, but the front camera angle makes the foot contact hard to judge.
+```markdown
+## Motion inspection — <asset>
+Scene: character candidates / armatures / helpers / cameras
+Orientation: world up · character forward · root heading · mirror risk
+Baseline: clean bounds vs animated bounds · materials/skin intact?
+| Frame | Finding | Evidence (object/bone, coordinates, threshold) |
+Verdict: pass/fail · required fix · render-ready?
+```
 
-Apply the workflow:
-- Inventory the scene: character mesh `HeroBody`, armature `HeroRig`, ground plane `Floor`, no hidden proxy meshes.
-- Identify the skeleton: semantic feet are `foot.L` and `foot.R`; hips are `pelvis`; root bone is `root`.
-- Sample animation frames: inspect frames 1, 18, 24, 30, 42, and 48 around planted-foot moments.
-- Diagnose contact and motion issues: compare world-space foot locations during planted frames.
+Separate confirmed facts from visual suspicions, and attach screenshots only after the numbers say what to look at.
 
-Extracted facts:
+## Worked examples
 
-| Frame | Fact | Evidence |
-| --- | --- | --- |
-| 18 | Left foot is planted | `foot.L min_z = 0.004`, toe and heel both near floor |
-| 24 | Left foot slides while planted | `foot.L x = 0.21 -> 0.28` over six frames |
-| 30 | Pelvis keeps moving forward | `pelvis y = 1.14 -> 1.31` |
+**Foot sliding.** Walk cycle looks like skating from the front camera. Frames 18–30 sampled: at 18 the left foot is planted (`min_z ≈ 0.004`, heel and toe down); by 24 it has moved 0.07 m in x while still planted, pelvis advancing throughout. Verdict: contact failure — needs foot-lock cleanup or retarget constraint review; proportions are innocent.
 
-Verdict: fail for render readiness. The motion needs foot-lock cleanup or retargeting constraint review; the body mesh does not need proportion changes.
+**Backwards import.** Still frame looks fine, travel looks wrong. Frame 1: face/toes resolve to world −Y. Frame 72: root has displaced +2.8 m in Y. Verdict: forward-axis mismatch at import/retarget; fix axis mapping, not keyframes.
 
-### Backwards Imported Character
+## Pitfalls
 
-Scenario: a character looks correct in a still frame, but the animation moves opposite the expected travel direction.
-
-Apply the workflow:
-- Determine forward, up, and side axes: compare head, chest, feet, and root motion.
-- Sample animation frames: inspect frame 1 and the midpoint of the travel path.
-- Report facts before opinions: include the root heading and model-facing direction separately.
-
-Extracted facts:
-
-| Frame | Fact | Evidence |
-| --- | --- | --- |
-| 1 | Character face points toward world `-Y` | head/chest vector from `neck` to `head` resolves to `-Y` |
-| 72 | Root motion travels toward world `+Y` | `root y = 0.0 -> 2.8` |
-| 72 | Feet remain visually forward-facing opposite travel | toe bones point `-Y` while displacement is `+Y` |
-
-Verdict: likely backwards import or retargeting forward-axis mismatch. Fix the import/retarget axis mapping before editing animation curves.
-
-## Practical Thresholds
-
-- Assume Blender's default meter-scale units unless the scene unit scale says otherwise.
-- Treat ground penetration above 1-2 cm as visible unless the floor is soft or intentionally stylized.
-- Treat a sudden scale change above 5% as a likely rig, constraint, or transform inheritance problem.
-- Treat left/right ankle side-order flips during airborne inverted motion as leg crossover risk even if it recovers later.
-- Treat root heading jumps above 30 degrees per frame as suspicious unless the source motion includes a snap turn.
-
-## Anti-Patterns
-
-- Do not modify body proportions to force pose matching unless the task is explicitly mesh repair.
-- Do not bake away the clean baseline before recording it.
-- Do not use one rendered camera angle as proof that a pose is correct.
-- Do not delete helper objects until you have recorded why they are not part of the character.
-- Do not assume an avatar faces +Y, -Y, +X, or -X without checking head, feet, torso, and root motion together.
-
-## Tooling Notes
-
-If a Blender state exporter is available, prefer JSON that includes meshes, armatures, pose bones, materials, contacts, bounding boxes, and sampled animation frames. If no exporter exists, run a small Blender Python script through Blender itself, for example `blender --background scene.blend --python collect_motion_state.py`, because `bpy` is not available in a normal system Python interpreter.
+Judging from one camera; assuming facing is ±Y without checking head, toes, torso, and root together; deleting helper objects before recording why they aren't the character; treating thresholds as laws on stylised/soft-floor work — state when you relax them.

@@ -1,150 +1,87 @@
 ---
 name: ecc-recipes
-description: Map a described workflow to the right ECC command group with run-order and stop condition, or browse all command-group recipe families read live from the commands directory. Advisory only — never executes. Use when asked which commands run a workflow, the command sequence for a task, or to list ECC pipelines; not for executing the task (route to the command itself), single-command docs (use ecc-guide), or prompt rewrites (use prompt-optimizer).
-argument-hint: <workflow description | empty=list all>
-origin: community
-author: KyawZinLatt
-metadata:
-  version: "1.0.0"
+description: Match a described job to a proven multi-step agent workflow recipe — the sequence of stages, who does each, and the condition that ends it — or browse the available recipe families. Advisory only; it plans the route, it does not run the job. Use when someone asks how to structure a task (build an MVP, fix a defect, run a refactor, review a release), which workflow fits, or wants the catalog of recipes. Not for executing the task itself or documenting a single command.
 ---
 
-# ECC Recipes
+# Agent Workflow Recipes
 
-One entry point for "which group of ECC slash-commands runs my workflow, in what
-order, and when do I stop." Also browses every command-group recipe family.
+A recipe answers three questions before work starts: what stages, in what
+order, and when do we stop? Picking the shape up front prevents the two
+classic failures — improvising a pipeline mid-task, and looping forever
+because nobody defined "done".
 
-Fills the gap between two existing skills:
+## First principle: read the live inventory
 
-- `ecc-guide` — lists commands and where to read docs, but as a flat catalog.
-- `prompt-optimizer` — matches a task to components, but outputs a single prompt,
-  not a multi-command group with run-order and stop condition.
+Command and skill sets change. Never quote counts, names, or membership from
+memory. List what is actually installed (the commands/skills directories of
+the current setup), group by shared prefix or purpose, and classify from
+that list. Anything that fits no family goes under "standalone tools" with a
+one-line job description rather than being forced into a group.
 
-This skill adds: **family grouping + run-order + stop condition.**
+## Recipe families worth recognising
 
-## When to Activate
+- **Gated pipeline** — research → plan → test-first build → review → commit,
+  with a checkpoint between stages. Default for features and defect fixes.
+- **Spec-to-ship pipeline** — product brief → technical plan → implementation
+  → pull request. For work that starts as a vague idea, not a ticket.
+- **Parallel epic** — decompose a large effort into independent units, claim
+  and validate them concurrently, then integrate. Only when units genuinely
+  don't share files or state.
+- **Generator/evaluator loop** — one agent builds, a separate one grades
+  against a rubric, iterate. For quality-bar work (UI, writing, design).
+- **Autonomous loop** — a managed repeating run with monitoring. Powerful and
+  expensive; never recommend it without a hard bound (below).
+- **Per-language triad** — test, build/fix, review commands for one stack.
+  The small, fast option for a scoped change in a known codebase.
+- **Learning loop** — capture what worked, distil it into reusable guidance,
+  prune what is stale. Runs after delivery, not instead of it.
 
-- "Which command group do I run for <workflow>?"
-- "What's the command sequence to build an MVP / fix a defect / refactor?"
-- "Show me all ECC command-group recipes" (catalog mode)
-- "How many workflow pipelines does ECC have?"
-- User invokes `/ecc-recipes` with or without a description.
+## Workflow
 
-### Do Not Use When
+1. **Restate the job in one sentence.** If you cannot, ask one clarifying
+   question — recipe choice depends on it.
+2. **Read the live inventory** and note which families are actually present.
+3. **Pick one primary family, at most one alternative.** Justify each in a
+   single line tied to the job ("gated pipeline: the fix touches auth, so
+   review must be a separate stage").
+4. **Write the run-order**: each step, its input, its output, and the gate
+   that must pass before the next step starts.
+5. **State the stop condition explicitly** — tests green plus review pass,
+   rubric score at threshold, N consecutive clean runs, or single-shot.
+6. **Point to the docs** for each step so the user can read before running.
 
-- User wants the task done now — route to the actual command, don't describe it.
-- User wants deep docs for ONE command — use `ecc-guide`.
-- User wants a draft prompt rewritten — use `prompt-optimizer`.
+## Catalog mode
 
-## Core Principle
+With no job described, output the families found in the live inventory:
+members, one-line purpose, typical run-order, and the total count — then
+invite a job description for a matched recipe. Do not pad the catalog with
+families that are not installed.
 
-**Answer from current files, not memory.** The command set changes; never
-hardcode counts or member lists. Read the live `commands/` directory each run,
-then classify into families.
+## Cost guardrail for loops
 
-### Live reads
-
-Resolve the commands directory (first that exists), then list names:
-
-```bash
-for D in \
-  "$HOME"/.claude/plugins/marketplaces/ecc/commands \
-  "$HOME"/.claude/plugins/cache/ecc/ecc/*/commands \
-  ./commands \
-  ./.claude/commands \
-  "$HOME"/.claude/commands; do
-  [ -d "$D" ] && CMD_DIR="$D" && break
-done
-[ -z "${CMD_DIR:-}" ] && { echo "No ECC commands directory found."; return 1; }
-find "$CMD_DIR" -maxdepth 1 -name '*.md' -exec basename {} .md \; | sort
-```
-
-Optionally read `manifests/install-*.json` if present for richer grouping. Use
-the smallest set of reads needed.
-
-## Family Classification (by prefix)
-
-Group command names by leading prefix; map known singletons by hand. Families are
-derived live — the table below is the *classification rule*, not a frozen list.
-
-| Family prefix | Recipe meaning | Typical run-order |
-|---|---|---|
-| `orch-*` | gated Research, Plan, TDD, Review, Commit per task type | pick one orch-* by task kind; it runs its own internal phases |
-| `multi-*` | multi-model workflow | `multi-plan` then `multi-execute` then review (or `multi-workflow` end-to-end) |
-| `prp-*` | PRD to plan to implement to PR pipeline | `prp-prd` then `prp-plan` then `prp-implement` then `prp-commit` then `prp-pr` |
-| `epic-*` | large multi-unit epic, parallel | `epic-decompose` then `epic-claim` then `epic-validate` then `epic-review` then `epic-unblock` then `epic-sync` then `epic-publish` |
-| `loop-*` | managed autonomous loop and monitor | `loop-start <pattern>` then watch with `loop-status` |
-| `gan-*` | generator and evaluator loop | `gan-build` (code) or `gan-design` (UI); self-looping |
-| `*-build` / `*-review` / `*-test` | per-language CI triad | `<lang>-test` (TDD) then `<lang>-build` (fix) then `<lang>-review` |
-| `hookify-*` | behavior-hook management | `hookify` then `hookify-list` then `hookify-configure` |
-| `learn` / `instinct-*` / `evolve` / `promote` / `prune` | continuous-learning | `learn` then `instinct-status` then `evolve` then `promote` |
-| singletons | `santa-loop`, `plan`, `plan-prd`, `pr`, `code-review`, `checkpoint`, etc. | standalone or glue between groups |
-
-Any command not matching a prefix rule → list it under **singletons** with its
-one-line description.
-
-## How It Works
-
-```
-1. Live-read command names from CMD_DIR.
-2. Classify into families by prefix and a singleton map.
-3. If a workflow description was given -> MATCH MODE.
-   If none -> CATALOG MODE.
-4. Advisory only: print the plan. Never run the matched commands.
-```
-
-### Catalog mode (no description)
-
-Output the family table: each family, member count, members, one-line meaning,
-typical run-order. End with the total command count and a prompt to describe a
-workflow for a matched recipe.
-
-### Match mode (description given)
-
-1. Restate the workflow in one sentence.
-2. Pick the best 1-2 families; say WHY in one line each.
-3. **Run-order block** — exact command sequence for the matched family.
-4. **Stop condition** — always explicit (max-runs, completion-signal,
-   review-passes, or single-shot). For autonomous loops, warn about subscription
-   burn and recommend a backstop bound.
-5. **Where to read** — the `commands/<name>.md` path plus `/ecc-guide <name>`.
-
-## Output Template (match mode)
-
-```
-Workflow: <one-sentence restatement>
-
-Best fit: <family> — <why>
-(Alt: <family> — <why>)
-
-Run-order:
-  /<cmd1>   # job
-  /<cmd2>   # job
-  /<cmd3>   # job
-  STOP when: <condition>
-  WARNING (autonomous loops only): an unbounded loop burns subscription/credits —
-  add a max-iteration or max-cost backstop alongside the completion signal.
-
-Read full docs:
-  commands/<cmd1>.md   (or: /ecc-guide <cmd1>)
-```
+Any self-repeating recipe needs two stop conditions: a success signal *and*
+a backstop (max iterations, max spend, or wall-clock limit), whichever hits
+first. Warn plainly that an unbounded loop burns budget while looking busy.
 
 ## Examples
 
-**Catalog:** `/ecc-recipes` → prints the family table and total count.
+- "Fix a flaky payment test" → gated pipeline, defect variant: reproduce →
+  isolate → failing test → fix → review. Stop: test passes 10/10 runs and
+  review approves. Not an autonomous loop; the job is one defect.
+- "Build the whole app from this brief, hands-off" → spec-to-ship to produce
+  the plan, then generator/evaluator units inside a bounded loop. Stop: all
+  units pass review twice consecutively, or 20 iterations, whichever first.
+- "Just tell me what's available" → catalog mode, from the live listing.
 
-**Match:** `/ecc-recipes plan a whole app upfront then auto-build with adversarial
-review until done` → Best fit: `loop-*` (autonomous) wrapping `gan-*` or
-`santa-loop` (adversarial). Run-order: `plan-prd` then
-`loop-start rfc-dag --mode safe` then monitor `loop-status`; STOP when all units
-pass review N consecutive times (add a max-iteration backstop to bound burn).
+## Pitfalls
 
-**Match:** `/ecc-recipes fix a bug in my Go service` → Best fit: `orch-fix-defect`
-(reproduce, fix, review, commit). Alt: `go-test` then `go-build` then
-`go-review`. STOP: regression test green and review pass.
+- Recommending a heavyweight pipeline for a one-file change.
+- Parallelising units that edit the same files; integration pain eats the gain.
+- A stop condition like "when it looks good" — unmeasurable, therefore absent.
+- Executing the recipe when only advice was asked for, or vice versa.
 
-## Non-Goals
+## Verification gate
 
-- Not an executor — advisory only.
-- Not per-command deep docs — that's `ecc-guide`.
-- Not prompt rewriting — that's `prompt-optimizer`.
-- Never hardcode command counts or member lists — always live-read.
+Before delivering: every named step exists in the live inventory, the
+run-order has no step whose input nobody produces, and the stop condition
+could be checked by a third party without asking the author.

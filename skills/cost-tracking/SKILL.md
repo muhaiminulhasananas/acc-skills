@@ -1,107 +1,65 @@
 ---
 name: cost-tracking
-description: Track and report Claude Code token usage, spending, and budgets from the local ECC cost-tracker metrics log. Use when the user asks about costs, spending, usage, tokens, budgets, or cost breakdowns by model, session, or date.
-metadata:
-  origin: community
+description: Report agent/LLM usage and spending from local metrics logs — totals, breakdowns by model, session, or date, and budget status — without double-counting cumulative snapshots. Use when asked about costs, tokens, usage, or budgets.
 ---
 
 # Cost Tracking
 
-Use this skill to analyze Claude Code cost and usage history from the metrics log
-that ECC's `stop:cost-tracker` hook writes.
+Answer "what have I spent?" from the metrics the harness actually recorded, with arithmetic that respects how the log is written. The classic trap: many trackers append a **cumulative snapshot per session** on every stop event, so summing all rows counts the same session many times over.
 
-## Where the data lives
+## Find the data
 
-The tracker appends one JSON object per session-stop to
-`~/.claude/metrics/costs.jsonl`. Each row is a **cumulative snapshot for that
-session**, so to total spend you take the **latest row per `session_id`** and
-sum across sessions — summing every row multiply-counts.
+Common shape: a JSONL metrics file (one JSON object per line) in the harness config directory, e.g. `~/.claude/metrics/costs.jsonl`, with fields like `session_id`, timestamp, model, token counts, and cost. Confirm the real location and schema by inspecting the file — don't assume. If no log exists, say tracking isn't set up and offer to enable it rather than inventing figures.
 
-ECC also maintains internal per-session files under
-`~/.claude/metrics/cost-snapshots/` so runtime hooks can read the current
-session total without rescanning all history. Treat those files as a
-rebuildable cache; each snapshot stores a byte cursor so only newly appended
-rows are scanned. Stable reads are O(1), while updates are O(new bytes). Stale
-entries are pruned after 30 days or when the directory exceeds 512 sessions.
-Cold catch-up work is limited to 16 MiB per hook invocation, and malformed
-unterminated rows larger than 1 MiB are discarded with a resumable cursor.
-Reports and exports should continue to use `costs.jsonl`.
+Also distinguish sources: a local log is an estimate from the harness's side; the provider's billing console is authoritative for money owed. Say which one you're reporting.
 
-Row schema:
+## The deduplication rule
 
-| Field | Meaning |
-| --- | --- |
-| `timestamp` | ISO timestamp of the snapshot |
-| `session_id` | Claude Code session identifier |
-| `transcript_path` | Path to the session transcript |
-| `model` | Model used |
-| `input_tokens` / `output_tokens` | Token counts |
-| `cache_write_tokens` / `cache_read_tokens` | Prompt-cache token counts |
-| `estimated_cost_usd` | Precomputed cumulative cost in USD for the session |
+If rows are cumulative snapshots per session:
 
-Prefer `estimated_cost_usd` over hand-calculating pricing — model and cache
-prices change, and the tracker is the source of truth.
+1. Group rows by `session_id`.
+2. Take the **latest** row per session (by timestamp).
+3. Sum across sessions.
 
-## When to Use
+If rows are per-call/per-event increments instead, sum directly. Determine which by inspecting a session with multiple rows: if cost only grows across its rows, it's cumulative. State which interpretation you used — it changes totals by multiples.
 
-- The user asks "how much have I spent?", "what did this session cost?", or
-  "what is my token usage?"
-- The user mentions budgets, spending limits, overruns, or cost controls.
-- The user wants a cost breakdown by model, session, or date, or a CSV export.
+Handle malformed lines by skipping and counting them; report the skip count if nonzero. Timestamps may be UTC while the user thinks in local time — convert for date bucketing and say so.
 
-## How It Works
+## Reporting
 
-First verify the log exists (use `node`, not `sqlite3` — the tracker writes
-JSONL, and `node` is cross-platform):
+Match the report to the question:
 
-```bash
-node -e 'const fs=require("fs"),os=require("os"),p=require("path");const f=p.join(os.homedir(),".claude","metrics","costs.jsonl");console.log(fs.existsSync(f)?"cost log found":"cost log not found: "+f)'
+- **"How much this week?"** → total, daily breakdown, comparison to prior week if data exists.
+- **"Which model costs most?"** → by-model table: sessions, tokens in/out, cost, share %.
+- **"Am I within budget?"** → spend vs. budget for the period, burn rate, projected end-of-period at current pace.
+- **"What was expensive?"** → top sessions by cost with dates/models, so the user can connect spend to work done.
+
+Always include: period covered, number of sessions, total, and data caveats (log start date, skipped lines, estimate vs. billed). Round money sensibly ($12.40, not $12.403917) but keep token counts exact.
+
+### Example
+
+```
+Last 7 days (local time): $18.62 across 23 sessions
+By model:  Model A  $14.10 (76%) · Model B  $4.52 (24%)
+Daily:     Mon $3.20 · Tue $5.85 · Wed $1.10 · Thu $4.02 · Fri $4.45 · Sat $0 · Sun $0
+Note: latest-snapshot-per-session deduplication applied; local log estimate.
 ```
 
-If the log is missing, do not fabricate usage data. Tell the user that cost
-tracking populates after the first session ends with the `stop:cost-tracker`
-hook enabled.
+## Analysis beyond totals
 
-## Example — summary, by model, last 7 days
+When asked to reduce spend, connect the numbers to levers: dominant model share (routing opportunity), long sessions (context growth), cache token ratio if recorded (prefix stability), and cost per session trend. Point to `cost-aware-llm-pipeline` for application-level optimization; this skill measures, that one redesigns.
 
-```bash
-node -e '
-const fs=require("fs"),os=require("os"),path=require("path");
-const f=path.join(os.homedir(),".claude","metrics","costs.jsonl");
-if(!fs.existsSync(f)){console.log("cost log not found: "+f);process.exit(0);}
-const rows=fs.readFileSync(f,"utf8").split(/\r?\n/).filter(Boolean).map(l=>{try{return JSON.parse(l)}catch{return null}}).filter(Boolean);
-const bySession=new Map();
-for(const r of rows){const k=r.session_id||r.transcript_path||r.timestamp;const p=bySession.get(k);if(!p||String(r.timestamp)>String(p.timestamp))bySession.set(k,r);}
-const latest=[...bySession.values()];
-const cost=r=>Number(r.estimated_cost_usd)||0, day=r=>String(r.timestamp||"").slice(0,10), sum=a=>a.reduce((s,r)=>s+cost(r),0), f4=n=>"$"+n.toFixed(4);
-const today=new Date().toISOString().slice(0,10), yest=new Date(Date.now()-864e5).toISOString().slice(0,10);
-console.log("today: "+f4(sum(latest.filter(r=>day(r)===today)))+" | yesterday: "+f4(sum(latest.filter(r=>day(r)===yest)))+" | total: "+f4(sum(latest))+" ("+latest.length+" sessions)");
-const m=new Map();for(const r of latest){const k=r.model||"(unknown)";m.set(k,(m.get(k)||0)+cost(r));}
-console.log("by model:");[...m.entries()].sort((a,b)=>b[1]-a[1]).forEach(([k,v])=>console.log("  "+f4(v)+"  "+k));
-'
-```
+## Pitfalls
 
-For a session drilldown or CSV export, iterate the same `latest` set (or the raw
-rows for CSV) and print the fields you need.
+- **Summing cumulative snapshots** — the number-one error; totals inflate with every stop event.
+- **Timezone bucketing** silently in UTC, shifting "today" for most of the world.
+- **Presenting estimates as invoices.** Local logs miss other machines, other tools, and pricing changes.
+- **Ignoring gaps**: if logging was enabled mid-period, the total understates; disclose coverage.
+- **Averaging without distribution**: one $40 session among fifty $0.10 ones is the story; report top sessions, not just the mean.
 
-## Reporting Guidance
+## Verification gate
 
-When presenting cost data, include today's spend vs yesterday, total across all
-sessions, a by-model breakdown, and session count. Format sub-dollar amounts
-with four decimals, larger amounts with two.
-
-## Anti-Patterns
-
-- Do not sum every row — they are cumulative per session; reduce to the latest
-  row per `session_id` first.
-- Do not estimate costs from raw token counts when `estimated_cost_usd` is present.
-- Do not assume the log exists without checking.
-- Do not hard-code current model pricing in user-facing answers.
-- Do not recommend installing unreviewed hooks or plugins that execute arbitrary code.
-
-## Related
-
-- `/cost-report` - Command-form report over the same metrics log.
-- `cost-aware-llm-pipeline` - Model-routing and budget-design patterns.
-- `token-budget-advisor` - Context and token-budget planning.
-- `strategic-compact` - Context compaction to reduce repeated token spend.
+- [ ] Schema inspected; cumulative vs. incremental confirmed from real rows.
+- [ ] Deduplication applied and stated.
+- [ ] Period, timezone, session count, and source (estimate vs. billed) in the report.
+- [ ] Malformed/skipped lines counted and disclosed if any.

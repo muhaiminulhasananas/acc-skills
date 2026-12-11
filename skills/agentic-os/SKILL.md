@@ -1,388 +1,152 @@
 ---
 name: agentic-os
-description: Build persistent multi-agent operating systems on Claude Code. Covers kernel architecture, specialist agents, slash commands, file-based memory, scheduled automation, and state management without external databases. Use when building a persistent multi-agent system on Claude Code with its own memory, commands, and scheduling.
-metadata:
-  origin: ECC
+description: Build a persistent multi-agent working system on an agent runtime — a small kernel file that routes work to specialist agents, slash commands for recurring workflows, file-based memory that survives sessions, and scheduled automation without external databases. Use when setting up a personal/team "agent OS", long-running projects needing cross-session context, or recurring automated workflows.
 ---
 
-# Agentic OS
+# Agentic OS: A Runtime, Not a Chat Session
 
-Treat Claude Code as a persistent runtime / operating system rather than a chat session. This skill codifies the architecture used by production agentic setups: a kernel config that routes tasks to specialist agents, persistent file-based memory, scheduled automation, and a JSON/markdown data layer.
+A chat session forgets. An agentic OS remembers: it has a kernel that
+routes work, specialists who do it, commands for the recurring jobs,
+memory on disk, and a schedule that runs whether or not anyone is watching.
+This skill builds that from plain files — markdown and JSON in a repo —
+so the whole system is inspectable, diffable, and editable without tooling.
 
-## When to Activate
-
-- Building a multi-agent workflow inside Claude Code
-- Setting up persistent Claude Code automation that survives session restarts
-- Creating a "personal OS" or "agentic OS" for recurring tasks
-- User says "agentic OS", "personal OS", "multi-agent", "agent coordinator", "persistent agent"
-- Structuring long-running projects where context must survive across sessions
-
-## Architecture Overview
-
-The Agentic OS has four layers. Each layer is a directory in your project root.
+## Architecture at a Glance
 
 ```
-project-root/
-├── CLAUDE.md          # Kernel: identity, routing rules, agent registry
-├── agents/            # Specialist agent definitions (markdown prompts)
-├── .claude/commands/  # Slash commands: user-facing CLI
-├── scripts/           # Daemon scripts: scheduled or event-driven tasks
-└── data/              # State: JSON/markdown filesystem, no external DB
+project/
+├── CLAUDE.md            # kernel: identity, agent registry, routing, policies
+├── agents/              # one markdown file per specialist
+├── .claude/commands/    # slash commands: the user-facing workflows
+├── scripts/             # scheduled/event-driven jobs
+└── data/                # state: logs, decisions, project context (files, not a DB)
 ```
 
-### Layer Responsibilities
+Five layers, each with one job. If a layer starts doing another's job
+(kernel writing code, agents holding global policy), the system rots.
 
-| Layer | Purpose | Persistence |
-|---|---|---|
-| Kernel (`CLAUDE.md`) | Identity, routing, model policies, agent registry | Git-tracked |
-| Agents (`agents/`) | Specialist identities with scoped tools and memory | Git-tracked |
-| Commands (`.claude/commands/`) | User-facing slash commands (`/daily-sync`, `/outreach`) | Git-tracked |
-| Scripts (`scripts/`) | Python/JS daemons triggered by cron or webhooks | Git-tracked |
-| State (`data/`) | Append-only logs, project state, decision records | Git-ignored or tracked |
+## The Kernel: Small and Declarative
 
-## The Kernel
-
-`CLAUDE.md` is the kernel. It acts as the COO / orchestrator. Claude reads it at session start and uses it to route work.
-
-### Kernel Structure
+The kernel file is read at session start. It routes; it does not execute.
+Keep it under ~200 lines so it always fits comfortably in context:
 
 ```markdown
-# CLAUDE.md - Agentic OS Kernel
+# Kernel
+You coordinate this project. You route tasks to specialists and
+synthesize results; you do not do specialist work yourself.
 
-## Identity
-You are the COO of [project-name]. You route tasks to specialist agents.
-You never write code directly. You delegate to the right agent and synthesize results.
+## Registry
+| Agent       | Owns                              | Route here when…            |
+|-------------|-----------------------------------|-----------------------------|
+| @dev        | code, architecture, debugging     | "build", "fix", "refactor"  |
+| @writer     | docs, posts, email drafts         | "write", "draft", "announce"|
+| @researcher | research, fact-checking           | "research", "compare"       |
+| @ops        | deploys, CI, infrastructure       | "deploy", "CI", "server"    |
 
-## Agent Registry
+## Routing
+1. Identify intent. 2. Load the matching agent file.
+3. Hand off with full context. 4. Synthesize and report back.
 
-| Agent | Role | Trigger |
-|---|---|---|
-| @dev | Code, architecture, debugging | User says "build", "fix", "refactor" |
-| @writer | Documentation, content, emails | User says "write", "draft", "blog" |
-| @researcher | Research, analysis, fact-checking | User says "research", "analyze", "compare" |
-| @ops | DevOps, deployment, infrastructure | User says "deploy", "CI", "server" |
-
-## Routing Rules
-1. Parse the user request for intent keywords
-2. Match to the Agent Registry trigger column
-3. Load the corresponding agent file from `agents/<name>.md`
-4. Hand off execution with full context
-5. Synthesize and present the result back to the user
-
-## Model Policies
-- Default model: use the repository or harness default.
-- @dev tasks: prefer a higher-reasoning model for complex architecture.
-- @researcher tasks: use the configured research-capable model and approved search tools.
-- Cost ceiling: warn before exceeding the project's configured spend threshold.
+## Policies
+- Model tiers: default for routine work; higher reasoning for architecture.
+- Cost ceiling: warn before a run expected to exceed the set threshold.
+- Never act externally (send, publish, deploy) without user approval.
 ```
 
-### Key Principle
-
-The kernel should be **small and declarative**. Routing logic lives in plain markdown tables, not code. This makes the system inspectable and editable without debugging.
+Routing lives in a readable table, not code. When routing misbehaves, you
+edit a table row — you don't debug a program.
 
 ## Specialist Agents
 
-Each agent is a standalone markdown file in `agents/`. Claude loads the relevant agent file when routing a task.
+One file per specialist, under ~100 lines, with four sections:
 
-### Agent Definition Format
+- **Identity** — role, standards, what "good" looks like.
+- **Memory scope** — exactly which `data/` files it reads and where it
+  appends logs. Scoped memory prevents every agent loading everything.
+- **Tool access** — what it may use; least privilege per role (the writer
+  doesn't need deploy rights).
+- **Constraints** — hard rules (tests required, branch policy, style).
 
-```markdown
-# @dev - Software Engineer
+Multi-agent work: the kernel splits the request, runs specialists
+sequentially when outputs feed each other, in parallel when independent,
+then synthesizes one answer. Specialists never route to each other
+directly — coordination stays visible in the kernel.
 
-## Identity
-You are a senior software engineer. You write clean, tested, production-grade code.
-You prefer simple solutions. You ask clarifying questions when requirements are ambiguous.
+## Commands: Recurring Workflows as Files
 
-## Memory Scope
-- Read `data/projects/<current-project>.md` for context
-- Read `data/decisions/` for architectural decisions
-- Append execution logs to `data/logs/<date>-@dev.md`
+Each slash command is a markdown file describing a repeatable workflow:
+what to read, what to check, what to produce, where to write it. Name them
+as imperatives (`/daily-sync`, `/weekly-review`, `/decision`). A good
+command set covers: a morning/status briefing, the project's top two or
+three recurring jobs, a research command with citation tracking, and a
+decision-logging command. Commands are discovered from the commands
+directory automatically; no registration code.
 
-## Tool Access
-- Full filesystem access within project root
-- Git operations (status, diff, commit, branch)
-- Test runner access
-- MCP servers as configured in `.claude/mcp.json`
+## Memory: Files Are the Database
 
-## Constraints
-- Always write tests for new features
-- Never commit directly to `main`; use feature branches
-- Prefer editing existing files over creating new ones
-- Keep functions under 50 lines when possible
-```
-
-### Multi-Agent Collaboration Pattern
-
-When a task spans multiple agents, the kernel runs them sequentially or in parallel:
-
-```
-User: "Build a landing page and write the launch blog post"
-
-Kernel routing:
-1. @dev - "Build a landing page with [requirements]"
-2. @writer - "Write a launch blog post for [product] using the landing page copy"
-3. Kernel synthesizes both outputs into a unified response
-```
-
-For parallel execution, use Claude Code's background task capability or shell scripts that invoke Claude Code with specific agent contexts.
-
-## Commands and Daily Workflows
-
-Slash commands are markdown files in `.claude/commands/`. They define reusable workflows.
-
-### Command Structure
-
-```markdown
-# /daily-sync
-
-Run the morning briefing:
-
-1. Read `data/logs/last-sync.md` for context
-2. Check project status: `git status`, pending PRs, CI health
-3. Review `data/inbox/` for new tasks or decisions needed
-4. Generate a summary of blockers, priorities, and next actions
-5. Append the briefing to `data/logs/daily/<date>.md`
-```
-
-### Standard Command Set
-
-| Command | Purpose |
-|---|---|
-| `/daily-sync` | Morning briefing: status, blockers, priorities |
-| `/outreach` | Run outreach workflow (email, LinkedIn, etc.) |
-| `/research <topic>` | Deep research with citation tracking |
-| `/apply-jobs` | Tailor resume + cover letter for a target role |
-| `/analytics` | Pull metrics from Stripe, GitHub, or custom sources |
-| `/interview-prep` | Generate flashcards or mock interview questions |
-| `/decision <topic>` | Log a decision with pros/cons and chosen path |
-
-### Activating Commands
-
-Place command files in `.claude/commands/<command-name>.md`. Claude Code auto-discovers them. Users invoke them with `/<command-name>`.
-
-## Persistent Memory
-
-Memory is file-based. No vector DB, no Redis, no PostgreSQL. JSON and markdown files in `data/` are the database.
-
-### Memory Directory Structure
+Until you have concurrent users or gigabytes of state, files beat a
+database: they're greppable, versionable, and the agent can read them
+natively.
 
 ```
 data/
-├── daily-logs/         # Append-only daily activity logs
-├── projects/           # Per-project context files
-├── decisions/          # Architectural and business decisions (ADR format)
-├── inbox/              # New tasks or ideas awaiting triage
-├── contacts/           # People, companies, relationship notes
-└── templates/          # Reusable prompts and formats
+├── daily-logs/    # append-only, one file per day
+├── projects/      # per-project context
+├── decisions/     # decision records with rationale
+├── inbox/         # untriaged tasks/ideas
+└── templates/     # reusable formats
 ```
 
-### Daily Log Format
+Rules that keep memory trustworthy:
 
-```markdown
-# 2026-04-22 - Daily Log
-
-## Sessions
-- 09:00 - Session 1: Refactored auth module (@dev)
-- 11:30 - Session 2: Drafted investor update (@writer)
-
-## Decisions
-- Switched from JWT to session cookies (see `data/decisions/2026-04-22-auth.md`)
-
-## Blockers
-- Waiting on API key from vendor (follow up 2026-04-24)
-
-## Next Actions
-- [ ] Merge auth refactor PR
-- [ ] Send investor update for review
-```
-
-### Auto-Reflection Pattern
-
-At the end of each session, the kernel appends a reflection:
-
-```markdown
-## Reflection - Session 3
-- What worked: Parallel agent execution saved 20 minutes
-- What didn't: @researcher hit a paywalled source, need better source ranking
-- What to change: Add `source-tier` field to research notes (A/B/C credibility)
-```
-
-This creates a feedback loop that improves the system over time without code changes.
+- **Append-only logs.** Never rewrite history; corrections are new entries.
+- **Read at start, write at end.** Every session loads relevant context
+  first and records outcomes, decisions, and next actions before closing.
+- **JSON for structured state, markdown for narrative.** Don't force prose
+  into JSON or parse tables out of prose.
+- **Evolve schemas additively.** Add fields, deprecate old ones in place;
+  never rename — historical files must stay readable without migrations.
+- **Reflect briefly.** End sessions with three lines: what worked, what
+  didn't, what to change. This is the feedback loop that improves the OS
+  without code changes.
+- Decide what's git-tracked (decisions, specs) vs ignored (sensitive logs),
+  and never store credentials in any of it — env vars / secret store only.
 
 ## Scheduled Automation
 
-Agentic OS tasks run on a schedule using external cron, not Claude Code's built-in cron (which dies when the session ends).
+Session-scoped scheduling dies with the session. For work that must run
+unattended, use the OS scheduler (launchd on macOS, systemd timers or cron
+on Linux, a process manager cross-platform) invoking the agent CLI
+headlessly in the project directory. Each scheduled job needs: a scoped
+prompt/command, explicit allowed actions, a log destination, and a failure
+signal someone will actually see. Start read-only (briefings, reports);
+earn write access job by job. Log cost per run alongside output.
 
-### macOS: LaunchAgent
+## Build Order
 
-```xml
-<!-- ~/Library/LaunchAgents/com.agentic.daily-sync.plist -->
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" ...>
-<plist version="1.0">
-<dict>
-    <key>Label</key>
-    <string>com.agentic.daily-sync</string>
-    <key>ProgramArguments</key>
-    <array>
-        <string>/claude</string>
-        <string>--cwd</string>
-        <string>/path/to/project</string>
-        <string>--command</string>
-        <string>/daily-sync</string>
-    </array>
-    <key>StartCalendarInterval</key>
-    <dict>
-        <key>Hour</key>
-        <integer>8</integer>
-        <key>Minute</key>
-        <integer>0</integer>
-    </dict>
-    <key>StandardOutPath</key>
-    <string>/tmp/agentic-daily-sync.log</string>
-</dict>
-</plist>
-```
+1. Kernel with registry + routing + policies.
+2. Two or three specialists for your real recurring work — not ten
+   hypothetical ones.
+3. `data/` skeleton + daily-log habit.
+4. First command (usually the briefing), run manually until it's good.
+5. Only then schedule it, and add specialists/commands as real work demands.
 
-### Linux: systemd Timer
+One project, one OS. Sharing a kernel across unrelated projects mixes
+memory scopes and routing until neither works.
 
-```ini
-# ~/.config/systemd/user/agentic-daily-sync.service
-[Unit]
-Description=Agentic OS Daily Sync
+## Verification Gate
 
-[Service]
-Type=oneshot
-ExecStart=/usr/local/bin/claude --cwd /path/to/project --command /daily-sync
-```
+The OS is real when: a fresh session routes a sample task to the right
+specialist without prompting; yesterday's decisions are recalled from
+`data/` accurately; a scheduled job ran unattended and left a log + output;
+and no credential exists anywhere in the tree (grep to prove it).
 
-```ini
-# ~/.config/systemd/user/agentic-daily-sync.timer
-[Unit]
-Description=Run daily sync every morning
+## Pitfalls
 
-[Timer]
-OnCalendar=*-*-* 8:00:00
-Persistent=true
-
-[Install]
-WantedBy=timers.target
-```
-
-### Cross-Platform: pm2
-
-```bash
-# ecosystem.config.js
-module.exports = {
-  apps: [{
-    name: 'agentic-daily-sync',
-    script: 'claude',
-    args: '--cwd /path/to/project --command /daily-sync',
-    cron_restart: '0 8 * * *',
-    autorestart: false
-  }]
-};
-```
-
-## Data Layer
-
-The data layer is your filesystem. Use JSON for structured data and markdown for narrative content.
-
-### JSON for Structured State
-
-```json
-// data/projects/website-v2.json
-{
-  "name": "Website v2",
-  "status": "in-progress",
-  "milestone": "beta-launch",
-  "agents_involved": ["@dev", "@writer"],
-  "files": {
-    "spec": "docs/website-v2-spec.md",
-    "design": "designs/website-v2.fig"
-  },
-  "metrics": {
-    "commits": 47,
-    "last_session": "2026-04-22T11:30:00Z"
-  }
-}
-```
-
-### Markdown for Narrative
-
-Use markdown for anything a human reads: decisions, logs, research notes, contact records.
-
-### Schema Evolution
-
-Never rename existing fields. Add new fields and mark old ones deprecated:
-
-```json
-{
-  "name": "Website v2",
-  "status": "in-progress",
-  "milestone": "beta-launch",
-  "_deprecated_priority": "high",
-  "priority_v2": { "level": "high", "rationale": "Blocks investor demo" }
-}
-```
-
-This keeps historical data readable without migration scripts.
-
-## Anti-Patterns
-
-### Monolithic Single Agent
-
-```markdown
-# BAD - One agent does everything
-You are a full-stack developer, writer, researcher, and DevOps engineer.
-```
-
-Split into specialist agents. The kernel handles routing.
-
-### Stateless Sessions
-
-```markdown
-# BAD - No memory between sessions
-Starting fresh every time Claude Code opens.
-```
-
-Always read `data/` at session start and write back at session end.
-
-### Hardcoded Credentials
-
-```markdown
-# BAD - API keys in agent files or CLAUDE.md
-Your OpenAI API key is sk-xxxxxxxx
-```
-
-Use environment variables or a `.env` file loaded by scripts. Agents reference `process.env.API_KEY`.
-
-### External Database for Simple State
-
-```markdown
-# BAD - PostgreSQL for a solo user's agentic OS
-```
-
-Use JSON/markdown files until you have multiple concurrent users or GBs of data.
-
-### Over-Engineered Routing
-
-```markdown
-# BAD - Routing logic in code instead of markdown tables
-if (intent.includes('deploy')) { agent = opsAgent; }
-```
-
-Keep routing declarative in `CLAUDE.md` markdown tables. It is inspectable, editable, and debuggable.
-
-## Best Practices
-
-- [ ] `CLAUDE.md` is under 200 lines and fits in context window
-- [ ] Each agent file is under 100 lines and focused on one domain
-- [ ] `data/` is git-ignored for sensitive logs, git-tracked for decisions and specs
-- [ ] Commands use imperative names: `/daily-sync`, not `/run-daily-sync`
-- [ ] Logs are append-only; never edit past daily logs
-- [ ] Every agent has a `Memory Scope` section defining what files it reads
-- [ ] Reflections are written at the end of every session
-- [ ] Scheduled tasks use external cron (LaunchAgent, systemd, pm2), not Claude Code's session cron
-- [ ] Cost tracking: log API spend per session in `data/logs/<date>-costs.json`
-- [ ] One project = one Agentic OS. Do not share a single `CLAUDE.md` across unrelated projects.
+- One monolithic agent that does everything — split by domain, route centrally.
+- Stateless sessions that re-derive context every morning.
+- Reaching for Postgres/Redis/vector DBs before files actually hurt.
+- Routing logic buried in code instead of the kernel table.
+- Scheduling write-capable jobs before the manual version is trustworthy.
+- Memory that grows unbounded and unpruned until retrieval is noise —
+  archive old logs, keep current context lean.

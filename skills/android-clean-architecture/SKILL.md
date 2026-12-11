@@ -1,340 +1,165 @@
 ---
 name: android-clean-architecture
-description: Clean Architecture patterns for Android and Kotlin Multiplatform projects — module structure, dependency rules, UseCases, Repositories, and data layer patterns. Use when structuring modules, layers, or data flow in an Android or KMP project.
-metadata:
-  origin: ECC
+description: Structure Android and Kotlin Multiplatform apps in clean layers — pure-Kotlin domain with use cases and repository interfaces, data layer with Room/SQLDelight/Ktor behind mappers, presentation with ViewModels, and DI via Hilt or Koin. Use when laying out modules, deciding where logic lives, wiring data flow, or untangling framework code from business rules.
 ---
 
 # Android Clean Architecture
 
-Clean Architecture patterns for Android and KMP projects. Covers module boundaries, dependency inversion, UseCase/Repository patterns, and data layer design with Room, SQLDelight, and Ktor.
+The point of layering is dependency direction: business rules depend on
+nothing, everything else depends inward. When that holds, you can test the
+domain on the JVM in milliseconds, swap Room for SQLDelight without
+touching a use case, and reason about a feature without reading the whole
+app. When it leaks — entities in the UI, Android imports in domain — every
+change becomes archaeology.
 
-## When to Activate
-
-- Structuring Android or KMP project modules
-- Implementing UseCases, Repositories, or DataSources
-- Designing data flow between layers (domain, data, presentation)
-- Setting up dependency injection with Koin or Hilt
-- Working with Room, SQLDelight, or Ktor in a layered architecture
-
-## Module Structure
-
-### Recommended Layout
+## Module Layout
 
 ```
-project/
-├── app/                  # Android entry point, DI wiring, Application class
-├── core/                 # Shared utilities, base classes, error types
-├── domain/               # UseCases, domain models, repository interfaces (pure Kotlin)
-├── data/                 # Repository implementations, DataSources, DB, network
-├── presentation/         # Screens, ViewModels, UI models, navigation
-├── design-system/        # Reusable Compose components, theme, typography
-└── feature/              # Feature modules (optional, for larger projects)
-    ├── auth/
-    ├── settings/
-    └── profile/
+app/              entry point, DI wiring, Application class
+core/             shared error types, small utilities (depends on nothing)
+domain/           models, repository interfaces, use cases (pure Kotlin)
+data/             repository impls, data sources, DB, network, mappers
+presentation/     screens, ViewModels, UI state, navigation
+design-system/    reusable Compose components, theme
+feature/<name>/   optional per-feature modules for larger apps
 ```
 
-### Dependency Rules
+Dependency rules, enforced by Gradle module boundaries (not convention):
 
 ```
-app → presentation, domain, data, core
+app → presentation, data, domain, core
 presentation → domain, design-system, core
 data → domain, core
-domain → core (or no dependencies)
-core → (nothing)
+domain → core (or nothing)     ← never data, presentation, or Android
 ```
 
-**Critical**: `domain` must NEVER depend on `data`, `presentation`, or any framework. It contains pure Kotlin only.
+Start with fewer modules in a small app (a package boundary with the same
+rules beats five empty modules), but keep the direction from day one —
+retrofitting it later is the expensive path.
 
-## Domain Layer
+## Domain Layer: Pure Kotlin, No Framework
 
-### UseCase Pattern
-
-Each UseCase represents one business operation. Use `operator fun invoke` for clean call sites:
+Models are plain data classes — no Room annotations, no serialization
+frameworks, no Android types:
 
 ```kotlin
-class GetItemsByCategoryUseCase(
-    private val repository: ItemRepository
-) {
-    suspend operator fun invoke(category: String): Result<List<Item>> {
-        return repository.getItemsByCategory(category)
+data class Reading(val id: String, val title: String, val tags: List<String>,
+                   val status: Status)
+enum class Status { QUEUED, READING, FINISHED }
+```
+
+Repository *interfaces* live here; implementations live in data:
+
+```kotlin
+interface ReadingRepository {
+    suspend fun byTag(tag: String): Result<List<Reading>>
+    fun observeAll(): Flow<List<Reading>>
+}
+```
+
+Each use case is one business operation, callable via `operator fun invoke`.
+Use cases earn their keep when logic is shared, non-trivial, or needs
+testing in isolation; a use case that only forwards one repository call
+forever, with no logic and one caller, is ceremony — inline it until it
+grows. Flow-returning use cases suit observable state; `suspend` suits
+one-shot work.
+
+## Data Layer: Where Frameworks Live
+
+Repository implementations coordinate local/remote sources and own the
+caching policy (e.g. fetch remote → write local → emit local as source of
+truth, so UI always observes one consistent stream):
+
+```kotlin
+class ReadingRepositoryImpl(
+    private val local: ReadingLocalSource,
+    private val remote: ReadingRemoteSource,
+) : ReadingRepository {
+    override suspend fun byTag(tag: String): Result<List<Reading>> = runCatching {
+        val fresh = remote.fetch(tag)
+        local.upsert(fresh.map { it.toEntity() })
+        local.byTag(tag).map { it.toDomain() }
     }
-}
-
-// Flow-based UseCase for reactive streams
-class ObserveUserProgressUseCase(
-    private val repository: UserRepository
-) {
-    operator fun invoke(userId: String): Flow<UserProgress> {
-        return repository.observeProgress(userId)
-    }
+    override fun observeAll() = local.observeAll().map { rows -> rows.map { it.toDomain() } }
 }
 ```
 
-### Domain Models
+**Mappers are the border guards.** DTOs (network) and entities (DB) never
+cross into domain/presentation; extension functions (`toDomain()`,
+`toEntity()`) convert at the boundary. This is what makes swapping a
+backend field or DB schema a data-layer-only change. Handle enum/status
+parsing defensively in mappers — an unknown server value should map to a
+safe default or a typed error, not crash via `valueOf`.
 
-Domain models are plain Kotlin data classes — no framework annotations:
+Storage/network choices by target:
+- **Android-only:** Room (entities, DAOs with `Flow` queries, `@Upsert`).
+- **KMP shared:** SQLDelight (`.sq` files, generated type-safe queries).
+- **Network:** Ktor client with content negotiation (`ignoreUnknownKeys`
+  for forward compatibility), logging at header level in debug only —
+  never log bodies containing user data in production.
+
+Keep data sources focused (one per source); a repository impl that grows
+past coordination into business rules is a sign logic belongs in a use case.
+
+## Presentation
+
+ViewModels depend on use cases (or repositories, for trivial reads),
+expose immutable UI state (`StateFlow<UiState>`), and map domain results
+to UI models/messages. Business decisions don't live here — if a ViewModel
+contains a rule you'd want to unit-test without Android, extract it.
+Structured concurrency only: `viewModelScope`, injected dispatchers for
+testability, no `GlobalScope`.
+
+## Errors as Values
+
+Propagate failures as typed results rather than exceptions across layers:
+Kotlin `Result<T>` for simple cases, or a sealed error type when the UI
+must distinguish causes:
 
 ```kotlin
-data class Item(
-    val id: String,
-    val title: String,
-    val description: String,
-    val tags: List<String>,
-    val status: Status,
-    val category: String
-)
-
-enum class Status { DRAFT, ACTIVE, ARCHIVED }
-```
-
-### Repository Interfaces
-
-Defined in domain, implemented in data:
-
-```kotlin
-interface ItemRepository {
-    suspend fun getItemsByCategory(category: String): Result<List<Item>>
-    suspend fun saveItem(item: Item): Result<Unit>
-    fun observeItems(): Flow<List<Item>>
+sealed interface AppError {
+    data class Network(val message: String) : AppError
+    data object Unauthorized : AppError
+    data class Storage(val message: String) : AppError
 }
 ```
 
-## Data Layer
-
-### Repository Implementation
-
-Coordinates between local and remote data sources:
-
-```kotlin
-class ItemRepositoryImpl(
-    private val localDataSource: ItemLocalDataSource,
-    private val remoteDataSource: ItemRemoteDataSource
-) : ItemRepository {
-
-    override suspend fun getItemsByCategory(category: String): Result<List<Item>> {
-        return runCatching {
-            val remote = remoteDataSource.fetchItems(category)
-            localDataSource.insertItems(remote.map { it.toEntity() })
-            localDataSource.getItemsByCategory(category).map { it.toDomain() }
-        }
-    }
-
-    override suspend fun saveItem(item: Item): Result<Unit> {
-        return runCatching {
-            localDataSource.insertItems(listOf(item.toEntity()))
-        }
-    }
-
-    override fun observeItems(): Flow<List<Item>> {
-        return localDataSource.observeAll().map { entities ->
-            entities.map { it.toDomain() }
-        }
-    }
-}
-```
-
-### Mapper Pattern
-
-Keep mappers as extension functions near the data models:
-
-```kotlin
-// In data layer
-fun ItemEntity.toDomain() = Item(
-    id = id,
-    title = title,
-    description = description,
-    tags = tags.split("|"),
-    status = Status.valueOf(status),
-    category = category
-)
-
-fun ItemDto.toEntity() = ItemEntity(
-    id = id,
-    title = title,
-    description = description,
-    tags = tags.joinToString("|"),
-    status = status,
-    category = category
-)
-```
-
-### Room Database (Android)
-
-```kotlin
-@Entity(tableName = "items")
-data class ItemEntity(
-    @PrimaryKey val id: String,
-    val title: String,
-    val description: String,
-    val tags: String,
-    val status: String,
-    val category: String
-)
-
-@Dao
-interface ItemDao {
-    @Query("SELECT * FROM items WHERE category = :category")
-    suspend fun getByCategory(category: String): List<ItemEntity>
-
-    @Upsert
-    suspend fun upsert(items: List<ItemEntity>)
-
-    @Query("SELECT * FROM items")
-    fun observeAll(): Flow<List<ItemEntity>>
-}
-```
-
-### SQLDelight (KMP)
-
-```sql
--- Item.sq
-CREATE TABLE ItemEntity (
-    id TEXT NOT NULL PRIMARY KEY,
-    title TEXT NOT NULL,
-    description TEXT NOT NULL,
-    tags TEXT NOT NULL,
-    status TEXT NOT NULL,
-    category TEXT NOT NULL
-);
-
-getByCategory:
-SELECT * FROM ItemEntity WHERE category = ?;
-
-upsert:
-INSERT OR REPLACE INTO ItemEntity (id, title, description, tags, status, category)
-VALUES (?, ?, ?, ?, ?, ?);
-
-observeAll:
-SELECT * FROM ItemEntity;
-```
-
-### Ktor Network Client (KMP)
-
-```kotlin
-class ItemRemoteDataSource(private val client: HttpClient) {
-
-    suspend fun fetchItems(category: String): List<ItemDto> {
-        return client.get("api/items") {
-            parameter("category", category)
-        }.body()
-    }
-}
-
-// HttpClient setup with content negotiation
-val httpClient = HttpClient {
-    install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
-    install(Logging) { level = LogLevel.HEADERS }
-    defaultRequest { url("https://api.example.com/") }
-}
-```
+Map infrastructure exceptions to `AppError` in the data layer; presentation
+maps `AppError` to user-facing text. Never leak stack traces or raw server
+messages to the UI, and never swallow `CancellationException` in
+`runCatching` around suspend calls — rethrow it or use a result type that
+does.
 
 ## Dependency Injection
 
-### Koin (KMP-friendly)
+- **Hilt** for Android-only: `@Binds` interface→impl in modules,
+  `@HiltViewModel` with constructor injection.
+- **Koin** for KMP: modules per layer (`domainModule`, `dataModule`,
+  `presentationModule`), `single<Repo> { Impl(get(), get()) }`,
+  `viewModelOf(::ListViewModel)`.
+Either way, the composition root is the app module; domain/data code
+receives dependencies via constructors and never reaches for a service
+locator.
 
-```kotlin
-// Domain module
-val domainModule = module {
-    factory { GetItemsByCategoryUseCase(get()) }
-    factory { ObserveUserProgressUseCase(get()) }
-}
+For multi-module KMP builds, Gradle convention plugins
+(`build-logic/…/kmp-library.gradle.kts`) keep target/dependency config in
+one place instead of copy-pasted per module.
 
-// Data module
-val dataModule = module {
-    single<ItemRepository> { ItemRepositoryImpl(get(), get()) }
-    single { ItemLocalDataSource(get()) }
-    single { ItemRemoteDataSource(get()) }
-}
+## Verification Gate
 
-// Presentation module
-val presentationModule = module {
-    viewModelOf(::ItemListViewModel)
-    viewModelOf(::DashboardViewModel)
-}
-```
+- Domain module compiles/tests with no Android dependency — prove it by
+  running its JVM tests.
+- No entity/DTO type appears in presentation or domain signatures (grep).
+- A feature's flow (UI → ViewModel → use case → repository → source) can
+  be traced without circular module dependencies.
+- Error path demonstrated: airplane-mode fetch yields a typed error state,
+  not a crash or infinite spinner.
 
-### Hilt (Android-only)
+## Pitfalls
 
-```kotlin
-@Module
-@InstallIn(SingletonComponent::class)
-abstract class RepositoryModule {
-    @Binds
-    abstract fun bindItemRepository(impl: ItemRepositoryImpl): ItemRepository
-}
-
-@HiltViewModel
-class ItemListViewModel @Inject constructor(
-    private val getItems: GetItemsByCategoryUseCase
-) : ViewModel()
-```
-
-## Error Handling
-
-### Result/Try Pattern
-
-Use `Result<T>` or a custom sealed type for error propagation:
-
-```kotlin
-sealed interface Try<out T> {
-    data class Success<T>(val value: T) : Try<T>
-    data class Failure(val error: AppError) : Try<Nothing>
-}
-
-sealed interface AppError {
-    data class Network(val message: String) : AppError
-    data class Database(val message: String) : AppError
-    data object Unauthorized : AppError
-}
-
-// In ViewModel — map to UI state
-viewModelScope.launch {
-    when (val result = getItems(category)) {
-        is Try.Success -> _state.update { it.copy(items = result.value, isLoading = false) }
-        is Try.Failure -> _state.update { it.copy(error = result.error.toMessage(), isLoading = false) }
-    }
-}
-```
-
-## Convention Plugins (Gradle)
-
-For KMP projects, use convention plugins to reduce build file duplication:
-
-```kotlin
-// build-logic/src/main/kotlin/kmp-library.gradle.kts
-plugins {
-    id("org.jetbrains.kotlin.multiplatform")
-}
-
-kotlin {
-    androidTarget()
-    iosX64(); iosArm64(); iosSimulatorArm64()
-    sourceSets {
-        commonMain.dependencies { /* shared deps */ }
-        commonTest.dependencies { implementation(kotlin("test")) }
-    }
-}
-```
-
-Apply in modules:
-
-```kotlin
-// domain/build.gradle.kts
-plugins { id("kmp-library") }
-```
-
-## Anti-Patterns to Avoid
-
-- Importing Android framework classes in `domain` — keep it pure Kotlin
-- Exposing database entities or DTOs to the UI layer — always map to domain models
-- Putting business logic in ViewModels — extract to UseCases
-- Using `GlobalScope` or unstructured coroutines — use `viewModelScope` or structured concurrency
-- Fat repository implementations — split into focused DataSources
-- Circular module dependencies — if A depends on B, B must not depend on A
-
-## References
-
-See skill: `compose-multiplatform-patterns` for UI patterns.
-See skill: `kotlin-coroutines-flows` for async patterns.
+- Android/framework imports creeping into domain "just for one annotation".
+- Fat repositories absorbing business rules; fat ViewModels doing the same.
+- Exposing DB entities to Compose because mapping felt tedious.
+- `runCatching` swallowing cancellation; unstructured coroutines.
+- Over-modularizing a small app into ceremony, or under-modularizing until
+  everything depends on everything.

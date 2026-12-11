@@ -1,95 +1,121 @@
 ---
 name: benchmark
-description: Measure performance baselines and detect regressions across browser Core Web Vitals (LCP, INP, CLS, page weight), API endpoint latency percentiles, and build/test feedback times, with before/after comparison stored in git-tracked .ecc/benchmarks JSON. Use when checking page speed, responding to 'it feels slow' reports, verifying launch performance targets, or comparing stack alternatives.
-license: MIT
-metadata:
-  origin: ECC
+description: Measure performance baselines and catch regressions across page experience (Core Web Vitals, page weight), API latency percentiles under load, and build/test feedback times, with before/after comparison against stored baselines. Use when checking page speed, investigating "it feels slow", verifying launch performance targets, or comparing stack alternatives with data.
 ---
 
-# Benchmark — Performance Baseline & Regression Detection
+# Benchmark: Baselines, Then Deltas
 
-## When to Use
+Performance work without a baseline is opinion. This skill establishes
+repeatable measurements, stores them where the team can compare against
+them, and turns "did this change make it slower?" into a table instead of
+an argument.
 
-- Before and after a PR to measure performance impact
-- Setting up performance baselines for a project
-- When users report "it feels slow"
-- Before a launch — ensure you meet performance targets
-- Comparing your stack against alternatives
+## Principles
 
-## How It Works
+- **Measure what users feel:** real browser metrics, API latency at
+  percentiles (not averages), and developer feedback-loop times.
+- **Same conditions every run:** same URLs/endpoints, same data volume,
+  same network/CPU throttling, same warm/cold state — or the delta is
+  noise wearing a lab coat.
+- **Repeat and take medians.** Single runs lie; report median of ≥3 (more
+  for noisy environments) and note variance.
+- **Store baselines in the repo** (e.g. `.benchmarks/*.json`, git-tracked)
+  with date, commit, and conditions, so comparisons survive team memory.
 
-### Mode 1: Page Performance
+## Mode 1: Page Performance
 
-Measures real browser metrics via browser MCP:
+For each target URL, in a real browser (lab conditions, throttled to a
+representative device/network):
+
+| Metric | Target | What it tells you |
+|---|---|---|
+| LCP (largest contentful paint) | < 2.5s | When main content appears |
+| INP (interaction to next paint) | < 200ms | Responsiveness to input |
+| CLS (cumulative layout shift) | < 0.1 | Visual stability |
+| FCP (first contentful paint) | < 1.8s | First sign of life |
+| TTFB (time to first byte) | < 800ms | Server/network responsiveness |
+
+Plus the weight budget: total page weight, JS bundle (gzipped), CSS,
+images, third-party scripts, request count, render-blocking resources.
+Targets are starting points — set budgets from your audience's devices and
+networks, then enforce them. When a metric misses, identify the cause
+(largest element for LCP, shifting elements for CLS, long tasks for INP)
+rather than reporting the number alone.
+
+## Mode 2: API Performance
+
+For each endpoint that matters:
+
+1. Warm up, then run a fixed request count (e.g. 100+) at realistic
+   payloads and auth; record **p50/p95/p99** latency, error rate, and
+   response size. Averages hide the tail your users remember.
+2. Add concurrency (e.g. 10 parallel) to see behavior under load; watch
+   for queueing cliffs, connection-pool exhaustion, and downstream limits.
+3. Compare against SLA targets if they exist; if they don't, the baseline
+   becomes the target to defend.
+4. Use representative data volume — an endpoint fast on 100 rows and slow
+   on 1M rows is slow; say which you measured.
+
+Never benchmark against production with load that could harm real users;
+use staging with production-like data, or strictly bounded production
+probes with approval.
+
+## Mode 3: Build / Feedback-Loop Performance
+
+Developer time is performance too: cold build, incremental build/HMR,
+full test suite, typecheck, lint, container build. Measure on a clean
+checkout and a warm cache separately. A test suite creeping from 2 to 9
+minutes changes how often people run it — that's a quality regression
+disguised as a speed one.
+
+## Mode 4: Before/After Comparison
+
+The highest-value mode, around a change:
 
 ```
-1. Navigate to each target URL
-2. Measure Core Web Vitals:
-   - LCP (Largest Contentful Paint) — target < 2.5s
-   - CLS (Cumulative Layout Shift) — target < 0.1
-   - INP (Interaction to Next Paint) — target < 200ms
-   - FCP (First Contentful Paint) — target < 1.8s
-   - TTFB (Time to First Byte) — target < 800ms
-3. Measure resource sizes:
-   - Total page weight (target < 1MB)
-   - JS bundle size (target < 200KB gzipped)
-   - CSS size
-   - Image weight
-   - Third-party script weight
-4. Count network requests
-5. Check for render-blocking resources
+1. baseline   → measure, store with commit + conditions
+2. change     → implement
+3. compare    → same measurements, delta table, verdict per metric
 ```
 
-### Mode 2: API Performance
-
-Benchmarks API endpoints:
-
 ```
-1. Hit each endpoint 100 times
-2. Measure: p50, p95, p99 latency
-3. Track: response size, status codes
-4. Test under load: 10 concurrent requests
-5. Compare against SLA targets
+| Metric   | Before | After | Delta  | Verdict        |
+|----------|--------|-------|--------|----------------|
+| LCP      | 1.2s   | 1.4s  | +200ms | regression     |
+| Bundle   | 180KB  | 175KB | -5KB   | improvement    |
+| p95 API  | 210ms  | 205ms | -5ms   | within noise   |
+| Build    | 12s    | 14s   | +2s    | regression     |
 ```
 
-### Mode 3: Build Performance
+Define regression thresholds in advance (e.g. >5% or >100ms on key
+metrics, beyond run variance) so verdicts aren't negotiated after the
+fact. Wire compare into CI for the metrics that matter, with budgets as
+failing checks — a benchmark nobody runs is a diary entry.
 
-Measures development feedback loop:
+## Reporting
 
-```
-1. Cold build time
-2. Hot reload time (HMR)
-3. Test suite duration
-4. TypeScript check time
-5. Lint time
-6. Docker build time
-```
+Every report states: what was measured, conditions (device/network/data/
+commit), medians + variance, baseline comparison with verdicts, and the
+top identified cause for any regression or missed target. Distinguish
+lab results from field data (real-user monitoring) when both exist —
+lab catches regressions pre-release; field tells you what users actually
+got. Post-deploy, pair with monitoring/canary checks rather than
+re-benchmarking by hand.
 
-### Mode 4: Before/After Comparison
+## Verification Gate
 
-Run before and after a change to measure impact:
+Results are trustworthy when: conditions match the baseline's; medians of
+repeated runs are reported with variance; data volume and throttling are
+stated; deltas are judged against pre-set thresholds; and baselines are
+stored with commit + date. A single run on a developer's fast machine
+over office Wi-Fi proves almost nothing — label it as such if that's all
+you have.
 
-```
-/benchmark baseline    # saves current metrics
-# ... make changes ...
-/benchmark compare     # compares against baseline
-```
+## Pitfalls
 
-Output:
-```
-| Metric | Before | After | Delta | Verdict |
-|--------|--------|-------|-------|---------|
-| LCP | 1.2s | 1.4s | +200ms | WARNING: WARN |
-| Bundle | 180KB | 175KB | -5KB | ✓ BETTER |
-| Build | 12s | 14s | +2s | WARNING: WARN |
-```
-
-## Output
-
-Stores baselines in `.ecc/benchmarks/` as JSON. Git-tracked so the team shares baselines.
-
-## Integration
-
-- CI: run `/benchmark compare` on every PR
-- Pair with `/canary-watch` for post-deploy monitoring
-- Pair with `/browser-qa` for full pre-ship checklist
+- Averages instead of percentiles; one run instead of medians.
+- Benchmarking empty/staging-tiny data and extrapolating to production.
+- Comparing runs under different conditions and calling it a regression.
+- Optimizing a metric nobody feels while the real bottleneck sits elsewhere.
+- Baselines stored only in chat history, lost by next quarter.
+- Load-testing production without approval or bounds.

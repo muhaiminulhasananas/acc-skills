@@ -1,164 +1,62 @@
 ---
 name: continuous-learning
-description: "[DEPRECATED - use continuous-learning-v2] Legacy v1 stop-hook skill extractor. v2 is a strict superset with instinct-based, project-scoped, hook-reliable learning. Do not invoke v1: when continuous learning, session learning, or pattern extraction is requested, route to continuous-learning-v2 instead."
-metadata:
-  origin: ECC
+description: Extract reusable lessons from a finished work session into small, reviewable skill notes — what worked, what to avoid, project-specific facts. Use at session end or when asked to capture patterns from recent work. For automated instinct-based learning, see continuous-learning-v2.
 ---
 
-# Continuous Learning Skill - DEPRECATED
+# Continuous Learning (Session Review)
 
-> **DEPRECATED 2026-04-28.** Use `continuous-learning-v2` instead. v2 is a strict superset: stop-hook observation becomes PreToolUse/PostToolUse observation, full skills become atomic instincts with confidence scoring, and global-only storage becomes project-scoped plus global promotion.
->
-> This file is kept for archival reference and backward compatibility with existing installs.
+Sessions produce hard-won knowledge — a debugging trick, a project quirk, a user preference — that evaporates when the session ends. This skill turns a finished session into a few small, durable notes the next session can actually use. It is the manual, review-first variant; `continuous-learning-v2` covers automated observation with confidence scoring.
 
----
+## When to run it
 
-## Original v1 Documentation (archival)
+- At the end of a substantial session (rough rule: enough exchanges that real problem-solving happened; skip trivial Q&A).
+- After a notable failure-and-fix, a user correction, or discovering undocumented project behavior.
+- When the user says "remember this" / "learn from this" — capture it properly instead of just acknowledging.
 
-Automatically evaluates Claude Code sessions on end to extract reusable patterns that can be saved as learned skills.
+## What is worth capturing
 
-## When to Activate
+- **Error resolutions**: symptom → root cause → fix, where the cause wasn't obvious.
+- **Workarounds** for tool/library/project quirks, with the conditions that trigger them.
+- **User corrections**: preferences about style, workflow, or facts that should change future behavior.
+- **Project facts**: conventions, commands, gotchas not written down anywhere else.
+- **Debugging techniques** that cracked the problem and would generalize.
 
-- Setting up automatic pattern extraction from Claude Code sessions
-- Configuring the Stop hook for session evaluation
-- Reviewing or curating learned skills in `~/.claude/skills/learned/`
-- Adjusting extraction thresholds or pattern categories
-- Comparing v1 (this) vs v2 (instinct-based) approaches
+Not worth capturing: typos and one-off slips, transient outages, anything already documented in the project, or speculation presented as fact. A note that will never change future behavior is clutter that future sessions pay context to read.
 
-## Status
+## Workflow
 
-This v1 skill is still supported, but `continuous-learning-v2` is the preferred path for new installs. Keep v1 when you explicitly want the simpler Stop-hook extraction flow or need compatibility with older learned-skill workflows.
+1. **Review the session** for candidate patterns. List them briefly before writing anything.
+2. **Filter** against the criteria above. Aim for a handful of high-value notes; ten mediocre ones are worse than three sharp ones.
+3. **Write each note** in a consistent, scannable shape:
 
-## How It Works
+   ```markdown
+   # <Short imperative title>
+   **Trigger:** when this applies
+   **Lesson:** what to do / avoid, concretely
+   **Evidence:** what happened this session that proves it (one or two lines)
+   **Scope:** this project only / general
+   ```
 
-This skill runs as a **Stop hook** at the end of each session:
+4. **Place notes** where the harness will find them: a learned-skills directory, project memory, or wherever the user keeps such things. Project-specific notes stay with the project; only genuinely general lessons go global — cross-project contamination (React conventions leaking into a Python repo) is the classic failure.
+5. **Show the user** what was captured, in one compact list, so they can veto or correct. Never silently install behavior-changing notes — a wrong lesson, faithfully applied forever, is worse than no lesson.
 
-1. **Session Evaluation**: Checks if session has enough messages (default: 10+)
-2. **Pattern Detection**: Identifies extractable patterns from the session
-3. **Skill Extraction**: Saves useful patterns to `~/.claude/skills/learned/`
+## Quality bar
 
-## Configuration
+- Each note is actionable by a future agent with no memory of this session: trigger, action, and evidence all present.
+- No note duplicates existing documentation; if it does, link instead of copying.
+- Preferences are recorded as the user's, with scope ("for this project", "always") as stated — don't generalize a one-time request into a permanent rule.
+- Sensitive content (credentials, personal data, private communications) never enters a note, even if it appeared in the session.
 
-Edit `config.json` to customize:
+## Example
 
-```json
-{
-  "min_session_length": 10,
-  "extraction_threshold": "medium",
-  "auto_approve": false,
-  "learned_skills_path": "~/.claude/skills/learned/",
-  "patterns_to_detect": [
-    "error_resolution",
-    "user_corrections",
-    "workarounds",
-    "debugging_techniques",
-    "project_specific"
-  ],
-  "ignore_patterns": [
-    "simple_typos",
-    "one_time_fixes",
-    "external_api_issues"
-  ]
-}
-```
+Session: three failed attempts to run a test suite, fixed by discovering tests need a seeded database via `make seed-test` first — undocumented.
 
-## Pattern Types
+Note: title "Seed test DB before running integration tests", trigger "running integration tests in this repo", lesson "run `make seed-test` first; without it tests fail with misleading connection errors", evidence "2026-12 session: 3 failures, all resolved after seeding", scope "this project".
 
-| Pattern | Description |
-|---------|-------------|
-| `error_resolution` | How specific errors were resolved |
-| `user_corrections` | Patterns from user corrections |
-| `workarounds` | Solutions to framework/library quirks |
-| `debugging_techniques` | Effective debugging approaches |
-| `project_specific` | Project-specific conventions |
+## Pitfalls
 
-## Hook Setup
-
-Add to your `~/.claude/settings.json`:
-
-```json
-{
-  "hooks": {
-    "Stop": [{
-      "matcher": "*",
-      "hooks": [{
-        "type": "command",
-        "command": "~/.claude/skills/continuous-learning/evaluate-session.sh"
-      }]
-    }]
-  }
-}
-```
-
-The shell entry above only counts messages and logs to stderr; it never
-delivers a nudge to the model and does not read `stop_nudge_opt_in`.
-Delivery requires the JavaScript evaluator
-(`scripts/hooks/evaluate-session.js`) registered through the plugin
-hooks, which also registers the SessionStart hook that writes the lease
-delivery depends on.
-
-## Stop Delivery (opt-in)
-
-By default the Stop hook only logs to stderr (the debug log); the model
-never sees the signal. To actually deliver it, set
-`"stop_nudge_opt_in": true` in `config.json`. Delivery then works through
-the native Stop contract (`decision: "block"` + `reason`) and only when
-every gate passes:
-
-- the session reached the message threshold;
-- the session holds a lease written by SessionStart (the registered
-  native lifecycle check: unregistered sessions never deliver);
-- this is a first Stop, not a re-fired one (`stop_hook_active` passes
-  through untouched, so the hook cannot loop);
-- no nudge was already delivered for this session (once per session);
-- the delivery marker was recorded: if the marker cannot be written,
-  delivery is skipped rather than sent without once-per-session
-  protection;
-- the hook is registered synchronously: an async Stop registration cannot
-  block, so the delivery entry must not carry `"async": true`.
-
-Stop fires whenever Claude finishes responding, not only when the session
-closes. Blocking the first eligible Stop gives the model one extra turn
-to extract patterns and save them; later Stops in the same session pass
-through without ending the session by themselves.
-
-## Why Stop Hook?
-
-- **Lightweight**: Runs when Claude finishes responding
-- **Non-blocking**: Doesn't add latency to every message
-- **Complete context**: Has access to full session transcript
-
-## Related
-
-- [The Longform Guide](https://x.com/affaanmustafa/status/2014040193557471352) - Section on continuous learning
-- `/learn` command - Manual pattern extraction mid-session
-
----
-
-## Comparison Notes (Research: Jan 2025)
-
-### vs Homunculus
-
-Homunculus v2 takes a more sophisticated approach:
-
-| Feature | Our Approach | Homunculus v2 |
-|---------|--------------|---------------|
-| Observation | Stop hook (end of session) | PreToolUse/PostToolUse hooks (100% reliable) |
-| Analysis | Main context | Background agent (Haiku) |
-| Granularity | Full skills | Atomic "instincts" |
-| Confidence | None | 0.3-0.9 weighted |
-| Evolution | Direct to skill | Instincts → cluster → skill/command/agent |
-| Sharing | None | Export/import instincts |
-
-**Key insight from homunculus:**
-> "v1 relied on skills to observe. Skills are probabilistic—they fire ~50-80% of the time. v2 uses hooks for observation (100% reliable) and instincts as the atomic unit of learned behavior."
-
-### Potential v2 Enhancements
-
-1. **Instinct-based learning** - Smaller, atomic behaviors with confidence scoring
-2. **Background observer** - Haiku agent analyzing in parallel
-3. **Confidence decay** - Instincts lose confidence if contradicted
-4. **Domain tagging** - code-style, testing, git, debugging, etc.
-5. **Evolution path** - Cluster related instincts into skills/commands
-
-See: `docs/continuous-learning-v2-spec.md` for full spec.
+- **Capturing everything.** Volume destroys retrieval; the next session reads noise and misses signal.
+- **Vague lessons.** "Be careful with async" changes nothing. Name the trigger and the concrete action.
+- **No evidence.** Without what actually happened, a future reader can't judge whether the lesson still holds.
+- **Auto-approving.** Review-first is the safety property of this variant; keep the human veto.
+- **Stale notes.** When a note is contradicted by later experience, update or delete it in that session — don't let two opposing lessons coexist.

@@ -1,140 +1,67 @@
 ---
 name: brand-discovery
-description: Run a structured, resumable multi-session brand identity interview across 8 modules (purpose, positioning, audience, personality, voice, narrative, founder tension) using laddering, 5 Whys, and projective techniques, persisting answers to disk and producing a master brandbook (90_SYNTHESIS.md). Use when creating or repositioning a brand, briefing designers or writers, or making implicit founder knowledge explicit.
+description: Run a resumable, multi-session brand identity interview across purpose, positioning, audience, personality, voice, narrative, and founder-versus-company tension, persisting raw answers and synthesis to disk and finishing in a master brandbook. Use when creating or repositioning a brand, briefing designers/writers, or making implicit founder knowledge explicit.
 ---
 
 # Brand Discovery
 
-Use this skill to conduct a structured, adaptive brand identity interview.
-The goal is a complete `90_SYNTHESIS.md` — a master brandbook the
-organization can use to brief designers, writers, and external
-collaborators.
+Founders usually *know* their brand; they just can't say it in a form a designer or writer can use. This interview extracts that knowledge over several sessions and leaves behind a brandbook, not a transcript.
 
-The interview runs across multiple sessions. Capture answers to disk as you
-go so that no elicited knowledge is lost when a conversation ends, and so a
-later session can resume from where the last one stopped.
+## Session discipline
 
-## When to Activate
+**Open every session by resuming, not restarting.** Look for the module files and `state.json` in the agreed brand directory. Report where things stand in two or three sentences — current module, what's done, what's left — and ask whether to continue there or switch. On a fresh start, confirm brand name, participants, and save location first.
 
-- A brand is being created, repositioned, or needs a written identity reference to brief collaborators.
-- Multiple sessions are expected — the conversation will span days or weeks.
-- Multiple founders or stakeholders need individual interviews before a reconciliation pass.
-- The user wants a structured, repeatable method rather than an ad-hoc chat.
-- Existing brand documentation is scattered, implicit, or founder-dependent and needs to be made explicit.
+**One question at a time.** Lists produce checklist answers. After each answer: paraphrase briefly, then either probe deeper or close the thread — never drift to the next topic silently.
 
-## Session start protocol
+**Digging tools**, in rough order of use:
 
-On every activation, perform these steps **before** asking any interview
-question:
+- *Laddering* — for every "what", ask why it matters, two to four rounds, until a value surfaces.
+- *Five Whys* — for positioning claims, push past the slogan to the root reason.
+- *Concrete-example demand* — generic or jargon answers get "give me one real client/story/number".
+- *Projective prompts* (once per module, to break plateaus): "If the brand walked into a room, how?"; the obituary test — "closed in five years: what would customers miss, what would you regret not saying?"; the admired-but-wrong peer — "who do you respect but never want to become, and exactly why not?"
 
-1. **Check for prior progress.** Look for an existing set of module files
-   and a `state.json` checkpoint in the project's brand-identity directory.
-   If none exists, this is a fresh start — confirm the brand name,
-   participants, and where to save the brand-identity files, then begin at
-   the first module.
-2. **Read the current module file** if one is in progress, and scan its Raw
-   section for previously captured answers.
-3. **Report to the user** in two or three sentences: which module we are
-   in, its status, and what remains. Then ask: "Continue here, or switch
-   module?"
-
-## Interview discipline
-
-Apply these rules throughout every module:
-
-1. **One question at a time.** Never present a list of questions.
-2. **After each answer:** short paraphrase → one deepening probe OR close
-   the thread if the topic is saturated. Never move on silently.
-3. **Laddering:** for every "what" answer, follow with "Why does that
-   matter to you?" until a core value surfaces (typically two to four
-   iterations).
-4. **5 Whys:** for beliefs or positioning claims — push until the root
-   reason, not the surface declaration, is on the table.
-5. **Detect thin answers:** if generic, jargon-heavy, or vague, ask for
-   one concrete example, a client story, or a number.
-6. **Projective techniques** (use once per module to break a plateau):
-   - "If the brand were a person, how would they walk into a room?"
-   - Brand obituary: "If the organization closed in five years, what would
-     customers miss? What would you regret not having said?"
-   - Competitive contrast: "Name one peer you admire but would never want
-     to become. What specifically makes them the wrong model?"
-7. **Saturation signal:** when two consecutive probes produce no new
-   information, summarise and close the module.
-8. **End of module:** write a structured module file with two sections:
-   - `## Raw` — verbatim quotes and examples.
-   - `## Synthesis` — your interpretation, three candidate formulations,
-     open questions, contradictions between participants.
-   Then update the `state.json` checkpoint (see State protocol below).
+**Saturation** is the stop signal: two consecutive probes yielding nothing new means summarise and close. Closing early to reach the brandbook produces shallow output; so does interrogating past saturation.
 
 ## Module sequence
 
-| File | Label | Frameworks used |
-|------|-------|-----------------|
-| `10_purpose-why.md` | Purpose / Why | Sinek Golden Circle, Lencioni |
-| `20_positioning.md` | Positioning | Dunford "Obviously Awesome", Moore template |
-| `30_audience-niche.md` | Audience & Niche | Baker "Business of Expertise", ICP |
-| `40_personality-archetype.md` | Personality & Archetype | Mark & Pearson 12 archetypes, J. Aaker 5 dims |
-| `50_voice-tone.md` | Voice & Tone | Brand voice guidelines |
-| `60_narrative-story.md` | Narrative / Story | Neumeier trueline, brand story arc |
-| `70_founder-tension.md` | Founder Brands vs Studio Brand | Enns "Win Without Pitching" |
-| `90_SYNTHESIS.md` | Master Brandbook | Kapferer prism, Aaker brand system |
+Work in order; honour a request to jump, and record the skip in state.
 
-Complete modules in order. Honour a user request to jump modules and note
-the skip in `state.json`.
+1. **Purpose** — the belief that exists independent of what's sold; values as behaviour; what the brand refuses.
+2. **Positioning** — target client, category frame, alternatives (including do-nothing and hire-in-house), unique value, differentiator.
+3. **Audience** — one concrete ideal client: trigger, prior failed attempts, desired outcome in their words, fears, disqualifiers.
+4. **Personality** — archetype and its shadow, three natural adjectives, the anti-personality, how clients should *feel*.
+5. **Voice** — admired and hated copy samples, habitual and banned phrases, tone shifts by context (sales page vs error message vs proposal).
+6. **Narrative** — unpolished founding story, the conflict that made the brand necessary, transformation, invitation; distil a one-sentence trueline.
+7. **Founder vs company** — who clients actually buy, what breaks if the founder steps back, where each brand should invest over 3–5 years.
+8. **Synthesis** — reconcile all modules into the master brandbook (below).
 
-## State write protocol
+Templates for each module file: [references/module-templates.md](references/module-templates.md).
 
-After each module reaches saturation or done status, write two files:
+## What gets written, and when
 
-**Module file** at `modules/{moduleFile}` — full Raw and Synthesis content.
+After each module closes, write two things before moving on:
 
-**`state.json`** — a lightweight checkpoint so a later session can resume.
-Update `completedModules`, `inProgressModule`, `nextModule`, `lastUpdated`.
-Schema:
+- **Module file** with `## Raw` (verbatim quotes, stories, examples — exact language, attributed) and `## Synthesis` (your interpretation, 2–3 candidate formulations, open questions, contradictions). Keeping these separate is what makes later synthesis trustworthy.
+- **`state.json`** checkpoint: session id, output path, completed modules, in-progress module, next module, participants, timestamp. On finishing synthesis, mark it completed and clear in-progress, or the next session will treat a finished brandbook as unfinished.
 
-```json
-{
-  "session": "{brand_name}-brand-{YYYY-MM}",
-  "outputPath": "{path_to_brand_identity_directory}",
-  "completedModules": [],
-  "inProgressModule": "10_purpose-why.md",
-  "nextModule": "20_positioning.md",
-  "participants": ["founder-A"],
-  "lastUpdated": "{ISO-8601}"
-}
-```
+Confirm to the user after each save: module saved, next module named.
 
-After writing, confirm: "Module X saved. State updated. Next: Y."
+## Multiple founders
 
-**Terminal module (90_SYNTHESIS.md):** when writing the final synthesis,
-set `inProgressModule` to `"90_SYNTHESIS.md"` and `nextModule` to `null`
-in `state.json`. After writing, set `completedModules` to include
-`"90_SYNTHESIS.md"`, then set `inProgressModule` to `null` — leaving it
-populated would cause a future resumption to treat the completed brandbook
-as still in progress. Confirm: "Brandbook complete. All modules saved."
+Interview separately first — collective sessions anchor everyone to the loudest voice. Store per-person answers under `founders/<slug>.md` (validate slugs: alphanumerics and hyphens only; reject path separators and `..`; keep output paths inside the project). When all founders finish a module, run a reconciliation pass: convergences, divergences, and "productive tensions" worth a group workshop rather than a forced compromise.
 
-## Multi-founder mode
+## The brandbook (synthesis)
 
-When more than one founder participates, write each founder's answers to
-`founders/{participant}.md` instead of the main module files. Validate the
-`participant` name before writing: accept only alphanumeric characters and
-hyphens (e.g. `founder-a`, `anna`); reject names containing path separators
-(`/`, `\`, `..`) or special characters. Validate `moduleFile` against the
-enumerated module sequence (10 through 90 only). Validate `outputPath` to
-ensure it is an absolute path within the project directory — reject relative
-paths and paths that escape via `..` segments. After all founders complete a
-module, run a reconciliation pass: summarise convergences and divergences in
-the module file, flag "productive tensions" for the group alignment workshop.
+Reconcile, don't concatenate. It must commit to: the Why and refusals; positioning statement and owned white-space; ideal-client portrait and disqualifier; personality/archetype with shadow; voice statement plus three draft checks; trueline and story arc; founder/company boundary; a table of module-to-module tensions and how each was resolved; deferred questions; 3–5 concrete next actions.
 
-## Anti-Patterns
+## Verification gate
 
-- **Starting without reading state first.** Every session must open by checking for existing module files and `state.json`. Skipping this loses all continuity from prior sessions.
-- **Asking multiple questions at once.** One question at a time is not optional — lists produce checklist answers, not real insight.
-- **Moving to Synthesis before saturation.** If the last two probes produced no new information, the module is done. If they did — it isn't.
-- **Skipping multi-founder reconciliation.** When multiple stakeholders are involved, individual interviews must complete before reconciliation. Discussing the brand collectively first introduces anchoring bias.
-- **Treating this as a one-shot session.** This skill is designed for multiple sessions. Rushing to `90_SYNTHESIS.md` in one conversation produces shallow output.
+- [ ] Every synthesis claim traces to Raw material
+- [ ] Contradictions are resolved or explicitly deferred — none silently dropped
+- [ ] Positioning names a real alternative it beats
+- [ ] Voice section would let two writers sound like one person
+- [ ] `state.json` reflects reality; brandbook marked complete
 
-## Related Skills
+## Pitfalls
 
-- `competitive-platform-analysis` — after brand-discovery establishes the positioning brief, use this to scope and categorise the competitor set.
-- `brand-voice` (ECC) — if the brand-discovery voice-and-tone module needs a separate, source-derived writing-style profile.
+Starting without reading state; multi-question barrages; synthesis before saturation; group-first multi-founder work; treating this as a one-sitting questionnaire; paraphrasing in Raw (destroys the founder's actual language, which is often the best copy).

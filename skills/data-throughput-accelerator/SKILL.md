@@ -1,74 +1,66 @@
 ---
 name: data-throughput-accelerator
-description: Diagnose and accelerate large data movement — ingestion, backfill, export, ETL, warehouse loading, manifest catch-up, and table synchronization — by isolating the true bottleneck, benchmarking variants, and codifying the fastest path with a hard accounting block proving rows and timestamps cohere. Use when a pipeline or backfill is too slow and must get faster without losing data correctness.
-license: MIT
-metadata:
-  origin: ECC
-tools: Read, Write, Edit, Bash, Grep, Glob
+description: Diagnose why a large data movement job (ingestion, backfill, ETL, export, warehouse load, table sync) is slow, benchmark fix variants on a safe sample, and codify the fastest path that still proves row counts and timestamps reconcile. Use when a pipeline or backfill must get faster without losing correctness.
 ---
 
 # Data Throughput Accelerator
 
-Use this skill when the bottleneck is moving, transforming, or saving lots of
-data. The goal is not just speed. The goal is faster correct data landing in the
-right place with proof.
+Speed is half the job. The deliverable is a faster path **plus proof** the same data landed: counts, keys, and timestamps reconciled across source, staging, and target.
 
-## First Distinction
+## Step 1 — Locate the bottleneck first
 
-Separate these before optimizing:
+Time each stage separately; "the pipeline is slow" is not a diagnosis:
 
-- source extraction speed;
-- network transfer speed;
-- warehouse/load speed;
-- transform speed;
-- serving-table freshness;
-- live tail growth while the job runs.
+- **Extraction** — source scan rate, pagination overhead.
+- **Transfer** — achieved bytes/sec vs link capacity.
+- **Transform** — CPU parsing, joins, per-row loops.
+- **Load** — merge/insert rate, small-file overhead, locking.
+- **Freshness illusion** — job is fast but arrivals outpace the catch-up window. Measure arrival vs drain rate; if arrival wins, tuning won't fix it — you need parallelism or smaller increments.
 
-A pipeline can be "fast" and still appear behind if new data arrives faster
-than the final catch-up window.
+Record a baseline: rows, bytes, wall time, rows/sec per stage.
 
-## Fast Path Heuristics
+## Step 2 — Snapshot the state to preserve
 
-- Move compute to where the data already is.
-- Prefer warehouse-native scans, joins, and appends for large landed files.
-- Use manifests or checkpoints so completed files/partitions are skipped.
-- Use partitioning and clustering that match the read and append pattern.
-- Batch small files, requests, and writes.
-- Make writes idempotent through unique keys, manifests, or replaceable staging.
-- Keep raw, derived, and serving tables separately accountable.
+Files/partitions discovered vs processed (manifest diff), raw and derived row counts, min/max event timestamps, unprocessed tail and its age, duplicate-key rate. Keep raw, derived, and serving layers separately accountable — speeding the serving table by skipping raw landing is data loss in costume.
 
-## Workflow
+## Step 3 — Benchmark variants on a bounded sample
 
-1. Read the current source, target, and manifest contracts.
-2. Measure backlog: external files, manifest rows, raw rows, derived rows,
-   min/max timestamps, and unprocessed counts.
-3. Run a safe catch-up or sample benchmark.
-4. Compare variants: batch size, worker count, warehouse SQL, file grouping,
-   staging shape, and manifest update method.
-5. Promote only the fastest path that keeps counts and timestamps coherent.
-6. Codify the path as a CLI, scheduled job, workflow, or runbook.
-7. Rerun final accounting after the codified path executes.
+One variable at a time, on a representative slice (one day/partition), never first on the full backfill:
 
-## Accounting Output
+- batch/file size (tiny files and row-by-row inserts are the usual suspects),
+- worker/connection count (past saturation you only move the queue; watch downstream limits),
+- where compute runs (push joins into the warehouse instead of hauling rows out),
+- staging shape (append-only staging + one merge vs direct upserts),
+- partition/cluster keys matched to append and read patterns,
+- checkpoint granularity so finished units are skipped on rerun.
 
-Use a hard accounting block:
+Record rows/sec **and** reconciliation per variant. Fast and wrong is disqualified, not averaged.
+
+## Step 4 — Make the fast path rerunnable
+
+Idempotent writes (unique keys, replaceable staging, manifest-gated loads); rerunning a finished unit is a no-op. Failures are per-unit and visible — listed, retried, or quarantined, never silently skipped. Report backfill progress and live-tail freshness as two numbers, not one blended percentage.
+
+## Step 5 — Codify, then re-prove
+
+Turn the winner into the scheduled job/CLI/runbook with parameters and the baseline comparison written down. Run once through the codified path and repeat Step 2 accounting.
+
+## Accounting block (required output)
 
 ```text
-Data throughput result:
-- Source files discovered: 294
-- Files processed this run: 294
-- Raw rows added: 9,683,598
-- Derived rows added: 8,917,585
-- Remaining tail: 24 files at readback time
-- Runtime: 38.7s
-- Correctness gate: manifest counts and table max timestamps match
+Throughput result
+- Baseline: 1.2M rows in 41m (490 rows/s), bottleneck: row-by-row load
+- New path: 1.2M rows in 6m10s (3,240 rows/s), batched staging + merge
+- Source units discovered / processed / failed: 294 / 294 / 0
+- Raw rows added: …   Derived rows added: …
+- Target vs source max timestamp: match
+- Remaining tail at readback: 24 files, oldest 3m
+- Correctness gate: PASS — manifest, counts, timestamps agree
 ```
 
 ## Guardrails
 
-- Do not delete raw data to make a metric look better.
-- Do not skip failed files silently.
-- Do not mix historical backfill status with live-tail freshness.
-- Do not call a pipeline complete until the target tables and manifest agree.
-- For finance, healthcare, regulated, or customer-impacting data, preserve
-  replay evidence and approval gates.
+Never delete/truncate raw data to flatter a metric. Never declare completion while manifest and target disagree. For regulated/customer-impacting data keep replay evidence and get approval before changing load semantics (keys, dedupe, late-data handling). Surface cost trade-offs: 6× faster at 20× credits is a decision, not a buried win.
+
+## Pitfalls
+
+Optimising the visible stage instead of the slow one · benchmarking on warm cache · concurrency until the source throttles everyone · forgetting the tail after backfill "finishes".

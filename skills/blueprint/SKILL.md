@@ -1,97 +1,78 @@
 ---
 name: blueprint
-description: "Turn a one-line objective into a step-by-step construction plan for multi-session, multi-agent engineering projects: one-PR-sized steps with self-contained context briefs, dependency graph with parallel-step detection, adversarial review gate, and plan mutation protocol. Use when planning a large feature, refactor, or roadmap that spans multiple PRs or sessions; not for single-PR tasks or when the user says \"just do it\"."
-metadata:
-  origin: community
+description: Turn a one-line objective into a cold-start construction plan for multi-session or multi-agent engineering work — PR-sized steps with self-contained briefs, a dependency graph with parallel lanes, per-step verification and rollback, and an adversarial review gate. Use for large features, refactors, or migrations spanning several PRs; skip for single-PR tasks.
 ---
 
-# Blueprint — Construction Plan Generator
+# Blueprint
 
-Turn a one-line objective into a step-by-step construction plan that any coding agent can execute cold.
+A plan is good if a competent agent with no memory of this conversation can pick up any ready step and execute it correctly. Everything in this skill serves that test.
 
-## When to Use
+## When to use / skip
 
-- Breaking a large feature into multiple PRs with clear dependency order
-- Planning a refactor or migration that spans multiple sessions
-- Coordinating parallel workstreams across sub-agents
-- Any task where context loss between sessions would cause rework
+Use for work spanning multiple PRs, sessions, or parallel agents, where context loss would cause rework. Skip when the task fits one PR, needs only a few tool calls, or the user said "just do it" — planning overhead must be smaller than the confusion it prevents.
 
-**Do not use** for tasks completable in a single PR, fewer than 3 tool calls, or when the user says "just do it."
+## Phase 1 — Ground the plan in the repo
 
-## How It Works
+Before decomposing anything, establish facts: version-control state, default branch, remote/hosting and CLI availability, project layout, existing plans or decision records, test/build commands that actually pass today. Detect the workflow the repo can support — branch/PR/CI if the tooling exists, direct edit-in-place if it doesn't — and say which mode the plan assumes. A plan that invents commands is worse than no plan.
 
-Blueprint runs a 5-phase pipeline:
+## Phase 2 — Decompose into PR-sized steps
 
-1. **Research** — Pre-flight checks (git, gh auth, remote, default branch), then reads project structure, existing plans, and memory files to gather context.
-2. **Design** — Breaks the objective into one-PR-sized steps (3–12 typical). Assigns dependency edges, parallel/serial ordering, model tier (strongest vs default), and rollback strategy per step.
-3. **Draft** — Writes a self-contained Markdown plan file to `plans/`. Every step includes a context brief, task list, verification commands, and exit criteria — so a fresh agent can execute any step without reading prior steps.
-4. **Review** — Delegates adversarial review to a strongest-model sub-agent (e.g., Opus) against a checklist and anti-pattern catalog. Fixes all critical findings before finalizing.
-5. **Register** — Saves the plan, updates memory index, and presents the step count and parallelism summary to the user.
+Aim for 3–12 steps. Each step must be independently reviewable, leave the system working (or explicitly flag a coordinated break), and have a single clear outcome. For every step record:
 
-Blueprint detects git/gh availability automatically. With git + GitHub CLI, it generates full branch/PR/CI workflow plans. Without them, it switches to direct mode (edit-in-place, no branches).
+- **Context brief** — why this step exists, relevant files/modules, decisions already made, traps discovered in Phase 1. Self-contained: no "as discussed above".
+- **Scope** — files/areas touched, and explicitly what is out of scope.
+- **Dependencies** — steps that must land first, by ID.
+- **Verification** — exact commands or checks that prove the step, plus invariants that must hold after *every* step (tests green, no imports of X in core, migration reversible…).
+- **Rollback** — how to undo this step alone.
+- **Effort/model tier** — flag steps needing the strongest reasoning (interface design, data migration) vs routine implementation.
 
-## Examples
+## Phase 3 — Draw the dependency graph
 
-### Basic usage
+List edges, then identify parallel lanes: steps with no dependency path between them **and** no overlapping files can run concurrently. Shared-file overlap serialises steps even when logic doesn't. Present the graph (text or Mermaid) and the critical path; the critical path length is your honest schedule floor.
 
+Example shape for "extract LLM providers into plugins":
+
+```text
+1 Define plugin interface ──┬─ 2 Anthropic plugin ──┐
+                            ├─ 3 OpenAI plugin ─────┼─ 5 Remove old code
+                            └─ 4 Config migration ──┘
 ```
-/blueprint myapp "migrate database to PostgreSQL"
-```
+Steps 2–4 parallelise only after 1 fixes the interface; 5 waits for all.
 
-Produces `plans/myapp-migrate-database-to-postgresql.md` with steps like:
-- Step 1: Add PostgreSQL driver and connection config
-- Step 2: Create migration scripts for each table
-- Step 3: Update repository layer to use new driver
-- Step 4: Add integration tests against PostgreSQL
-- Step 5: Remove old database code and config
+## Phase 4 — Adversarial review gate
 
-### Multi-agent project
+Before presenting the plan as final, attack it — ideally with a fresh reviewer/agent, otherwise as a deliberate separate pass:
 
-```
-/blueprint chatbot "extract LLM providers into a plugin system"
-```
+- Missing step? (data migration, docs, flag cleanup, deprecation window)
+- Dependency edges wrong or missing? Hidden shared-file conflicts?
+- Any step too big to review, or so small it's ceremony?
+- Verification that can't actually fail? Rollback that isn't real?
+- Invariants that a step silently violates?
 
-Produces a plan with parallel steps where possible (e.g., "implement Anthropic plugin" and "implement OpenAI plugin" run in parallel after the plugin interface step is done), model tier assignments (strongest for the interface design step, default for implementation), and invariants verified after every step (e.g., "all existing tests pass", "no provider imports in core").
+Fix critical findings; record accepted risks in the plan rather than deleting the objection.
 
-## Key Features
+## Phase 5 — Register and hand off
 
-- **Cold-start execution** — Every step includes a self-contained context brief. No prior context needed.
-- **Adversarial review gate** — Every plan is reviewed by a strongest-model sub-agent against a checklist covering completeness, dependency correctness, and anti-pattern detection.
-- **Branch/PR/CI workflow** — Built into every step. Degrades gracefully to direct mode when git/gh is absent.
-- **Parallel step detection** — Dependency graph identifies steps with no shared files or output dependencies.
-- **Plan mutation protocol** — Steps can be split, inserted, skipped, reordered, or abandoned with formal protocols and audit trail.
-- **Zero runtime risk** — Pure Markdown skill. The entire repository contains only `.md` files — no hooks, no shell scripts, no executable code, no `package.json`, no build step. Nothing runs on install or invocation beyond Claude Code's native Markdown skill loader.
+Write the plan to the project's plan location (e.g. `plans/<slug>.md`), index it wherever the project tracks such things, and summarise for the user: step count, parallel lanes, critical path, riskiest step, and the first executable step.
 
-## Installation
+## Plan mutation protocol
 
-This skill ships with ECC. No separate installation is needed when ECC is installed.
+Reality will edit the plan; make edits auditable instead of silent:
 
-### Full ECC install
+- **Split** a step that grew: keep the original ID for the first part, suffix the rest, note why.
+- **Insert** with a new ID; never renumber existing steps (references elsewhere break).
+- **Skip/abandon** by marking status with a reason, not deleting the row.
+- **Reorder** only after re-checking dependency edges.
+- Log every mutation with date and trigger (discovery, failure, scope change) at the foot of the plan.
 
-If you are working from the ECC repository checkout, verify the skill is present with:
+## Quality bar / verification
 
-```bash
-test -f skills/blueprint/SKILL.md
-```
+- [ ] A cold reader can execute any ready step from its brief alone
+- [ ] Every step has verification commands verified to exist in this repo
+- [ ] Graph has no cycles; parallel steps share no files
+- [ ] Each step leaves the system releasable, or the break is explicit and bounded
+- [ ] Rollback exists per step; riskiest step named in the summary
 
-To update later, review the ECC diff before updating:
+## Pitfalls
 
-```bash
-cd /path/to/ECC
-git fetch origin main
-git log --oneline HEAD..origin/main       # review new commits before updating
-git checkout <reviewed-full-sha>          # pin to a specific reviewed commit
-```
-
-### Vendored standalone install
-
-If you are vendoring only this skill outside the full ECC install, copy the reviewed file from the ECC repository into `~/.claude/skills/blueprint/SKILL.md`. Vendored copies do not have a git remote, so update them by re-copying the file from a reviewed ECC commit rather than running `git pull`.
-
-## Requirements
-
-- Claude Code (for `/blueprint` slash command)
-- Git + GitHub CLI (optional — enables full branch/PR/CI workflow; Blueprint detects absence and auto-switches to direct mode)
-
-## Source
-
-Inspired by antbotlab/blueprint — upstream project and reference design.
+Planning in a vacuum without reading the repo; steps defined by layer ("do backend") instead of outcome; fake parallelism over shared files; verification written as "test thoroughly"; treating the plan as immutable once execution starts.

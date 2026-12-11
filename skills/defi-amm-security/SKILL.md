@@ -1,167 +1,47 @@
 ---
 name: defi-amm-security
-description: Security checklist for Solidity AMM contracts, liquidity pools, and swap flows. Covers reentrancy, CEI ordering, donation or inflation attacks, oracle manipulation, slippage, admin controls, and integer math. Use when auditing or writing Solidity AMM, liquidity pool, or swap code.
-metadata:
-  version: "1.0.0"
-  origin: ECC direct-port adaptation
+description: Audit and harden Solidity AMM, liquidity-pool, and swap contracts — reentrancy, share-inflation/donation attacks, oracle manipulation, slippage and deadline checks, reserve math, and admin controls. Use when writing or reviewing AMM/pool/swap code before deployment.
 ---
 
 # DeFi AMM Security
 
-Critical vulnerability patterns and hardened implementations for Solidity AMM contracts, LP vaults, and swap functions.
+AMM bugs are rarely exotic; they are the same handful of accounting mistakes made under adversarial conditions. Review every value-moving path as if the counterparty is a contract written specifically to break it — because eventually one will be.
 
-## When to Use
+## Threat model first
 
-- Writing or auditing a Solidity AMM or liquidity-pool contract
-- Implementing swap, deposit, withdraw, mint, or burn flows that hold token balances
-- Reviewing any contract that uses `token.balanceOf(address(this))` in share or reserve math
-- Adding fee setters, pausers, oracle updates, or other admin functions to a DeFi protocol
+List, per entrypoint: who can call it, what assets move, what state it trusts (reserves, balances, oracle, `msg.sender` being an EOA), and what an attacker gains by reordering, splitting, or repeating the call inside one block or one transaction (flash loans make "needs lots of capital" a non-defence).
 
-## How It Works
+## Core checks
 
-Use this as a checklist-plus-pattern library. Review every user entrypoint against the categories below and prefer the hardened examples over hand-rolled variants.
+**Reentrancy & ordering.** Follow checks-effects-interactions: validate, update internal accounting, then make external calls. Add a reentrancy guard on value-moving entrypoints anyway — defence in depth, since token hooks (ERC-777-style callbacks, fee-on-transfer tokens) create reentry paths you did not design. Consider cross-function reentry: a guard on `withdraw` alone doesn't help if `swap` reads stale state mid-withdrawal.
 
-## Execution Safety
+**Share accounting / donation attacks.** Never price shares off raw `balanceOf(address(this))` — anyone can donate tokens to inflate the share price and steal from the next depositor (first-depositor inflation). Track internal reserve accounting, seed initial liquidity or burn a minimum liquidity amount, and consider virtual shares/assets offsets. Measure actual received amounts (`balanceAfter - balanceBefore`) for fee-on-transfer tokens instead of trusting the requested amount.
 
-The shell commands in this skill are local audit examples. Run them only in a trusted checkout or disposable sandbox, and do not splice untrusted contract names, paths, RPC URLs, private keys, or user-supplied flags into shell commands. Ask before installing tools or running long fuzzing/static-analysis jobs that may consume significant local or paid resources.
+**Oracle manipulation.** Spot price from a pool you can move in the same transaction is not a price, it's an invitation. Use TWAP over a meaningful window, a robust external feed with staleness/heartbeat checks, or both with a sanity bound between them. Test: can a flash-loaned trade move your price enough to profit after fees?
 
-Never include secrets, private keys, seed phrases, API tokens, or mainnet signing credentials in command examples, logs, or reports.
+**Slippage & deadlines.** Every swap path takes caller-specified `amountOutMin` and `deadline` and enforces both. A router default of zero minimum output converts MEV extraction into a feature.
 
-## Examples
+**Integer math.** Reserve math multiplies large numbers: use `mulDiv`-style full-precision helpers instead of naive `a * b / c`. Decide rounding direction deliberately — round in the pool's favour on deposits/withdrawals, and prove rounding can't be farmed by repeated dust operations. Check decimal mismatches between paired tokens explicitly.
 
-### Reentrancy: enforce CEI order
+**Token assumptions.** Use SafeERC20-style wrappers (some tokens don't return bool), handle tokens that revert on zero transfers, and decide explicitly whether rebasing/fee tokens are supported or rejected — "untested" means broken.
 
-Vulnerable:
+**Admin surface.** Gate every privileged function, use two-step ownership transfer, timelock or multisig for parameter changes that move value (fees, oracle, pause), and emit events for all of them. An emergency pause must exist, be tested, and not itself be a rug vector (pausing withdrawals forever is one).
 
-```solidity
-function withdraw(uint256 amount) external {
-    require(balances[msg.sender] >= amount);
-    token.transfer(msg.sender, amount);
-    balances[msg.sender] -= amount;
-}
-```
+## Workflow
 
-Safe:
+1. Map entrypoints and asset flows; mark every external call.
+2. Walk the checks above per entrypoint; write the attack as a test before fixing it.
+3. Run static analysis (e.g. Slither) and triage every finding in writing — suppressed findings need reasons.
+4. Fuzz/invariant-test the accounting identities: reserves ≥ claims, share price monotonicity absent losses, `k` non-decreasing after swaps net of fees, no free withdrawal.
+5. Simulate adversarial sequences: donate-then-deposit, flash-loan price push, sandwich around a victim swap, reenter via token callback.
 
-```solidity
-import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
-import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
+## Verification gate
 
-using SafeERC20 for IERC20;
+- Invariant suite passes at high fuzz runs; known-attack tests fail on the old code and pass (i.e. attack reverts/profits zero) on the new.
+- Pause, ownership transfer, and fee-change paths exercised in tests.
+- No entrypoint moves value without slippage/deadline or an explicit documented reason.
+- Findings list closed or accepted in writing by the owner.
 
-function withdraw(uint256 amount) external nonReentrant {
-    require(balances[msg.sender] >= amount, "Insufficient");
-    balances[msg.sender] -= amount;
-    token.safeTransfer(msg.sender, amount);
-}
-```
+## Pitfalls
 
-Do not write your own guard when a hardened library exists.
-
-### Donation or inflation attacks
-
-Using `token.balanceOf(address(this))` directly for share math lets attackers manipulate the denominator by sending tokens to the contract outside the intended path.
-
-```solidity
-// Vulnerable
-function deposit(uint256 assets) external returns (uint256 shares) {
-    shares = (assets * totalShares) / token.balanceOf(address(this));
-}
-```
-
-```solidity
-// Safe
-uint256 private _totalAssets;
-
-function deposit(uint256 assets) external nonReentrant returns (uint256 shares) {
-    uint256 balBefore = token.balanceOf(address(this));
-    token.safeTransferFrom(msg.sender, address(this), assets);
-    uint256 received = token.balanceOf(address(this)) - balBefore;
-
-    shares = totalShares == 0 ? received : (received * totalShares) / _totalAssets;
-    _totalAssets += received;
-    totalShares += shares;
-}
-```
-
-Track internal accounting and measure actual tokens received.
-
-### Oracle manipulation
-
-Spot prices are flash-loan manipulable. Prefer TWAP.
-
-```solidity
-uint32[] memory secondsAgos = new uint32[](2);
-secondsAgos[0] = 1800;
-secondsAgos[1] = 0;
-(int56[] memory tickCumulatives,) = IUniswapV3Pool(pool).observe(secondsAgos);
-int24 twapTick = int24(
-    (tickCumulatives[1] - tickCumulatives[0]) / int56(uint56(30 minutes))
-);
-uint160 sqrtPriceX96 = TickMath.getSqrtRatioAtTick(twapTick);
-```
-
-### Slippage protection
-
-Every swap path needs caller-provided slippage and a deadline.
-
-```solidity
-function swap(
-    uint256 amountIn,
-    uint256 amountOutMin,
-    uint256 deadline
-) external returns (uint256 amountOut) {
-    require(block.timestamp <= deadline, "Expired");
-    amountOut = _calculateOut(amountIn);
-    require(amountOut >= amountOutMin, "Slippage exceeded");
-    _executeSwap(amountIn, amountOut);
-}
-```
-
-### Safe reserve math
-
-```solidity
-import {FullMath} from "@uniswap/v3-core/contracts/libraries/FullMath.sol";
-
-uint256 result = FullMath.mulDiv(a, b, c);
-```
-
-For large reserve math, avoid naive `a * b / c` when overflow risk exists.
-
-### Admin controls
-
-```solidity
-import {Ownable2Step} from "@openzeppelin/contracts/access/Ownable2Step.sol";
-
-contract MyAMM is Ownable2Step {
-    function setFee(uint256 fee) external onlyOwner { ... }
-    function pause() external onlyOwner { ... }
-}
-```
-
-Prefer explicit acceptance for ownership transfer and gate every privileged path.
-
-## Security Checklist
-
-- Reentrancy-exposed entrypoints use `nonReentrant`
-- CEI ordering is respected
-- Share math does not depend on raw `balanceOf(address(this))`
-- ERC-20 transfers use `SafeERC20`
-- Deposits measure actual tokens received
-- Oracle reads use TWAP or another manipulation-resistant source
-- Swaps require `amountOutMin` and `deadline`
-- Overflow-sensitive reserve math uses safe primitives like `mulDiv`
-- Admin functions are access-controlled
-- Emergency pause exists and is tested
-- Static analysis and fuzzing are run before production
-
-## Audit Tools
-
-```bash
-pip install slither-analyzer
-slither . --exclude-dependencies
-
-echidna-test . --contract YourAMM --config echidna.yaml
-
-forge test --fuzz-runs 10000
-```
+Trusting `msg.sender` to be human · pricing from spot reserves · assuming 18 decimals · forgetting the second token leg can reenter · admin keys as a single hot EOA · "audited pattern" copied without its preconditions.

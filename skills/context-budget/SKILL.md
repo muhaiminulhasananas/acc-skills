@@ -1,133 +1,50 @@
 ---
 name: context-budget
-description: Routes live context checks to the native Codex or Claude Code meter without scanning files, and performs a bounded static component audit only when explicitly requested. Use for context-budget requests about remaining capacity or installed context overhead.
-metadata:
-  origin: ECC
+description: Answer "how much context is left?" from the harness's native meter, and audit installed context overhead (skills, rules, instructions) only when explicitly asked. Use for remaining-capacity, token-usage, or context-bloat questions.
 ---
 
 # Context Budget
 
-Use the provider's native meter for live session usage. Keep the separate,
-estimated installation audit behind an explicit opt-in.
+Two questions hide under "context budget", and they need opposite methods:
 
-## Default: Live Context
+1. **Live usage** — how full is *this session's* window right now?
+2. **Installed overhead** — how much context do my skills/rules/instructions consume before I type anything?
 
-Treat an invocation with no audit request as a live-context request. This
-includes requests for the current window, remaining capacity, headroom, token
-usage, or a context breakdown.
+Conflating them produces confident, wrong numbers. Keep them separate.
 
-For this default path:
+## Live usage: use the native meter
 
-- Do not call or use tools.
-- Do not scan or read files.
-- Do not run shell commands, provider CLIs, debug logging, or MCP discovery.
-- Reply with only the native command and one short explanation.
+Only the harness knows the true live figure — it accounts for system prompt, tool definitions, compaction, and caching in ways no file scan can reconstruct. So for "how much is left / what's my usage / are we near the limit":
 
-Route by the active harness:
+- Point the user at the harness's built-in command (e.g. `/context` for the window breakdown, `/usage` or `/cost` for consumption, in harnesses that provide them).
+- Do not scan files, read transcripts, or estimate from message counts and present it as the live number. An estimate dressed as a measurement is worse than no number.
+- If the harness exposes usage to the agent directly, report that figure with its source ("per the harness meter").
 
-| Harness | Native command | Guidance |
-| --- | --- | --- |
-| Codex CLI | `/status` | Shows current token usage and remaining context capacity. Use `/statusline` and enable **Context stats** plus **Token counters** for a persistent footer meter. |
-| Codex app | `/status` | Shows current thread context usage and rate limits. |
-| Claude Code | `/context` | Shows the live context breakdown. Use `/context all` for expanded items. |
-| Other or unknown | None verified | State that ECC cannot read live provider state and ask which harness is active. |
+One short reply is usually right: the command, what it shows, and — if the user is worried about running out — one practical lever (compact, start fresh with a summary, trim installed overhead per below).
 
-These commands are documented in the [Codex command reference](https://developers.openai.com/codex/cli/slash-commands) and [Claude Code command reference](https://code.claude.com/docs/en/commands).
+## Installed overhead: explicit audit only
 
-A skill cannot invoke a TUI slash command on the user's behalf. Never replace
-the native command with an estimated scan and never infer an audit request from
-phrases such as “context is heavy” or “how much is left.”
+Run a static audit only when the user asks for one ("audit my setup", "what's eating my context", "which skills are heaviest"). It is an estimate of *potential* load, and must be labeled as such.
 
-## Explicit Static Audit
+### Method
 
-Run an installation/configuration audit only when the user explicitly says
-`--audit`, “audit installed components,” or equivalent unambiguous wording.
-`--verbose` changes report detail; it does not opt into an audit by itself.
+1. Inventory the components that can enter context: global/project instruction files, rule files, skill descriptions (the always-loaded frontmatter) vs. skill bodies (loaded on activation), MCP/tool definitions, memory files.
+2. Measure each in bytes and convert to approximate tokens (roughly 4 bytes/token for English prose; code and non-English text differ — state the divisor used). Prefer a real tokenizer if one is available for the model in question.
+3. Separate **always-on** cost (instructions, skill descriptions, tool schemas) from **on-demand** cost (skill bodies, referenced docs). Always-on is the number that matters for every session; on-demand matters only when triggered.
+4. Rank contributors and flag: duplicates (same guidance in two files), dead weight (skills never used, rules for removed tools), and oversized descriptions (frontmatter is paid every session — keep it tight).
 
-If the audit scope is ambiguous, ask for the harness and installation root
-before reading anything. Keep every audit bounded and read-only:
+### Output
 
-1. Inspect only the named plugin/install root and the named harness's known
-   configuration files.
-2. Never recursively enumerate the workspace root, home directory, provider
-   cache, transcripts, debug logs, or unrelated worktrees.
-3. Never launch a provider CLI, MCP server, or debug session to count tools.
-4. Cap inventory output at 50 entries per component class. Summarize the rest.
-5. Do not write temporary logs or copy configuration content into the report.
+A compact table: component, approx tokens, always-on or on-demand. Then the total always-on estimate, the top three savings opportunities with concrete actions, and the caveat that this estimates installed overhead — live usage comes from the native meter.
 
-Audit only the component metadata relevant to eager discovery:
+## A note on transcript files
 
-- agent and skill descriptions;
-- command descriptions when the harness discovers them eagerly;
-- always-loaded instruction files in the explicitly named scope;
-- configured MCP tool schemas when an existing bounded manifest exposes them.
+Persisted session files (JSONL transcripts) measure disk bytes, not context. Attachments, tool results, and metadata inflate them; compaction means the live window may hold far less. If asked to analyze one, report byte shares by record type honestly labeled as persisted size — never convert to "tokens used" or "context remaining".
 
-Full skill, agent, command, and rule bodies are generally on-demand content.
-Report their disk size separately from estimated eager overhead instead of
-adding every body to the session baseline.
+## Pitfalls
 
-## Audit Output
-
-Return a compact report containing:
-
-- harness and exact paths inspected;
-- estimated eager/discovery overhead by component class;
-- installed counts and the heaviest metadata entries;
-- assumptions, unavailable measurements, and up to three optimizations.
-
-Every calculated token number is an estimate of static configuration overhead,
-not live session context. Do not claim that an estimate is provider-reported,
-current, exact, or evidence of realized savings. Direct the user back to the
-native live-context command for current usage.
-
-## Optional Selected-Record Diagnostic
-
-Inspect a persisted record only when the user explicitly selects that file for this diagnostic. This is separate from the default live-context request and the installation audit.
-
-For a local file diagnostic, explicitly select a stable, regular JSONL file or a snapshot you
-intend to inspect. Replace the example path below; this does not find or reconnect a session.
-The snippet prints aggregate byte counts only. It reads one line at a time, so memory use depends
-on the largest record; avoid very large records and actively growing files.
-
-```sh
-python3 - "/path/to/selected-session.jsonl" <<'EOF'
-import json
-import sys
-
-total = attachment = other = unclassified = 0
-try:
-    with open(sys.argv[1], "rb") as source:
-        for raw in source:
-            size = len(raw)
-            total += size
-            try:
-                record = json.loads(raw.decode("utf-8"))
-            except (UnicodeDecodeError, json.JSONDecodeError):
-                unclassified += size
-                continue
-            record_type = record.get("type") if isinstance(record, dict) else None
-            if not isinstance(record_type, str):
-                unclassified += size
-            elif record_type == "attachment":
-                attachment += size
-            else:
-                other += size
-except OSError:
-    print("Cannot read selected JSONL file.", file=sys.stderr)
-    raise SystemExit(1)
-
-pct = attachment * 100.0 / total if total else 0.0
-print(f"persisted {total}B | attachment records {attachment}B ({pct:.1f}%) | "
-      f"other records {other}B | unclassified {unclassified}B")
-EOF
-```
-
-The three categories add up to the original file bytes, including line endings and blank lines.
-`attachment` is an exact record-type filter, not a guarantee about a harness's current internal
-schema. Other records have a different string `type`; malformed JSON, invalid UTF-8, nonobject
-values, missing or non-string types, and blank lines are unclassified. Neither category means
-"conversation," and the percentage is only a share of persisted bytes.
-
-These counts do not establish active context, remaining room, token usage, billing, or what a
-reconnect loads. For current harness-reported context and usage, use the version-appropriate
-[`/context` and `/usage` commands (`/cost` is an alias)](https://code.claude.com/docs/en/commands).
+- **Estimating live usage from files.** The single most common failure; don't.
+- **Auditing unprompted.** A full inventory when the user asked "how much is left?" is slow, noisy, and answers the wrong question.
+- **Counting skill bodies as always-on.** That inflates overhead and leads to deleting useful skills; descriptions are the standing cost.
+- **False precision.** "~3.2k tokens (estimated at 4 bytes/token)" is honest; "3,187 tokens" from a byte count is not.
+- **Recommending cuts without usage evidence.** A heavy skill used daily earns its place; a light one never triggered may not.

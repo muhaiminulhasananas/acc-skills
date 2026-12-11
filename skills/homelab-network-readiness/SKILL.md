@@ -1,170 +1,109 @@
 ---
 name: homelab-network-readiness
-description: Readiness checklist for homelab VLAN segmentation, local DNS filtering (Pi-hole, AdGuard Home), and WireGuard-style remote access. Use when planning or reviewing home network changes — splitting a flat network into trusted, IoT, guest, or management VLANs, moving DHCP to a local resolver, or adding VPN access — before changing router, firewall, DHCP, or VPN configuration.
-metadata:
-  origin: community
+description: Assess readiness before changing a home network — VLAN segmentation, local DNS filtering, or VPN remote access — with inventory, trust-zone planning, lockout prevention, and a staged rollback plan. Use before touching router, firewall, DHCP, or DNS settings.
 ---
 
 # Homelab Network Readiness
 
-Use this skill before changing a home or small-lab network that mixes VLANs,
-Pi-hole or another local DNS resolver, firewall rules, and remote VPN access.
+Home network changes fail in one characteristic way: the operator locks
+themselves out of the equipment they were configuring, at night, with the
+household offline. Readiness work exists to make that impossible. This
+skill is deliberately read-only: it produces an inventory, a plan, and a
+rollback path. Execution belongs to the setup skills, after approval.
 
-This is a planning and review skill. Do not turn it into copy-paste router,
-firewall, or VPN configuration unless the target platform, current topology,
-rollback path, console access, and maintenance window are all known.
+## Safety rules that override enthusiasm
 
-## When to Use
+- **No change without a way back.** Before any step, name how it is undone
+  (config backup, exported settings, known-good values) and confirm you
+  can still reach the gateway admin if the step goes wrong.
+- **Keep a management path.** Know which port/SSID your admin machine uses
+  and ensure it stays on a network that can reach gateway, switch, and AP
+  management throughout. Same-room or wired console access beats hope.
+- **Never expose management to the internet** — gateway, NAS, hypervisor,
+  DNS, and switch admin UIs stay LAN-only; remote access goes through VPN.
+- **One variable at a time.** New VLAN, new DNS, and new VPN in one
+  evening means three suspects when something breaks.
+- **Test on one client** before rolling a change to a whole DHCP scope.
 
-- Preparing to split a flat network into trusted, IoT, guest, server, or
-  management VLANs.
-- Moving DHCP clients to Pi-hole, AdGuard Home, Unbound, or another local DNS
-  resolver.
-- Adding WireGuard, Tailscale, ZeroTier, OpenVPN, or router-native VPN access.
-- Reviewing whether a homelab change can lock the operator out of the gateway,
-  switch, access point, DNS server, or VPN server.
-- Turning an informal home-network idea into a staged migration plan with
-  validation evidence.
+## Inventory first
 
-## Safety Rules
+Record, from the actual equipment (not memory): gateway model/firmware
+and whether it supports inter-VLAN routing + firewall rules; switch model
+and VLAN/tagging support per port; AP models and SSID-to-VLAN mapping;
+current subnets, DHCP scopes and reservations; current DNS path; ISP
+connection type, public IP vs CGNAT (decides whether inbound VPN can work
+at all); and every device that must keep working (work laptops, medical
+or security devices, anything with a hard-coded IP).
 
-- Keep the first answer read-only: inventory, risks, staged plan, validation,
-  and rollback.
-- Do not expose gateway admin panels, DNS resolvers, SSH, NAS consoles, or VPN
-  management UIs directly to the public internet.
-- Do not provide firewall, NAT, VLAN, DHCP, or VPN commands without a confirmed
-  platform and a rollback procedure.
-- Require out-of-band or same-room console access before changing management
-  VLANs, trunk ports, firewall default policies, or DHCP/DNS settings.
-- Keep a working path back to the internet before pointing the whole network at
-  a new DNS resolver or VPN route.
-- Treat IoT, guest, camera, and lab-server networks as different trust zones
-  until the operator explicitly chooses otherwise.
+Flag capability gaps plainly: a gateway without inter-VLAN firewalling
+can create VLANs that still talk freely — segmentation in name only.
 
-## Required Inventory
+## Plan trust zones by purpose
 
-Collect this before giving implementation steps:
+Typical zones: **trusted** (personal devices), **servers** (NAS, DNS,
+home automation hubs), **IoT** (bulbs, cameras, TVs — assume hostile),
+**guest** (internet only), **management** (equipment UIs, reachable only
+from trusted). For each zone write: subnet, who joins it, what it may
+reach (default: nothing local), and the named exceptions (IoT → DNS
+server port 53; trusted → printer; VPN clients → servers only). Default-
+deny between zones with explicit exceptions is the whole point; an
+allow-all "temporary" rule will be forgotten.
 
-| Area | Questions |
-| --- | --- |
-| Internet edge | What is the modem or ONT? Is the ISP router bridged or still routing? |
-| Gateway | What routes, firewalls, handles DHCP, and terminates VPNs? |
-| Switching | Which switch ports are uplinks, access ports, trunks, or unmanaged? |
-| Wi-Fi | Which SSIDs map to which networks, and are APs wired or mesh? |
-| Addressing | What subnets exist today, and which ranges conflict with VPN sites? |
-| DNS/DHCP | Which service currently hands out leases and resolver addresses? |
-| Management | How will the operator reach the gateway, switch, and AP after changes? |
-| Recovery | What can be reverted locally if DNS, DHCP, VLANs, or VPN routes break? |
+Check the physical layer matches the plan: trunk ports (tagged, multiple
+VLANs) to APs and between switches, access ports (untagged, one VLAN) to
+end devices, and a native/untagged VLAN that is *not* the management VLAN.
 
-## VLAN And Trust-Zone Plan
+## DNS change readiness
 
-Start with intent rather than vendor syntax.
+- Resolver (Pi-hole/AdGuard/Unbound) gets a reserved/static address first.
+- It resolves public names and local names (`home.arpa`) in testing.
+- A fallback path exists during transition: keep the gateway able to
+  resume DNS duty, and know the exact DHCP option to revert.
+- One test client or one VLAN first; watch for breakage in captive
+  portals, work VPNs, firmware updates, and streaming apps that hard-code
+  resolvers.
+- Decide which zones may bypass filtering and write down why.
 
-| Zone | Typical contents | Default policy |
-| --- | --- | --- |
-| Trusted | Laptops, phones, admin workstations | Can reach shared services and management only when needed |
-| Servers | NAS, Home Assistant, lab hosts, DNS resolver | Accepts narrow inbound flows from trusted clients |
-| IoT | TVs, smart plugs, cameras, speakers | Internet access plus explicit exceptions only |
-| Guest | Visitor devices | Internet-only, no LAN reachability |
-| Management | Gateway, switches, APs, controllers | Reachable only from trusted admin devices |
-| VPN | Remote clients | Same or narrower access than trusted clients |
+## Remote-access readiness
 
-Before recommending VLAN IDs or subnets, confirm:
+- Endpoint is patched and maintained; only the VPN port is forwarded, to
+  the VPN service alone.
+- CGNAT/public-IP and dynamic-DNS situation understood before promising
+  inbound access; if behind CGNAT, plan a relay-based alternative.
+- Per-device peer keys, revocable individually; VPN clients land in a
+  restricted zone with only the routes they need — VPN ≠ trusted LAN.
+- Connection logging exists so "who connected when" is answerable.
 
-1. The gateway supports inter-VLAN routing and firewall rules.
-2. The switch supports the required tagged and untagged port behavior.
-3. The APs can map SSIDs to VLANs.
-4. The operator knows which port they are connected through during the change.
-5. The management network remains reachable after trunk and SSID changes.
+## Staged change sequence (template)
 
-## DNS Filtering Readiness
+1. Snapshot current config (export + screenshots of key pages); note
+   current IP/DHCP/DNS values.
+2. Reserve infrastructure addresses.
+3. Create the new zone/VLAN empty; verify admin access unchanged.
+4. Move one test client; validate DHCP, DNS, routing, internet, and that
+   blocked paths are actually blocked.
+5. Add narrow firewall exceptions; retest both allowed and denied flows.
+6. Migrate one low-risk device group; soak; then the rest.
+7. Add VPN last, with the narrowest routes that satisfy the need.
+8. Document final state, exceptions, and rollback steps in the platform's
+   own UI vocabulary.
 
-Pi-hole or another local resolver should be introduced as a dependency, not as a
-single point of failure.
+Warn the household before steps that drop connectivity, and schedule them
+when an outage is tolerable — not during someone's work call.
 
-1. Give the resolver a reserved address before using it in DHCP options.
-2. Confirm it can resolve public DNS and local `home.arpa` names.
-3. Keep the gateway or a second resolver available as a temporary fallback.
-4. Test one client or one VLAN before changing every DHCP scope.
-5. Document which networks may bypass filtering and why.
-6. Check that blocking rules do not break captive portals, work VPNs, firmware
-   updates, or medical/security devices.
+## Verification gate (readiness sign-off)
 
-Useful validation evidence:
+- [ ] Inventory complete; capability gaps named
+- [ ] Zone plan with default-deny and named exceptions written down
+- [ ] Admin/management path preserved at every stage; console fallback known
+- [ ] Config backup taken and rollback steps documented before changes
+- [ ] DNS fallback and one-client test planned
+- [ ] CGNAT/VPN feasibility confirmed; no management UI internet-exposed
 
-```text
-Client gets expected DHCP lease
-Client receives expected DNS resolver
-Public DNS lookup succeeds
-Local home.arpa lookup succeeds
-Blocked test domain is blocked only where intended
-Gateway and DNS admin interfaces are not reachable from guest or IoT networks
-```
+## Pitfalls
 
-## Remote Access Readiness
-
-For WireGuard-style access, decide what the VPN is allowed to reach before
-generating keys or opening ports.
-
-| Mode | Use when | Risk notes |
-| --- | --- | --- |
-| Split tunnel to one subnet | Remote admin for NAS or lab hosts | Keep route list narrow |
-| Split tunnel to trusted services | Access selected apps by IP or DNS | Requires precise firewall rules |
-| Full tunnel | Untrusted networks or travel | More bandwidth and DNS responsibility |
-| Overlay VPN | Simpler remote access with identity controls | Still needs ACL review |
-
-Do not recommend port forwarding until the operator confirms:
-
-- The VPN endpoint is patched and actively maintained.
-- The forwarded port goes only to the VPN service, not an admin UI.
-- Dynamic DNS, public IP behavior, and ISP CGNAT status are understood.
-- Peer keys can be revoked without rebuilding the whole network.
-- Logs or connection status can verify who connected and when.
-
-## Change Sequence
-
-Prefer small, reversible changes:
-
-1. Snapshot the current topology, IP plan, DHCP settings, DNS settings, and
-   firewall rules.
-2. Reserve infrastructure addresses for gateway, DNS, controller, APs, NAS, and
-   VPN endpoint.
-3. Create the new zone or VLAN without moving critical devices.
-4. Move one test client and validate DHCP, DNS, routing, internet, and block
-   behavior.
-5. Add narrow firewall exceptions for required flows.
-6. Move one low-risk device group.
-7. Add VPN access with the narrowest route and firewall policy that satisfies
-   the use case.
-8. Document final state, known exceptions, and rollback commands or UI steps.
-
-## Review Checklist
-
-- Each network has a reason to exist and a clear trust boundary.
-- No management interface is reachable from guest, IoT, or the public internet.
-- DNS failure does not take down the operator's ability to recover locally.
-- DHCP scope changes were tested on one client before broad rollout.
-- VPN clients receive only the routes and DNS settings they need.
-- Firewall rules are default-deny between zones, with named exceptions.
-- The operator can still reach gateway, switch, AP, DNS, and VPN admin surfaces.
-- Rollback is documented in the same vocabulary as the chosen platform UI or
-  CLI.
-
-## Anti-Patterns
-
-- Segmenting networks before knowing which switch ports and SSIDs carry which
-  VLANs.
-- Moving the admin workstation off the only reachable management network.
-- Pointing all DHCP scopes at a Pi-hole before testing fallback DNS.
-- Publishing NAS, DNS, router, or hypervisor management directly to the
-  internet.
-- Treating VPN access as equivalent to full trusted-LAN access.
-- Adding allow-all firewall rules temporarily and forgetting to remove them.
-- Copying commands from another vendor or firmware version without checking the
-  exact platform syntax.
-
-## See Also
-
-- Skill: `homelab-network-setup`
-- Skill: `network-config-validation`
-- Skill: `network-interface-health`
+- Segmenting before knowing which switch ports and SSIDs carry what.
+- Pointing every DHCP scope at a new resolver before testing fallback.
+- Copying commands from another vendor/firmware without checking syntax.
+- Treating "VLANs created" as "network segmented" without firewall rules.
+- Doing the change remotely, through the very connection being reconfigured.

@@ -1,562 +1,135 @@
 ---
 name: backend-patterns
-description: Backend architecture patterns, API design, database optimization, and server-side best practices for Node.js, Express, and Next.js API routes. Use when building or reviewing Node.js, Express, or Next.js API routes and their data access.
-metadata:
-  origin: ECC
+description: Server-side architecture patterns for Node.js/Express/Next.js-style backends — layered handlers/services/repositories, database query discipline, caching, centralized errors and retries, authn/authz, rate limiting, background jobs, and structured logging. Use when building or reviewing API routes and their data access, or fixing N+1s, cache, and error-handling problems.
 ---
 
-# Backend Development Patterns
+# Backend Patterns
 
-Backend architecture patterns and best practices for scalable server-side applications.
+Backend quality is mostly about boundaries: handlers that only translate
+HTTP, services that own business rules, repositories that own data access,
+and cross-cutting concerns (auth, errors, logging, limits) applied
+uniformly instead of reinvented per route. The patterns below assume a
+TypeScript Node stack but transfer to any server framework.
 
-## When to Activate
+## Layering
 
-- Designing REST or GraphQL API endpoints
-- Implementing repository, service, or controller layers
-- Optimizing database queries (N+1, indexing, connection pooling)
-- Adding caching (Redis, in-memory, HTTP cache headers)
-- Setting up background jobs or async processing
-- Structuring error handling and validation for APIs
-- Building middleware (auth, logging, rate limiting)
-
-## API Design Patterns
-
-### RESTful API Structure
-
-```typescript
-// PASS: Resource-based URLs
-GET    /api/markets                 # List resources
-GET    /api/markets/:id             # Get single resource
-POST   /api/markets                 # Create resource
-PUT    /api/markets/:id             # Replace resource
-PATCH  /api/markets/:id             # Update resource
-DELETE /api/markets/:id             # Delete resource
-
-// PASS: Query parameters for filtering, sorting, pagination
-GET /api/markets?status=active&sort=volume&limit=20&offset=0
+```
+route/handler → service → repository → database / external APIs
+     ↑ middleware: auth, rate limit, request logging, error handling
 ```
 
-### Repository Pattern
-
-```typescript
-// Abstract data access logic
-interface MarketRepository {
-  findAll(filters?: MarketFilters): Promise<Market[]>
-  findById(id: string): Promise<Market | null>
-  create(data: CreateMarketDto): Promise<Market>
-  update(id: string, data: UpdateMarketDto): Promise<Market>
-  delete(id: string): Promise<void>
-}
-
-class SupabaseMarketRepository implements MarketRepository {
-  async findAll(filters?: MarketFilters): Promise<Market[]> {
-    let query = supabase.from('markets').select('*')
-
-    if (filters?.status) {
-      query = query.eq('status', filters.status)
-    }
-
-    if (filters?.limit) {
-      query = query.limit(filters.limit)
-    }
-
-    const { data, error } = await query
-
-    if (error) throw new Error(error.message)
-    return data
-  }
-
-  // Other methods...
-}
-```
-
-### Service Layer Pattern
-
-```typescript
-// Business logic separated from data access
-class MarketService {
-  constructor(private marketRepo: MarketRepository) {}
-
-  async searchMarkets(query: string, limit: number = 10): Promise<Market[]> {
-    // Business logic
-    const embedding = await generateEmbedding(query)
-    const results = await this.vectorSearch(embedding, limit)
-
-    // Fetch full data
-    const markets = await this.marketRepo.findByIds(results.map(r => r.id))
-
-    // Sort by similarity
-    return markets.sort((a, b) => {
-      const scoreA = results.find(r => r.id === a.id)?.score || 0
-      const scoreB = results.find(r => r.id === b.id)?.score || 0
-      return scoreA - scoreB
-    })
-  }
-
-  private async vectorSearch(embedding: number[], limit: number) {
-    // Vector search implementation
-  }
-}
-```
-
-### Middleware Pattern
-
-```typescript
-// Request/response processing pipeline
-export function withAuth(handler: NextApiHandler): NextApiHandler {
-  return async (req, res) => {
-    const token = req.headers.authorization?.replace('Bearer ', '')
-
-    if (!token) {
-      return res.status(401).json({ error: 'Unauthorized' })
-    }
-
-    try {
-      const user = await verifyToken(token)
-      req.user = user
-      return handler(req, res)
-    } catch (error) {
-      return res.status(401).json({ error: 'Invalid token' })
-    }
-  }
-}
-
-// Usage
-export default withAuth(async (req, res) => {
-  // Handler has access to req.user
-})
-```
-
-## Database Patterns
-
-### Query Optimization
-
-```typescript
-// PASS: GOOD: Select only needed columns
-const { data } = await supabase
-  .from('markets')
-  .select('id, name, status, volume')
-  .eq('status', 'active')
-  .order('volume', { ascending: false })
-  .limit(10)
-
-// FAIL: BAD: Select everything
-const { data } = await supabase
-  .from('markets')
-  .select('*')
-```
-
-### N+1 Query Prevention
-
-```typescript
-// FAIL: BAD: N+1 query problem
-const markets = await getMarkets()
-for (const market of markets) {
-  market.creator = await getUser(market.creator_id)  // N queries
-}
-
-// PASS: GOOD: Batch fetch
-const markets = await getMarkets()
-const creatorIds = markets.map(m => m.creator_id)
-const creators = await getUsers(creatorIds)  // 1 query
-const creatorMap = new Map(creators.map(c => [c.id, c]))
-
-markets.forEach(market => {
-  market.creator = creatorMap.get(market.creator_id)
-})
-```
-
-### Transaction Pattern
-
-```typescript
-async function createMarketWithPosition(
-  marketData: CreateMarketDto,
-  positionData: CreatePositionDto
-) {
-  // Use Supabase transaction
-  const { data, error } = await supabase.rpc('create_market_with_position', {
-    market_data: marketData,
-    position_data: positionData
-  })
-
-  if (error) throw new Error('Transaction failed')
-  return data
-}
-
-// SQL function in Supabase
-CREATE OR REPLACE FUNCTION create_market_with_position(
-  market_data jsonb,
-  position_data jsonb
-)
-RETURNS jsonb
-LANGUAGE plpgsql
-AS $$
-BEGIN
-  -- Start transaction automatically
-  INSERT INTO markets VALUES (market_data);
-  INSERT INTO positions VALUES (position_data);
-  RETURN jsonb_build_object('success', true);
-EXCEPTION
-  WHEN OTHERS THEN
-    -- Rollback happens automatically
-    RETURN jsonb_build_object('success', false, 'error', SQLERRM);
-END;
-$$;
-```
-
-## Caching Strategies
-
-### Redis Caching Layer
-
-```typescript
-class CachedMarketRepository implements MarketRepository {
-  constructor(
-    private baseRepo: MarketRepository,
-    private redis: RedisClient
-  ) {}
-
-  async findById(id: string): Promise<Market | null> {
-    // Check cache first
-    const cached = await this.redis.get(`market:${id}`)
-
-    if (cached) {
-      return JSON.parse(cached)
-    }
-
-    // Cache miss - fetch from database
-    const market = await this.baseRepo.findById(id)
-
-    if (market) {
-      // Cache for 5 minutes
-      await this.redis.setex(`market:${id}`, 300, JSON.stringify(market))
-    }
-
-    return market
-  }
-
-  async invalidateCache(id: string): Promise<void> {
-    await this.redis.del(`market:${id}`)
-  }
-}
-```
-
-### Cache-Aside Pattern
-
-```typescript
-async function getMarketWithCache(id: string): Promise<Market> {
-  const cacheKey = `market:${id}`
-
-  // Try cache
-  const cached = await redis.get(cacheKey)
-  if (cached) return JSON.parse(cached)
-
-  // Cache miss - fetch from DB
-  const market = await db.markets.findUnique({ where: { id } })
-
-  if (!market) throw new Error('Market not found')
-
-  // Update cache
-  await redis.setex(cacheKey, 300, JSON.stringify(market))
-
-  return market
-}
-```
-
-## Error Handling Patterns
-
-### Centralized Error Handler
-
-```typescript
-class ApiError extends Error {
-  constructor(
-    public statusCode: number,
-    public message: string,
-    public isOperational = true
-  ) {
-    super(message)
-    Object.setPrototypeOf(this, ApiError.prototype)
-  }
-}
-
-export function errorHandler(error: unknown, req: Request): Response {
-  if (error instanceof ApiError) {
-    return NextResponse.json({
-      success: false,
-      error: error.message
-    }, { status: error.statusCode })
-  }
-
-  if (error instanceof z.ZodError) {
-    return NextResponse.json({
-      success: false,
-      error: 'Validation failed',
-      details: error.issues
-    }, { status: 400 })
-  }
-
-  // Log unexpected errors
-  console.error('Unexpected error:', error)
-
-  return NextResponse.json({
-    success: false,
-    error: 'Internal server error'
-  }, { status: 500 })
-}
-
-// Usage
-export async function GET(request: Request) {
-  try {
-    const data = await fetchData()
-    return NextResponse.json({ success: true, data })
-  } catch (error) {
-    return errorHandler(error, request)
-  }
-}
-```
-
-### Retry with Exponential Backoff
-
-```typescript
-async function fetchWithRetry<T>(
-  fn: () => Promise<T>,
-  maxRetries = 3
-): Promise<T> {
-  let lastError: Error
-
-  for (let i = 0; i < maxRetries; i++) {
-    try {
-      return await fn()
-    } catch (error) {
-      lastError = error as Error
-
-      if (i < maxRetries - 1) {
-        // Exponential backoff: 1s, 2s, 4s
-        const delay = Math.pow(2, i) * 1000
-        await new Promise(resolve => setTimeout(resolve, delay))
-      }
-    }
-  }
-
-  throw lastError!
-}
-
-// Usage
-const data = await fetchWithRetry(() => fetchFromAPI())
-```
-
-## Authentication & Authorization
-
-### JWT Token Validation
-
-```typescript
-import jwt from 'jsonwebtoken'
-
-interface JWTPayload {
-  userId: string
-  email: string
-  role: 'admin' | 'user'
-}
-
-export function verifyToken(token: string): JWTPayload {
-  try {
-    const payload = jwt.verify(token, process.env.JWT_SECRET!) as JWTPayload
-    return payload
-  } catch (error) {
-    throw new ApiError(401, 'Invalid token')
-  }
-}
-
-export async function requireAuth(request: Request) {
-  const token = request.headers.get('authorization')?.replace('Bearer ', '')
-
-  if (!token) {
-    throw new ApiError(401, 'Missing authorization token')
-  }
-
-  return verifyToken(token)
-}
-
-// Usage in API route
-export async function GET(request: Request) {
-  const user = await requireAuth(request)
-
-  const data = await getDataForUser(user.userId)
-
-  return NextResponse.json({ success: true, data })
-}
-```
-
-### Role-Based Access Control
-
-```typescript
-type Permission = 'read' | 'write' | 'delete' | 'admin'
-
-interface User {
-  id: string
-  role: 'admin' | 'moderator' | 'user'
-}
-
-const rolePermissions: Record<User['role'], Permission[]> = {
-  admin: ['read', 'write', 'delete', 'admin'],
-  moderator: ['read', 'write', 'delete'],
-  user: ['read', 'write']
-}
-
-export function hasPermission(user: User, permission: Permission): boolean {
-  return rolePermissions[user.role].includes(permission)
-}
-
-export function requirePermission(permission: Permission) {
-  return (handler: (request: Request, user: User) => Promise<Response>) => {
-    return async (request: Request) => {
-      const user = await requireAuth(request)
-
-      if (!hasPermission(user, permission)) {
-        throw new ApiError(403, 'Insufficient permissions')
-      }
-
-      return handler(request, user)
-    }
-  }
-}
-
-// Usage - HOF wraps the handler
-export const DELETE = requirePermission('delete')(
-  async (request: Request, user: User) => {
-    // Handler receives authenticated user with verified permission
-    return new Response('Deleted', { status: 200 })
-  }
-)
-```
+- **Handlers** parse/validate input, call one service method, shape the
+  response. No business rules, no queries.
+- **Services** own business logic and orchestrate repositories/external
+  calls. They don't know about HTTP status codes.
+- **Repositories** own data access behind an interface
+  (`findById`, `create`, `update`…), so storage can change and services
+  can be unit-tested with fakes. Don't build a repository that merely
+  mirrors the ORM one-to-one with no added boundary — that's indirection
+  without value; add the layer when it hides something real.
+
+Resource-shaped routes (`GET/POST /api/markets`, `GET/PATCH/DELETE
+/api/markets/:id`, filters via query params) — see `api-design` for the
+contract side.
+
+## Database Discipline
+
+- **Select what you need.** Explicit columns over `SELECT *`: smaller
+  payloads, stable contracts when schemas grow, index-friendly queries.
+- **Kill N+1s by batching:** collect IDs, one query, join in memory with a
+  map. Any `await` inside a loop over rows is a suspect — justify it or
+  batch it.
+- **Index for your query shapes** (filters + sort together), and check
+  with `EXPLAIN` before/after on realistic data volume.
+- **Transactions for multi-write invariants:** if two writes must succeed
+  or fail together, they're one transaction (or one RPC/stored function
+  where the platform requires it). Never simulate atomicity with
+  try/catch and compensating deletes.
+- **Pool connections** with sane limits; a serverless function opening
+  unbounded connections will exhaust the database before it exhausts itself.
+- **Paginate every list**, cap page size, deterministic sort with tiebreaker.
+
+## Caching
+
+Cache-aside is the default: check cache → miss → load → store with TTL →
+return. Invalidate on write (delete the key; don't try to update it in
+place from multiple paths). Rules:
+
+- Cache only what's measurably hot or expensive; every cache is a
+  consistency liability with a TTL-shaped apology.
+- Keys include every dimension the value depends on (tenant, locale,
+  version) — a key missing the tenant is a data leak with good hit rates.
+- TTLs chosen by staleness tolerance, stated in code; stampede protection
+  (locking/jitter) for hot keys expiring under load.
+- Never cache per-user authorized data in a shared key. When in doubt,
+  don't cache; measure first.
+
+## Errors and Retries
+
+- **One centralized error handler.** Domain errors carry a type/code;
+  the handler maps them to status + standard error body. Unexpected
+  errors log with context and return a generic 500 — internals never leak.
+- Distinguish operational errors (expected: not found, conflict,
+  validation) from programmer errors (bugs: crash loudly in logs, alert).
+- **Retry only what's retryable:** transient network/5xx/timeout on
+  idempotent operations, with exponential backoff + jitter and a cap.
+  Never blindly retry non-idempotent writes — use idempotency keys.
+- Timeouts on every outbound call. A dependency without a timeout is a
+  queue of hung requests waiting for traffic.
+
+## Authn / Authz
+
+- Authenticate in middleware (verify token/session, attach principal),
+  authorize per-resource in the service/handler: ownership and role
+  checks on *this* resource, every request. Route-level "logged in"
+  checks do not stop user A reading user B's data by ID.
+- Passwords hashed with a real KDF (argon2/bcrypt); tokens short-lived
+  with refresh rotation; secrets from env/secret store, never code.
+- Role checks as named permissions (`requirePermission('markets:delete')`)
+  rather than scattered role-string comparisons.
 
 ## Rate Limiting
 
-Rate limiting must use a shared store such as Redis, a gateway, or the
-platform's native limiter. Do not use per-process in-memory counters for
-production APIs: they reset on deploy, split across replicas, and fail open in
-serverless or multi-instance environments.
+Shared store (Redis/gateway) so limits hold across instances; key by
+identity for authenticated traffic, IP for anonymous; return `429` with
+`Retry-After` and standard headers. Stricter limits on auth and expensive
+endpoints. In-memory per-instance limiters are decoration in any
+multi-instance deployment.
 
-Keep the backend layer responsible for choosing the integration point and error
-shape; use `api-design` for the HTTP contract and `security-review` for abuse
-case review.
+## Background Jobs
 
-## Background Jobs & Queues
+Work that's slow, retryable, or bursty leaves the request path: enqueue
+with a payload of IDs (not whole objects), process idempotently (jobs
+*will* run twice), with bounded retries, backoff, and a dead-letter path
+someone monitors. The request returns after enqueue — `202` where the
+client polls, or a status resource/webhook for completion. A job queue
+without visibility (depth, failures, age) is a place work goes to be
+forgotten.
 
-### Simple Queue Pattern
+## Logging and Monitoring
 
-```typescript
-class JobQueue<T> {
-  private queue: T[] = []
-  private processing = false
+Structured logs (JSON) with request ID, principal, route, status,
+latency — and no secrets, tokens, or personal data. Log at boundaries
+(request in/out, external calls, job outcomes), not inside loops. Metrics
+for rate/errors/duration per route; alerts on error-rate and latency
+shifts, not on individual errors. If you can't answer "what happened to
+request X?" from logs, observability isn't done.
 
-  async add(job: T): Promise<void> {
-    this.queue.push(job)
+## Verification Gate
 
-    if (!this.processing) {
-      this.process()
-    }
-  }
+Before shipping backend changes: handlers thin, rules in services, queries
+batched and column-explicit; multi-write invariants transactional; cache
+keys tenant-safe with stated TTLs; errors centralized with no internal
+leakage; authz checked per resource (test cross-user access explicitly);
+rate limits on a shared store; jobs idempotent with a dead-letter path;
+logs structured and secret-free. Load-test or `EXPLAIN` anything claimed
+to be a performance fix.
 
-  private async process(): Promise<void> {
-    this.processing = true
+## Pitfalls
 
-    while (this.queue.length > 0) {
-      const job = this.queue.shift()!
-
-      try {
-        await this.execute(job)
-      } catch (error) {
-        console.error('Job failed:', error)
-      }
-    }
-
-    this.processing = false
-  }
-
-  private async execute(job: T): Promise<void> {
-    // Job execution logic
-  }
-}
-
-// Usage for indexing markets
-interface IndexJob {
-  marketId: string
-}
-
-const indexQueue = new JobQueue<IndexJob>()
-
-export async function POST(request: Request) {
-  const { marketId } = await request.json()
-
-  // Add to queue instead of blocking
-  await indexQueue.add({ marketId })
-
-  return NextResponse.json({ success: true, message: 'Job queued' })
-}
-```
-
-## Logging & Monitoring
-
-### Structured Logging
-
-```typescript
-interface LogContext {
-  userId?: string
-  requestId?: string
-  method?: string
-  path?: string
-  [key: string]: unknown
-}
-
-class Logger {
-  log(level: 'info' | 'warn' | 'error', message: string, context?: LogContext) {
-    const entry = {
-      timestamp: new Date().toISOString(),
-      level,
-      message,
-      ...context
-    }
-
-    console.log(JSON.stringify(entry))
-  }
-
-  info(message: string, context?: LogContext) {
-    this.log('info', message, context)
-  }
-
-  warn(message: string, context?: LogContext) {
-    this.log('warn', message, context)
-  }
-
-  error(message: string, error: Error, context?: LogContext) {
-    this.log('error', message, {
-      ...context,
-      error: error.message,
-      stack: error.stack
-    })
-  }
-}
-
-const logger = new Logger()
-
-// Usage
-export async function GET(request: Request) {
-  const requestId = crypto.randomUUID()
-
-  logger.info('Fetching markets', {
-    requestId,
-    method: 'GET',
-    path: '/api/markets'
-  })
-
-  try {
-    const markets = await fetchMarkets()
-    return NextResponse.json({ success: true, data: markets })
-  } catch (error) {
-    logger.error('Failed to fetch markets', error as Error, { requestId })
-    return NextResponse.json({ error: 'Internal error' }, { status: 500 })
-  }
-}
-```
-
-**Remember**: Backend patterns enable scalable, maintainable server-side applications. Choose patterns that fit your complexity level.
+- Business logic in handlers; HTTP concepts leaking into services.
+- `await` in a loop over rows (N+1) shipped because test data had 3 rows.
+- Caching before measuring; shared cache keys for private data.
+- Retrying everything, including validation errors and unsafe writes.
+- Authenticated ≠ authorized; ID-guessing across tenants.
+- Fire-and-forget jobs with no retries, visibility, or idempotency.

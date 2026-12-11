@@ -1,162 +1,78 @@
 ---
 name: content-hash-cache-pattern
-description: Cache expensive file processing results using SHA-256 content hashes — path-independent, auto-invalidating, with service layer separation. Use when repeated file processing is slow and results should be cached and invalidated by content rather than path.
-metadata:
-  origin: ECC
+description: Cache expensive file-processing results keyed by SHA-256 content hash so renames and moves still hit, edits auto-invalidate, and processing code stays cache-free. Use for repeated PDF/image/text extraction or analysis pipelines.
 ---
 
-# Content-Hash File Cache Pattern
+# Content-Hash Cache Pattern
 
-Cache expensive file processing results (PDF parsing, text extraction, image analysis) using SHA-256 content hashes as cache keys. Unlike path-based caching, this approach survives file moves/renames and auto-invalidates when content changes.
+When processing a file is expensive (parsing, OCR, embedding, image analysis) and the same content recurs, key the cache by *what the file contains*, not where it lives. A SHA-256 of the bytes survives renames, moves, and copies, and any edit produces a new key — invalidation is automatic and exact.
 
-## When to Activate
+## When it fits / doesn't
 
-- Building file processing pipelines (PDF, images, text extraction)
-- Processing cost is high and same files are processed repeatedly
-- Need a `--cache/--no-cache` CLI option
-- Want to add caching to existing pure functions without modifying them
+Fits: deterministic processing of file content; repeat runs over mostly-unchanged corpora; CLI tools where users re-run over the same folder.
 
-## Core Pattern
+Doesn't fit: results depend on external state (time, remote data, model version you don't control — though see versioning below); files are huge and hashing costs as much as processing; output must never be stale for compliance reasons. For cheap processing, skip caching entirely — complexity is a cost too.
 
-### 1. Content-Hash Based Cache Key
+## Design
 
-Use file content (not path) as the cache key:
+### Key
 
-```python
-import hashlib
-from pathlib import Path
-
-_HASH_CHUNK_SIZE = 65536  # 64KB chunks for large files
-
-def compute_file_hash(path: Path) -> str:
-    """SHA-256 of file contents (chunked for large files)."""
-    if not path.is_file():
-        raise FileNotFoundError(f"File not found: {path}")
-    sha256 = hashlib.sha256()
-    with open(path, "rb") as f:
-        while True:
-            chunk = f.read(_HASH_CHUNK_SIZE)
-            if not chunk:
-                break
-            sha256.update(chunk)
-    return sha256.hexdigest()
+```
+key = sha256(file_bytes)  →  hex digest
 ```
 
-**Why content hash?** File rename/move = cache hit. Content change = automatic invalidation. No index file needed.
+Stream the file in chunks (64 KiB–1 MiB) so memory stays flat on large inputs. Include processing parameters in the key material when they change output: hash `digest + canonical_json(params)` so `--lang=bn` and `--lang=en` don't collide.
 
-### 2. Frozen Dataclass for Cache Entry
+### Entry
 
-```python
-from dataclasses import dataclass
+Store one file per entry (e.g. `<cache_dir>/<digest>.json`) containing the result plus metadata: created-at, processor version, source size. Write atomically — write to a temp file in the same directory, then rename — so a crashed run never leaves a half-written entry that later reads as valid.
 
-@dataclass(frozen=True, slots=True)
-class CacheEntry:
-    file_hash: str
-    source_path: str
-    document: ExtractedDocument  # The cached result
-```
+### Service layer
 
-### 3. File-Based Cache Storage
-
-Each cache entry is stored as `{hash}.json` — O(1) lookup by hash, no index file required.
+Keep the processing function pure and cache-ignorant. A thin wrapper owns the cache:
 
 ```python
-import json
-from typing import Any
-
-def write_cache(cache_dir: Path, entry: CacheEntry) -> None:
-    cache_dir.mkdir(parents=True, exist_ok=True)
-    cache_file = cache_dir / f"{entry.file_hash}.json"
-    data = serialize_entry(entry)
-    cache_file.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
-
-def read_cache(cache_dir: Path, file_hash: str) -> CacheEntry | None:
-    cache_file = cache_dir / f"{file_hash}.json"
-    if not cache_file.is_file():
-        return None
-    try:
-        raw = cache_file.read_text(encoding="utf-8")
-        data = json.loads(raw)
-        return deserialize_entry(data)
-    except (json.JSONDecodeError, ValueError, KeyError):
-        return None  # Treat corruption as cache miss
+def process_cached(path, *, cache_dir, use_cache=True):
+    digest = hash_file(path)
+    entry = cache_dir / f"{digest}.json"
+    if use_cache and entry.exists():
+        return load(entry)               # hit: no processing
+    result = process(path)               # pure function, testable alone
+    if use_cache:
+        store_atomically(entry, result)  # miss: populate
+    return result
 ```
 
-### 4. Service Layer Wrapper (SRP)
+This separation means unit tests for `process` need no filesystem, and cache behavior can change without touching processing logic.
 
-Keep the processing function pure. Add caching as a separate service layer.
+### Versioning
 
-```python
-def extract_with_cache(
-    file_path: Path,
-    *,
-    cache_enabled: bool = True,
-    cache_dir: Path = Path(".cache"),
-) -> ExtractedDocument:
-    """Service layer: cache check -> extraction -> cache write."""
-    if not cache_enabled:
-        return extract_text(file_path)  # Pure function, no cache knowledge
+When processing logic changes, old entries are wrong-but-present. Bake a `PROCESSOR_VERSION` constant into the entry (or the key) and treat mismatched versions as misses. Bump it whenever output semantics change — forgetting this is the classic way this pattern serves stale results forever.
 
-    file_hash = compute_file_hash(file_path)
+## Operational concerns
 
-    # Check cache
-    cached = read_cache(cache_dir, file_hash)
-    if cached is not None:
-        logger.info("Cache hit: %s (hash=%s)", file_path.name, file_hash[:12])
-        return cached.document
+- **Eviction:** content-hash caches only grow. Cap by total size or age (LRU by access time), or document that the cache dir is safe to delete wholesale. Never let eviction delete entries mid-run that another process is reading — rename-then-delete or accept rare recomputation.
+- **Concurrency:** two processes missing simultaneously will both compute and both write; atomic rename makes last-writer-wins harmless since content (and thus result) is identical.
+- **Corruption:** if an entry fails to parse, treat as a miss and overwrite. Never crash a pipeline over a cache file.
+- **Opt-out:** expose `--no-cache` (and ideally `--cache-dir`) on CLIs. Debugging with a cache you can't disable is misery.
+- **Privacy:** cached results may contain extracted text from sensitive documents. Put the cache somewhere with the same sensitivity as the source, and say so in docs.
 
-    # Cache miss -> extract -> store
-    logger.info("Cache miss: %s (hash=%s)", file_path.name, file_hash[:12])
-    doc = extract_text(file_path)
-    entry = CacheEntry(file_hash=file_hash, source_path=str(file_path), document=doc)
-    write_cache(cache_dir, entry)
-    return doc
-```
+## Example
 
-## Key Design Decisions
+A tool extracts text from 500 PDFs nightly; typically 5 change. Path-keyed caching breaks when the folder is reorganized and serves stale text when a PDF is replaced in place. Content-keyed: 495 hits, 5 extractions, renames irrelevant, replacements detected by definition.
 
-| Decision | Rationale |
-|----------|-----------|
-| SHA-256 content hash | Path-independent, auto-invalidates on content change |
-| `{hash}.json` file naming | O(1) lookup, no index file needed |
-| Service layer wrapper | SRP: extraction stays pure, cache is a separate concern |
-| Manual JSON serialization | Full control over frozen dataclass serialization |
-| Corruption returns `None` | Graceful degradation, re-processes on next run |
-| `cache_dir.mkdir(parents=True)` | Lazy directory creation on first write |
+## Anti-patterns
 
-## Best Practices
+- Keying by path + mtime: mtime changes on copy/touch without content change (false misses) and can stay equal after a same-second edit (false hits).
+- Hashing only the first N bytes: collisions between files sharing a header (common with generated PDFs) return wrong results silently.
+- Caching inside the processing function: couples logic to storage, makes both harder to test.
+- No version stamp: the first logic change poisons every existing entry.
+- Caching non-deterministic output (LLM calls without fixed seed/params) and presenting it as fresh.
 
-- **Hash content, not paths** — paths change, content identity doesn't
-- **Chunk large files** when hashing — avoid loading entire files into memory
-- **Keep processing functions pure** — they should know nothing about caching
-- **Log cache hit/miss** with truncated hashes for debugging
-- **Handle corruption gracefully** — treat invalid cache entries as misses, never crash
+## Verification gate
 
-## Anti-Patterns to Avoid
-
-```python
-# BAD: Path-based caching (breaks on file move/rename)
-cache = {"/path/to/file.pdf": result}
-
-# BAD: Adding cache logic inside the processing function (SRP violation)
-def extract_text(path, *, cache_enabled=False, cache_dir=None):
-    if cache_enabled:  # Now this function has two responsibilities
-        ...
-
-# BAD: Using dataclasses.asdict() with nested frozen dataclasses
-# (can cause issues with complex nested types)
-data = dataclasses.asdict(entry)  # Use manual serialization instead
-```
-
-## When to Use
-
-- File processing pipelines (PDF parsing, OCR, text extraction, image analysis)
-- CLI tools that benefit from `--cache/--no-cache` options
-- Batch processing where the same files appear across runs
-- Adding caching to existing pure functions without modifying them
-
-## When NOT to Use
-
-- Data that must always be fresh (real-time feeds)
-- Cache entries that would be extremely large (consider streaming instead)
-- Results that depend on parameters beyond file content (e.g., different extraction configs)
+- [ ] Same content, different path → hit. Edited content, same path → miss.
+- [ ] Parameter change → different entry; version bump → old entries ignored.
+- [ ] Kill mid-write → no corrupt entry is ever read as valid.
+- [ ] `--no-cache` truly bypasses both read and write.
+- [ ] Cache dir deletion is safe and documented.

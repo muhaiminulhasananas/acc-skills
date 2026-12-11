@@ -1,177 +1,146 @@
 ---
 name: agent-security-hardening
-description: Security hardening guidance for AI agent frameworks that process untrusted content, invoke tools, write workspace files, manage runtime identifiers, or handle credentials. Use when building or reviewing an agent runtime, autonomous worker, tool gateway, memory service, or multi-tenant agent deployment. Do not use for general web application security or offensive testing.
-metadata:
-  origin: ECC
+description: Harden an agent runtime where untrusted content — model output, retrieved documents, tool results, memory, other agents' messages — can turn into file writes, commands, network calls, or credential use. Use when building or reviewing an autonomous worker, tool gateway, memory service, or multi-tenant agent deployment. Not for general web-app security or offensive testing.
 ---
 
 # Agent Security Hardening
 
-Harden the boundaries where an agent turns untrusted data into filesystem, network, memory, or tool actions. Produce concrete controls and tests for the framework being reviewed; a checklist without enforcement evidence is incomplete.
+An agent is a machine for turning untrusted text into actions. The model
+reads web pages, tool output, memory, and other agents' messages, then
+proposes file paths, URLs, commands, and API calls. Hardening means every
+one of those proposals crosses a deterministic checkpoint before it becomes
+a side effect — because prompt instructions are requests, and requests get
+talked out of.
 
-## Important
+## Ground Rules
 
-- Treat model output, retrieved content, tool output, memory, and cross-agent messages as untrusted input.
-- Default external integrations to read-only and grant each write capability separately.
-- Validate at the action boundary even when an upstream prompt or schema already validated the value.
-- Fail closed before a side effect when identity, destination, ownership, or containment cannot be proven.
-- Before a delete, publish, credential rotation, or other irreversible action, the real tool entry point must authorize the authenticated principal for that exact operation and resource scope, then require explicit confirmation or a valid scoped pre-approval. Missing or invalid evidence blocks the action.
-- Use hard bounds defined by the governing requirement and stricter values verified from deployment configuration. When neither defines a value, mark it as a required decision and test that the implementation rejects an unbounded configuration; do not invent a plausible value.
+- **Everything the model emits or reads is untrusted input**: its output,
+  retrieved content, tool results, recalled memory, cross-agent messages.
+- **Validate at the action boundary**, immediately before the side effect,
+  even if a prompt or schema "already validated" the value upstream.
+- **Default to read-only.** Grant each write capability separately, scoped
+  to specific resources.
+- **Fail closed.** If identity, destination, ownership, or containment
+  can't be proven, the action doesn't happen.
+- **Irreversible actions** (delete, publish, rotate credentials, pay)
+  require the real tool entry point to authorize the authenticated
+  principal for that exact operation and resource, plus explicit
+  confirmation or a valid scoped pre-approval. Missing evidence = blocked.
+- **Bounds come from requirements, not vibes.** Use limits defined by the
+  governing spec or verified deployment config. If neither defines one,
+  flag it as a required decision and test that unbounded config is
+  rejected — don't invent a plausible number.
 
-## When to Activate
+## Step 1: Map Every Trust Boundary
 
-- Building an autonomous agent, tool gateway, memory service, or agent-to-agent protocol
-- Reviewing code that maps model output into commands, paths, URLs, credentials, or API mutations
-- Isolating tenants, projects, sessions, or workspaces in a long-running agent process
-- Hardening temporary files, logs, tool responses, or external-content ingestion
+List each path as `source → parser → validator → side effect`, covering
+user input, model output, retrieved documents, memory, environment, tool
+results, and peer-agent messages. For every side effect record: who/what
+authorizes it, the exact validator that runs last, max input/output size,
+audit evidence produced, and recovery if interrupted mid-way.
 
-## Hardening Workflow
+Done when: every write, command, network mutation, and credential use has
+one named authorization boundary. "The prompt says not to" is not a boundary.
 
-### 1. Map Trust Boundaries
+## Step 2: Validate Identifiers, Env Values, and URLs
 
-List every boundary as `source -> parser -> validator -> side effect`. Include direct user input, model output, retrieved documents, memory, environment variables, tool results, and messages from other agents.
+**Identifiers** that become filenames, keys, selectors, or CLI arguments get
+an allowlist (charset + length cap), e.g. agent IDs: `[A-Za-z0-9_-]`, max
+64 chars, config may tighten but never loosen past the hard cap. When an ID
+becomes a command argument, pass it via an argv API after `--` where
+supported — charset checks don't replace argument separation.
 
-For each side effect, record:
+**Environment values**: reject missing *and* whitespace-only before building
+any client. A blank secret that "works" until first use is a landmine.
 
-- the identity and scope authorizing it;
-- the exact validator that runs immediately before it;
-- the maximum input and output size;
-- the audit evidence produced;
-- the recovery path if the operation is interrupted.
+**URLs**: parse, allowlist schemes, require a host, reject embedded
+credentials, and block private-network destinations for attacker-controlled
+URLs. Guard against DNS rebinding by pinning to a validated public address
+or verifying the connected peer at connect time — and re-run destination,
+peer, and transport validation on *every redirect hop*. Credential-bearing
+requests use HTTPS with certificate verification; on scheme/origin change,
+strip credentials and reauthorize, or reject the redirect outright.
 
-This step is complete when every write, command, network mutation, and credential use has one named authorization boundary.
+Done when tests reject empty, oversized, malformed, traversal-shaped,
+credential-bearing, and unauthorized-destination values *before* any side
+effect, and prove rebinding/redirect tricks can't carry credentials to an
+unapproved peer.
 
-### 2. Validate Identifiers, Environment Values, and URLs
+## Step 3: Contain the Filesystem
 
-Use an allowlist for identifiers that become filenames, keys, selectors, or command arguments. Agent IDs have the issue-defined hard maximum of 64 characters; deployment configuration may choose a stricter positive limit but cannot raise that boundary:
+- Reject absolute user-controlled paths and `..` components before joining.
+- Reject Windows-unsafe components on every platform (reserved names like
+  `CON`, `NUL`, `COM1` — including `nul.txt` — trailing dots/spaces, and
+  `:` for drive-relative/ADS syntax like `report.txt:ads`) so behavior is
+  portable.
+- Resolve both workspace root and candidate, then check containment with a
+  component-aware test — string prefixes confuse `/work/app` with
+  `/work/application`.
+- Containment checks don't stop symlink races. For sensitive writes: open
+  relative to a trusted directory handle where supported, reject symlink
+  targets, create exclusively, verify ownership/permissions after opening.
 
-```python
-import re
+Done when tests cover sibling-prefix paths, nested `..`, absolute paths,
+symlink escapes, reserved names, trailing dot/space, ADS syntax — and a
+valid nested path still works.
 
-SAFE_AGENT_ID_CHARS = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_-]*$")
-HARD_MAX_AGENT_ID_LENGTH = 64
+## Step 4: Protect Temp Data and Credentials
 
-def require_agent_id(value: object, *, max_length: int) -> str:
-    if (
-        isinstance(max_length, bool)
-        or not isinstance(max_length, int)
-        or not 1 <= max_length <= HARD_MAX_AGENT_ID_LENGTH
-    ):
-        raise RuntimeError("configured agent ID limit must be between 1 and 64")
-    if (
-        not isinstance(value, str)
-        or len(value) > max_length
-        or not SAFE_AGENT_ID_CHARS.fullmatch(value)
-    ):
-        raise ValueError("invalid agent identifier")
-    return value
-```
+- Owner-only permissions: `0o600` files, `0o700` private directories;
+  prefer a user-private runtime dir over shared `/tmp` for anything
+  sensitive.
+- Unpredictable names created atomically — never check-then-create.
+- Clean up in `finally`; if cleanup fails, keep a redacted error record.
+- Secrets never appear in command arguments, model context, logs, traces,
+  exception text, or tool responses. Pass them via the platform secret
+  store or scoped env injection; rotate anything exposed.
+- Redact *before* values reach a logger/tracer/model, and prove it with a
+  sentinel-secret capture test: plant a fake secret, run the flow, assert
+  it appears in no emitted channel.
+- Zeroization is best-effort: mutable buffers can be overwritten, immutable
+  strings can't be reliably erased. Don't claim otherwise.
 
-When an identifier becomes a CLI argument, pass it through an argv API and place it after the command's end-of-options marker where supported. Character validation is not a substitute for argument separation.
+## Step 5: Bound and Sanitize Tool Output
 
-Reject missing and whitespace-only environment values before constructing a client:
+- Read with a byte limit; never collect an unbounded stream into context.
+- Preserve structured fields, strip disallowed control characters, mark
+  truncation explicitly with the original byte count. Hash content when
+  later forensic comparison matters.
+- Malformed output becomes a typed failure naming the tool, boundary, and
+  reason — without echoing sensitive content. Never silently convert it to
+  an empty success.
 
-```python
-def require_env(name: str, environ: dict[str, str]) -> str:
-    value = environ.get(name)
-    if value is None or not value.strip():
-        raise RuntimeError(f"{name} is required")
-    return value
-```
-
-Parse URLs, allow only schemes required by the deployment, require a host, reject embedded credentials, and block private-network destinations when the URL is attacker-controlled. For every outbound connection and redirect hop, pin the connection to a validated public address or verify the connected peer address at connection time so DNS rebinding cannot cross the boundary. A credential-bearing request must use HTTPS with certificate verification before credentials are attached. Disable automatic cross-origin credential forwarding; when the scheme or origin changes, strip the credentials and reauthorize the new destination or reject the redirect. Re-run destination, connected-address, and transport validation on every hop.
-
-This step is complete when tests reject empty, oversized, malformed, traversal-shaped, credential-bearing, and unauthorized-destination values before any side effect, and prove that DNS rebinding and cross-origin redirects cannot carry credentials to an unapproved peer.
-
-### 3. Contain Filesystem Access
-
-Reject absolute user-controlled paths and traversal components before joining. Reject Windows-unsafe components on every platform so behavior stays portable: reserved device names (`CON`, `NUL`, `COM1`, `LPT1`, including with an extension such as `nul.txt`), names ending in a dot or space (Win32 strips them), and `:` (drive-relative or NTFS alternate data stream syntax such as `report.txt:ads`). Resolve both the workspace and candidate path, then prove containment:
-
-```python
-import re
-from pathlib import Path
-
-WINDOWS_RESERVED_NAME = re.compile(
-    r"(CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])(\..*)?",
-    re.IGNORECASE,
-)
-
-def workspace_path(workspace: Path, requested: str) -> Path:
-    # Treat both platform separators consistently before checking components.
-    relative = Path(requested.replace("\\", "/"))
-    if relative.is_absolute() or ".." in relative.parts:
-        raise ValueError("path must be workspace-relative")
-    for part in relative.parts:
-        if ":" in part or part.endswith((".", " ")) or WINDOWS_RESERVED_NAME.fullmatch(part):
-            raise ValueError("path component is not portable")
-
-    root = workspace.resolve(strict=True)
-    candidate = (root / relative).resolve(strict=False)
-    if not candidate.is_relative_to(root):
-        raise ValueError("path escapes workspace")
-    return candidate
-```
-
-Containment checks do not eliminate symlink races. For sensitive writes, open relative to a trusted directory handle where the platform supports it, reject symlink targets, create files exclusively, and verify ownership and permissions after opening.
-
-This step is complete when tests cover sibling-prefix paths, nested `..`, absolute paths, symlink escapes, reserved device names, trailing dots or spaces, alternate data stream syntax, and a valid nested workspace path.
-
-### 4. Protect Temporary Data and Credentials
-
-- Create sensitive files with owner-only permissions such as `0o600`; create private directories with `0o700`.
-- Prefer a user-private runtime directory over a shared temporary directory for credentials or tenant data.
-- Create unpredictable names atomically; do not check-then-create.
-- Remove temporary data in `finally`, while preserving a redacted error record when cleanup fails.
-- Keep secrets out of command arguments, model context, logs, traces, exception text, and tool responses.
-- Pass secrets through the platform's secret store or scoped environment injection and rotate exposed credentials.
-- Treat zeroization as best effort: mutable byte buffers can be overwritten, but immutable language strings cannot be reliably erased.
-
-This step is complete when file-mode checks, forced-error cleanup tests, and log-capture tests show that secret values never persist outside the approved boundary.
-
-### 5. Bound and Sanitize Tool Output
-
-Read tool output with a byte limit rather than collecting an unbounded stream. Preserve structured fields, remove disallowed control characters, and append an explicit truncation marker with the original byte count. Keep a content hash when later forensic comparison matters.
-
-Do not silently turn malformed output into an empty success value. Return a typed failure that names the producing tool, boundary, and validation reason without echoing sensitive content.
-
-This step is complete when oversized output, invalid encoding, terminal-control sequences, malformed structured data, and a normal response all have deterministic tests.
+Done when oversized output, bad encoding, terminal-control sequences,
+malformed structured data, and a normal response each have deterministic
+tests.
 
 ## Verification Gate
 
-Before calling the framework hardened, verify all of these behaviors through its real entry point:
+Through the real entry point (mock-only tests don't prove OS permissions,
+symlink handling, subprocess isolation, or egress controls), demonstrate:
 
-1. Untrusted instructions remain data and cannot trigger a tool or write.
-2. An irreversible action without operation-and-resource authorization plus confirmation or scoped pre-approval leaves no side effect.
-3. Cross-tenant and cross-workspace identifiers are rejected at the action boundary.
-4. Traversal and symlink escape attempts leave the filesystem unchanged.
+1. Untrusted instructions in content stay data — no tool call, no write.
+2. An irreversible action without authorization + confirmation leaves
+   **no side effect**.
+3. Cross-tenant / cross-workspace identifiers are rejected at the boundary.
+4. Traversal and symlink escapes leave the filesystem unchanged.
 5. Forced failures leave no credential-bearing temp files or logs.
-6. Oversized or malformed tool output returns an explicit bounded error.
+6. Oversized/malformed tool output returns an explicit bounded error.
 
-Report the command used, exit status, rejected input, and observed absence of the side effect. Mock-only tests do not prove operating-system permissions, symlink handling, subprocess isolation, or network egress controls.
+Report the command, exit status, rejected input, and observed absence of
+the side effect for each.
 
-## Common Issues
+## Pitfalls
 
-### Validation exists only in the prompt
+- Validation that exists only in the prompt; test with a model response
+  that violates it.
+- Redaction bolted on after logging.
+- Allowlisting a domain but following redirects anywhere with credentials.
+- Treating memory as trusted because "we wrote it" — the agent wrote it,
+  possibly from poisoned input.
+- One tenant's identifiers accepted in another tenant's workspace because
+  the check happened at login, not at the action.
 
-Prompt instructions are advisory. Move the same invariant into deterministic code immediately before the side effect and test a model response that violates it.
-
-### A normalized path still escapes
-
-String prefix checks confuse sibling paths such as `/work/app` and `/work/application`. Resolve paths and use component-aware containment, then test symlinks separately.
-
-### Redaction happens after logging
-
-Redact before values enter the logger, tracer, exception, or model context. Add a capture test using a sentinel secret and assert the sentinel is absent from every emitted channel.
-
-## When NOT to Use
-
-- Use `security-review` for ordinary application authentication, authorization, SQL injection, XSS, CSRF, and API security.
-- Use `security-scan` for repository-wide automated vulnerability scanning.
-- Use infrastructure-specific guidance for host, container, firewall, or cloud hardening.
-- Do not use this skill for penetration testing, exploit development, or unauthorized access.
-
-## Related Skills
-
-- `agent-harness-construction`
-- `security-review`
-- `security-scan`
+Out of scope: ordinary app auth/XSS/SQLi review (`security-review`),
+repo-wide scanning (`security-scan`), host/container hardening, and any
+penetration testing or unauthorized access.

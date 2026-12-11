@@ -1,98 +1,78 @@
 ---
 name: brand-voice
-description: Build a source-derived writing style profile from real posts, essays, launch notes, docs, or site copy, then reuse that profile across content, outreach, and social workflows. Use when the user wants voice consistency without generic AI writing tropes.
-metadata:
-  origin: ECC
+description: Derive a reusable writing-voice profile from real source material — posts, essays, launch notes, emails, docs — then apply it consistently across content, outreach, and social writing. Use when output must sound like a specific person or brand instead of generic AI copy.
 ---
 
 # Brand Voice
 
-Build a durable voice profile from real source material, then use that profile everywhere instead of re-deriving style from scratch or defaulting to generic AI copy.
+Voice consistency fails when style is re-improvised per draft. Capture it once, from evidence, as a compact profile other writing tasks can load.
 
-## When to Activate
+## Gather evidence, in strength order
 
-- the user wants content or outreach in a specific voice
-- writing for X, LinkedIn, email, launch posts, threads, or product updates
-- adapting a known author's tone across channels
-- the existing content lane needs a reusable style system instead of one-off mimicry
+1. Recent original social posts/threads by the author
+2. Essays, memos, launch notes, newsletters
+3. Outbound email/DMs that actually worked
+4. Product docs, changelogs, site copy
 
-## Source Priority
+Aim for 5–20 representative samples. Prefer recent work unless the author says older writing is canonical. Never substitute generic "good writing" exemplars — the profile must describe *this* author. If samples split into distinct registers (public launch voice vs private working voice), profile both and label when each applies; averaging them produces mush.
 
-Use the strongest real source set available, in this order:
+Note provenance and confidence: a profile from three tweets is a sketch, and downstream writers should know that.
 
-1. recent original X posts and threads
-2. articles, essays, memos, launch notes, or newsletters
-3. real outbound emails or DMs that worked
-4. product docs, changelogs, README framing, and site copy
+## What to extract
 
-Do not use generic platform exemplars as source material.
+Read for mechanics, not vibes:
 
-## Collection Workflow
+- **Rhythm** — sentence length, fragmentation, paragraph density
+- **Compression** — how much explanation vs assertion; what gets left unsaid
+- **Capitalisation & punctuation** — conventions and deliberate breaks
+- **Parentheticals** — qualification, aside, joke, or absent
+- **Questions** — frequency and job (genuine, rhetorical, bait, none)
+- **Claim style** — how bold, how supported (numbers, mechanisms, receipts, anecdotes)
+- **Transitions** — earned by logic or smoothed with filler
+- **Openings/closings** — hooks used, calls to action, sign-off habits
+- **Never-does list** — patterns conspicuously absent across samples
 
-1. Gather 5 to 20 representative samples when available.
-2. Prefer recent material over old material unless the user says the older writing is more canonical.
-3. Separate "public launch voice" from "private working voice" if the source set clearly splits.
-4. If live X access is available, use `x-api` to pull recent original posts before drafting.
-5. If site copy matters, include the current ECC landing page and repo/plugin framing.
+Every entry needs sample evidence. "Direct and punchy" without an observed mechanic is useless; "median sentence under 12 words; claims carry a number or mechanism" is actionable.
 
-## What to Extract
+## Profile format
 
-- rhythm and sentence length
-- compression vs explanation
-- capitalization norms
-- parenthetical use
-- question frequency and purpose
-- how sharply claims are made
-- how often numbers, mechanisms, or receipts show up
-- how transitions work
-- what the author never does
+```text
+VOICE PROFILE
+Author / brand:        Goal:        Confidence: high|medium|low
+Sources: <list with dates>
+Rhythm: …
+Compression: …
+Capitalisation/punctuation: …
+Parentheticals: …
+Questions: …
+Claim style: …
+Preferred moves: <concrete, observed>
+Banned moves: <observed absences + user-stated bans>
+CTA rules: …
+Channel notes: X … · LinkedIn … · Email …
+```
 
-## Output Contract
+Keep it short enough to paste into a working session. Bullets, not essay.
 
-Produce a reusable `VOICE PROFILE` block that downstream skills can consume directly. Use the schema in [references/voice-profile-schema.md](references/voice-profile-schema.md).
+## Applying the profile
 
-Keep the profile structured and short enough to reuse in session context. The point is not literary criticism. The point is operational reuse.
+Draft, then audit the draft against the profile mechanically: sentence lengths in range? Claims supported the author's way? Any banned move present? Channel notes honoured? Fix by rewriting the offending lines, not by sprinkling surface quirks (forced lowercase, random parentheticals) over generic structure — mimicry of tics without the underlying claim style reads as parody.
 
-## Affaan / ECC Defaults
+Common generic-AI tells to check for and remove unless the source genuinely uses them: fake-curiosity hooks, "not X, just Y" constructions, "no fluff", bait questions, "Excited to share", founder-journey filler, thought-leader cadence, corny asides.
 
-If the user wants Affaan / ECC voice and live sources are thin, start here unless newer source material overrides it:
+## Persistence and consent
 
-- direct, compressed, concrete
-- specifics, mechanisms, receipts, and numbers beat adjectives
-- parentheticals are for qualification, narrowing, or over-clarification
-- capitalization is conventional unless there is a real reason to break it
-- questions are rare and should not be used as bait
-- tone can be sharp, blunt, skeptical, or dry
-- transitions should feel earned, not smoothed over
+Reuse the confirmed profile across related tasks in the session. Save it durably only where the user asks. Do not commit a personal voice fingerprint to a shared repo unless explicitly requested — it is biometric-adjacent personal data about how someone writes.
 
-## Hard Bans
+If the user wants a named public figure's voice, profile only from material they provide or that is clearly public, and keep the output as style guidance for their own writing, not impersonation presented as that person.
 
-Delete and rewrite any of these:
+## Verification gate
 
-- fake curiosity hooks
-- "not X, just Y"
-- "no fluff"
-- forced lowercase
-- LinkedIn thought-leader cadence
-- bait questions
-- "Excited to share"
-- generic founder-journey filler
-- corny parentheticals
+- [ ] Each profile claim points at observed samples
+- [ ] Register splits named, not averaged
+- [ ] A test paragraph drafted from the profile passes the mechanical audit
+- [ ] Confidence level stated honestly
 
-## Persistence Rules
+## Pitfalls
 
-- Reuse the latest confirmed `VOICE PROFILE` across related tasks in the same session.
-- If the user asks for a durable artifact, save the profile in the requested workspace location or memory surface.
-- Do not create repo-tracked files that store personal voice fingerprints unless the user explicitly asks for that.
-
-## Downstream Use
-
-Use this skill before or inside:
-
-- `content-engine`
-- `crosspost`
-- `lead-intelligence`
-- article or launch writing
-- cold or warm outbound across X, LinkedIn, and email
-
-If another skill already has a partial voice capture section, this skill is the canonical source of truth.
+Profiling from one sample; describing aspirations instead of evidence; banning moves the author actually uses; applying a social-post voice unchanged to email; letting the profile fossilise — refresh it when newer canonical samples appear.

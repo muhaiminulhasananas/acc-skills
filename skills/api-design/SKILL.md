@@ -1,524 +1,147 @@
 ---
 name: api-design
-description: REST API design patterns including resource naming, status codes, pagination, filtering, error responses, versioning, and rate limiting for production APIs. Use when designing or reviewing REST endpoints, resource names, status codes, pagination, or versioning.
-metadata:
-  origin: ECC
+description: Design or review REST APIs that clients can rely on — resource naming, HTTP method/status semantics, response and error shapes, pagination, filtering/sorting, auth, rate limiting, and versioning/deprecation strategy. Use when creating endpoints, reviewing an API contract, adding pagination or filtering, or planning how an API will evolve without breaking clients.
 ---
 
-# API Design Patterns
+# API Design
 
-Conventions and best practices for designing consistent, developer-friendly REST APIs.
+An API is a promise other people's code depends on. Good design is mostly
+consistency and honesty: URLs that name things, status codes that mean
+what they say, errors a client can act on, and evolution rules decided
+before the first breaking change forces the question.
 
-## When to Activate
+## Resources and URLs
 
-- Designing new API endpoints
-- Reviewing existing API contracts
-- Adding pagination, filtering, or sorting
-- Implementing error handling for APIs
-- Planning API versioning strategy
-- Building public or partner-facing APIs
+- Nouns, plural, lowercase, kebab-case: `GET /api/v1/team-members`.
+  No verbs in URLs (`/getUsers` is an RPC call in denial), no singular
+  collections, no snake_case paths.
+- Nest for ownership: `/users/{id}/orders`. Keep nesting shallow — beyond
+  two levels, reference by ID instead (`/orders?customer_id=…`).
+- Actions that genuinely aren't CRUD get a verb sub-resource, sparingly:
+  `POST /orders/{id}/cancel`. If everything is an action, you don't have
+  a resource model yet.
+- Query params filter/sort/paginate collections; they never identify the
+  primary resource.
 
-## Resource Design
+## Methods and Status Codes — Mean Them
 
-### URL Structure
+| Method | Semantics |
+|---|---|
+| GET | Safe, idempotent read. No side effects, cacheable. |
+| POST | Create, or trigger an action. Not idempotent — support `Idempotency-Key` for retryable creates (payments, orders). |
+| PUT | Full replacement, idempotent. |
+| PATCH | Partial update; design it to be idempotent where feasible. |
+| DELETE | Idempotent removal; deleting twice is not an error cascade. |
 
-```
-# Resources are nouns, plural, lowercase, kebab-case
-GET    /api/v1/users
-GET    /api/v1/users/:id
-POST   /api/v1/users
-PUT    /api/v1/users/:id
-PATCH  /api/v1/users/:id
-DELETE /api/v1/users/:id
+Status codes clients actually branch on: `200` read/update with body ·
+`201` created (+ `Location` header) · `204` success, no body · `400`
+malformed request · `401` unauthenticated · `403` authenticated but not
+allowed · `404` not found (also use for resources the caller may not know
+exist) · `409` state conflict / duplicate · `422` well-formed but
+semantically invalid · `429` rate-limited (+ `Retry-After`) · `500`
+unexpected (never leak internals) · `503` temporary overload.
 
-# Sub-resources for relationships
-GET    /api/v1/users/:id/orders
-POST   /api/v1/users/:id/orders
+Anti-patterns: `200` with `{"success": false}`; `500` for validation
+errors; `201` without `Location`; error details that expose SQL, stack
+traces, or framework internals.
 
-# Actions that don't map to CRUD (use verbs sparingly)
-POST   /api/v1/orders/:id/cancel
-POST   /api/v1/auth/login
-POST   /api/v1/auth/refresh
-```
+## Response Shapes
 
-### Naming Rules
+Pick one envelope style and use it everywhere. For public APIs, a `data`
+wrapper with `meta`/`links` for collections ages well; flat resource
+bodies are fine for internal APIs. Either way:
 
-```
-# GOOD
-/api/v1/team-members          # kebab-case for multi-word resources
-/api/v1/orders?status=active  # query params for filtering
-/api/v1/users/123/orders      # nested resources for ownership
+- Field naming consistent across the whole API (camelCase *or* snake_case).
+- Timestamps ISO 8601 UTC; IDs opaque strings; money as integer minor units
+  + currency, never floats.
+- Collections always paginated — an unbounded list endpoint is a future
+  outage. Include what's needed to continue: total/page info for offset,
+  `next_cursor`/`has_next` for cursor.
 
-# BAD
-/api/v1/getUsers              # verb in URL
-/api/v1/user                  # singular (use plural)
-/api/v1/team_members          # snake_case in URLs
-/api/v1/users/123/getOrders   # verb in nested resource
-```
-
-## HTTP Methods and Status Codes
-
-### Method Semantics
-
-| Method | Idempotent | Safe | Use For |
-|--------|-----------|------|---------|
-| GET | Yes | Yes | Retrieve resources |
-| POST | No | No | Create resources, trigger actions |
-| PUT | Yes | No | Full replacement of a resource |
-| PATCH | No* | No | Partial update of a resource |
-| DELETE | Yes | No | Remove a resource |
-
-*PATCH can be made idempotent with proper implementation
-
-### Status Code Reference
-
-```
-# Success
-200 OK                    — GET, PUT, PATCH (with response body)
-201 Created               — POST (include Location header)
-204 No Content            — DELETE, PUT (no response body)
-
-# Client Errors
-400 Bad Request           — Validation failure, malformed JSON
-401 Unauthorized          — Missing or invalid authentication
-403 Forbidden             — Authenticated but not authorized
-404 Not Found             — Resource doesn't exist
-409 Conflict              — Duplicate entry, state conflict
-422 Unprocessable Entity  — Semantically invalid (valid JSON, bad data)
-429 Too Many Requests     — Rate limit exceeded
-
-# Server Errors
-500 Internal Server Error — Unexpected failure (never expose details)
-502 Bad Gateway           — Upstream service failed
-503 Service Unavailable   — Temporary overload, include Retry-After
-```
-
-### Common Mistakes
-
-```
-# BAD: 200 for everything
-{ "status": 200, "success": false, "error": "Not found" }
-
-# GOOD: Use HTTP status codes semantically
-HTTP/1.1 404 Not Found
-{ "error": { "code": "not_found", "message": "User not found" } }
-
-# BAD: 500 for validation errors
-# GOOD: 400 or 422 with field-level details
-
-# BAD: 200 for created resources
-# GOOD: 201 with Location header
-HTTP/1.1 201 Created
-Location: /api/v1/users/abc-123
-```
-
-## Response Format
-
-### Success Response
+Errors are part of the contract, with stable machine-readable codes:
 
 ```json
-{
-  "data": {
-    "id": "abc-123",
-    "email": "alice@example.com",
-    "name": "Alice",
-    "created_at": "2025-01-15T10:30:00Z"
-  }
-}
+{ "error": { "code": "validation_error",
+             "message": "Request validation failed",
+             "details": [ { "field": "email", "code": "invalid_format",
+                            "message": "Must be a valid email address" } ] } }
 ```
 
-### Collection Response (with Pagination)
+Clients branch on `code`, humans read `message`, forms map `details` to
+fields. Changing an error code is a breaking change.
 
-```json
-{
-  "data": [
-    { "id": "abc-123", "name": "Alice" },
-    { "id": "def-456", "name": "Bob" }
-  ],
-  "meta": {
-    "total": 142,
-    "page": 1,
-    "per_page": 20,
-    "total_pages": 8
-  },
-  "links": {
-    "self": "/api/v1/users?page=1&per_page=20",
-    "next": "/api/v1/users?page=2&per_page=20",
-    "last": "/api/v1/users?page=8&per_page=20"
-  }
-}
-```
+## Pagination, Filtering, Sorting
 
-### Error Response
+- **Offset** (`?page=2&per_page=20`): simple, jump-to-page, fine for admin
+  UIs and small sets; degrades on deep offsets and shifts under inserts.
+- **Cursor** (`?cursor=…&limit=20`): stable under inserts, constant cost;
+  right for feeds, infinite scroll, large/public datasets. Cursors are
+  opaque — encode position, never expose raw SQL/IDs clients can forge
+  into other tenants' data; always re-check authorization per request.
+- Cap page size server-side regardless of what the client asks.
+- Filtering: equality by default (`?status=active`), bracket operators for
+  ranges (`?price[gte]=10&price[lte]=100`), comma lists for multi-value.
+  Allowlist filterable/sortable fields — never pass client field names
+  straight into queries.
+- Sorting: `?sort=-created_at,price` (minus = descending), with a
+  deterministic tiebreaker (usually ID) so pages don't overlap or skip.
+- Sparse fieldsets (`?fields=id,name`) only if payload size is a measured
+  problem; they complicate caching and contracts.
 
-```json
-{
-  "error": {
-    "code": "validation_error",
-    "message": "Request validation failed",
-    "details": [
-      {
-        "field": "email",
-        "message": "Must be a valid email address",
-        "code": "invalid_format"
-      },
-      {
-        "field": "age",
-        "message": "Must be between 0 and 150",
-        "code": "out_of_range"
-      }
-    ]
-  }
-}
-```
+## Auth and Authorization
 
-### Response Envelope Variants
-
-```typescript
-// Option A: Envelope with data wrapper (recommended for public APIs)
-interface ApiResponse<T> {
-  data: T;
-  meta?: PaginationMeta;
-  links?: PaginationLinks;
-}
-
-interface ApiError {
-  error: {
-    code: string;
-    message: string;
-    details?: FieldError[];
-  };
-}
-
-// Option B: Flat response (simpler, common for internal APIs)
-// Success: just return the resource directly
-// Error: return error object
-// Distinguish by HTTP status code
-```
-
-## Pagination
-
-### Offset-Based (Simple)
-
-```
-GET /api/v1/users?page=2&per_page=20
-
-# Implementation
-SELECT * FROM users
-ORDER BY created_at DESC
-LIMIT 20 OFFSET 20;
-```
-
-**Pros:** Easy to implement, supports "jump to page N"
-**Cons:** Slow on large offsets (OFFSET 100000), inconsistent with concurrent inserts
-
-### Cursor-Based (Scalable)
-
-```
-GET /api/v1/users?cursor=eyJpZCI6MTIzfQ&limit=20
-
-# Implementation
-SELECT * FROM users
-WHERE id > :cursor_id
-ORDER BY id ASC
-LIMIT 21;  -- fetch one extra to determine has_next
-```
-
-```json
-{
-  "data": [...],
-  "meta": {
-    "has_next": true,
-    "next_cursor": "eyJpZCI6MTQzfQ"
-  }
-}
-```
-
-**Pros:** Consistent performance regardless of position, stable with concurrent inserts
-**Cons:** Cannot jump to arbitrary page, cursor is opaque
-
-### When to Use Which
-
-| Use Case | Pagination Type |
-|----------|----------------|
-| Admin dashboards, small datasets (<10K) | Offset |
-| Infinite scroll, feeds, large datasets | Cursor |
-| Public APIs | Cursor (default) with offset (optional) |
-| Search results | Offset (users expect page numbers) |
-
-## Filtering, Sorting, and Search
-
-### Filtering
-
-```
-# Simple equality
-GET /api/v1/orders?status=active&customer_id=abc-123
-
-# Comparison operators (use bracket notation)
-GET /api/v1/products?price[gte]=10&price[lte]=100
-GET /api/v1/orders?created_at[after]=2025-01-01
-
-# Multiple values (comma-separated)
-GET /api/v1/products?category=electronics,clothing
-
-# Nested fields (dot notation)
-GET /api/v1/orders?customer.country=US
-```
-
-### Sorting
-
-```
-# Single field (prefix - for descending)
-GET /api/v1/products?sort=-created_at
-
-# Multiple fields (comma-separated)
-GET /api/v1/products?sort=-featured,price,-created_at
-```
-
-### Full-Text Search
-
-```
-# Search query parameter
-GET /api/v1/products?q=wireless+headphones
-
-# Field-specific search
-GET /api/v1/users?email=alice
-```
-
-### Sparse Fieldsets
-
-```
-# Return only specified fields (reduces payload)
-GET /api/v1/users?fields=id,name,email
-GET /api/v1/orders?fields=id,total,status&include=customer.name
-```
-
-## Authentication and Authorization
-
-### Token-Based Auth
-
-```
-# Bearer token in Authorization header
-GET /api/v1/users
-Authorization: Bearer eyJhbGciOiJIUzI1NiIs...
-
-# API key (for server-to-server)
-GET /api/v1/data
-X-API-Key: sk_live_...
-```
-
-### Authorization Patterns
-
-```typescript
-// Resource-level: check ownership
-app.get("/api/v1/orders/:id", async (req, res) => {
-  const order = await Order.findById(req.params.id);
-  if (!order) return res.status(404).json({ error: { code: "not_found" } });
-  if (order.userId !== req.user.id) return res.status(403).json({ error: { code: "forbidden" } });
-  return res.json({ data: order });
-});
-
-// Role-based: check permissions
-app.delete("/api/v1/users/:id", requireRole("admin"), async (req, res) => {
-  await User.delete(req.params.id);
-  return res.status(204).send();
-});
-```
+- Bearer tokens for user/session auth; API keys for server-to-server —
+  in headers, never in URLs (URLs get logged).
+- Authorization is per-resource, checked on every request: ownership
+  ("does this order belong to the caller?") plus role/permission where
+  needed. Authentication passing is not authorization.
+- Return `404` rather than `403` when revealing existence would leak
+  information across tenants.
 
 ## Rate Limiting
 
-### Headers
+Limit by identity (user/API key), with IP limits for anonymous traffic.
+Advertise state (`X-RateLimit-Limit/Remaining/Reset` or the standardized
+`RateLimit` headers) and answer `429` with `Retry-After` and the standard
+error shape. Tiers by plan are fine; surprise limits are not — document
+them. Use a shared store (gateway/Redis) so limits hold across instances.
 
-```
-HTTP/1.1 200 OK
-X-RateLimit-Limit: 100
-X-RateLimit-Remaining: 95
-X-RateLimit-Reset: 1640000000
+## Versioning and Evolution
 
-# When exceeded
-HTTP/1.1 429 Too Many Requests
-Retry-After: 60
-{
-  "error": {
-    "code": "rate_limit_exceeded",
-    "message": "Rate limit exceeded. Try again in 60 seconds."
-  }
-}
-```
+- Start at `/api/v1/` (URL versioning: explicit, routable, cacheable) and
+  don't create v2 until a breaking change forces it. Header versioning
+  keeps URLs clean but is easier for clients to forget — pick one.
+- **Non-breaking, no new version:** adding response fields, optional
+  params, new endpoints, new error codes for new cases.
+- **Breaking, new version:** removing/renaming fields, changing types or
+  semantics, changing auth, tightening validation on existing inputs.
+- Clients must ignore unknown fields — state that in the contract; it's
+  what makes additive change safe.
+- Deprecate with notice: announce, add `Sunset` headers, monitor usage,
+  then `410 Gone`. Support at most current + previous version.
 
-### Rate Limit Tiers
+## Design Workflow
 
-| Tier | Limit | Window | Use Case |
-|------|-------|--------|----------|
-| Anonymous | 30/min | Per IP | Public endpoints |
-| Authenticated | 100/min | Per user | Standard API access |
-| Premium | 1000/min | Per API key | Paid API plans |
-| Internal | 10000/min | Per service | Service-to-service |
+1. Model resources and relationships before endpoints.
+2. Write the contract (OpenAPI) with examples, errors, and pagination —
+   review it as a client would use it.
+3. Decide auth, authorization, rate limits, and idempotency per endpoint.
+4. Implement behind the contract; validate input with a schema at the
+   boundary; map domain errors to status/code deliberately.
+5. Contract-test responses (shape + status) so drift fails CI.
 
-## Versioning
+## Verification Gate
 
-### URL Path Versioning (Recommended)
+Before shipping an endpoint: naming follows convention; method/status
+semantics correct; input schema-validated; error shape standard with
+stable codes; list endpoints paginated with capped size; authn + per-
+resource authz enforced; rate limit configured; no internal details leak;
+OpenAPI/docs updated; existing clients unaffected (or version bumped).
 
-```
-/api/v1/users
-/api/v2/users
-```
+## Pitfalls
 
-**Pros:** Explicit, easy to route, cacheable
-**Cons:** URL changes between versions
-
-### Header Versioning
-
-```
-GET /api/users
-Accept: application/vnd.myapp.v2+json
-```
-
-**Pros:** Clean URLs
-**Cons:** Harder to test, easy to forget
-
-### Versioning Strategy
-
-```
-1. Start with /api/v1/ — don't version until you need to
-2. Maintain at most 2 active versions (current + previous)
-3. Deprecation timeline:
-   - Announce deprecation (6 months notice for public APIs)
-   - Add Sunset header: Sunset: Sat, 01 Jan 2026 00:00:00 GMT
-   - Return 410 Gone after sunset date
-4. Non-breaking changes don't need a new version:
-   - Adding new fields to responses
-   - Adding new optional query parameters
-   - Adding new endpoints
-5. Breaking changes require a new version:
-   - Removing or renaming fields
-   - Changing field types
-   - Changing URL structure
-   - Changing authentication method
-```
-
-## Implementation Patterns
-
-### TypeScript (Next.js API Route)
-
-```typescript
-import { z } from "zod";
-import { NextRequest, NextResponse } from "next/server";
-
-const createUserSchema = z.object({
-  email: z.string().email(),
-  name: z.string().min(1).max(100),
-});
-
-export async function POST(req: NextRequest) {
-  const body = await req.json();
-  const parsed = createUserSchema.safeParse(body);
-
-  if (!parsed.success) {
-    return NextResponse.json({
-      error: {
-        code: "validation_error",
-        message: "Request validation failed",
-        details: parsed.error.issues.map(i => ({
-          field: i.path.join("."),
-          message: i.message,
-          code: i.code,
-        })),
-      },
-    }, { status: 422 });
-  }
-
-  const user = await createUser(parsed.data);
-
-  return NextResponse.json(
-    { data: user },
-    {
-      status: 201,
-      headers: { Location: `/api/v1/users/${user.id}` },
-    },
-  );
-}
-```
-
-### Python (Django REST Framework)
-
-```python
-from rest_framework import serializers, viewsets, status
-from rest_framework.response import Response
-
-class CreateUserSerializer(serializers.Serializer):
-    email = serializers.EmailField()
-    name = serializers.CharField(max_length=100)
-
-class UserSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = User
-        fields = ["id", "email", "name", "created_at"]
-
-class UserViewSet(viewsets.ModelViewSet):
-    serializer_class = UserSerializer
-    permission_classes = [IsAuthenticated]
-
-    def get_serializer_class(self):
-        if self.action == "create":
-            return CreateUserSerializer
-        return UserSerializer
-
-    def create(self, request):
-        serializer = CreateUserSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        user = UserService.create(**serializer.validated_data)
-        return Response(
-            {"data": UserSerializer(user).data},
-            status=status.HTTP_201_CREATED,
-            headers={"Location": f"/api/v1/users/{user.id}"},
-        )
-```
-
-### Go (net/http)
-
-```go
-func (h *UserHandler) CreateUser(w http.ResponseWriter, r *http.Request) {
-    var req CreateUserRequest
-    if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-        writeError(w, http.StatusBadRequest, "invalid_json", "Invalid request body")
-        return
-    }
-
-    if err := req.Validate(); err != nil {
-        writeError(w, http.StatusUnprocessableEntity, "validation_error", err.Error())
-        return
-    }
-
-    user, err := h.service.Create(r.Context(), req)
-    if err != nil {
-        switch {
-        case errors.Is(err, domain.ErrEmailTaken):
-            writeError(w, http.StatusConflict, "email_taken", "Email already registered")
-        default:
-            writeError(w, http.StatusInternalServerError, "internal_error", "Internal error")
-        }
-        return
-    }
-
-    w.Header().Set("Location", fmt.Sprintf("/api/v1/users/%s", user.ID))
-    writeJSON(w, http.StatusCreated, map[string]any{"data": user})
-}
-```
-
-## API Design Checklist
-
-Before shipping a new endpoint:
-
-- [ ] Resource URL follows naming conventions (plural, kebab-case, no verbs)
-- [ ] Correct HTTP method used (GET for reads, POST for creates, etc.)
-- [ ] Appropriate status codes returned (not 200 for everything)
-- [ ] Input validated with schema (Zod, Pydantic, Bean Validation)
-- [ ] Error responses follow standard format with codes and messages
-- [ ] Pagination implemented for list endpoints (cursor or offset)
-- [ ] Authentication required (or explicitly marked as public)
-- [ ] Authorization checked (user can only access their own resources)
-- [ ] Rate limiting configured
-- [ ] Response does not leak internal details (stack traces, SQL errors)
-- [ ] Consistent naming with existing endpoints (camelCase vs snake_case)
-- [ ] Documented (OpenAPI/Swagger spec updated)
+- Designing endpoints around database tables instead of client tasks.
+- Inconsistent envelopes between endpoints ("this one returns a bare array").
+- Filtering/sorting fields passed through unsanitized.
+- Breaking changes shipped as "small fixes" without a version or notice.
+- Documenting the happy path only; errors are where clients actually suffer.

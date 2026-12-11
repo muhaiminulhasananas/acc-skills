@@ -1,147 +1,123 @@
 ---
 name: agent-eval
-description: Head-to-head comparison of coding agents (Claude Code, Aider, Codex, etc.) on custom tasks with pass rate, cost, time, and consistency metrics. Use when choosing between coding agents, or when a change to an agent setup needs measured pass rate, cost, and time rather than an impression.
-license: MIT
-metadata:
-  origin: ECC
-tools: Read, Write, Edit, Bash, Grep, Glob
+description: Compare coding agents, models, or agent configurations head-to-head on reproducible tasks from your own codebase, measuring pass rate, cost, wall-clock time, and run-to-run consistency. Use when choosing between agents or models, validating a prompt/tooling change, or replacing "it feels better" with measured evidence.
 ---
 
-# Agent Eval Skill
+# Agent Eval: Measure, Don't Vibe
 
-A lightweight CLI tool for comparing coding agents head-to-head on reproducible tasks. Every "which coding agent is best?" comparison runs on vibes — this tool systematizes it.
+"Which coding agent is best?" has no universal answer — only an answer for
+*your* tasks, *your* codebase, and *your* budget. This skill turns that
+question into an experiment: fixed tasks, isolated runs, deterministic
+judges, repeated trials, and a report that shows cost next to quality.
 
-## When to Activate
+## Design the Task Set First
 
-- Comparing coding agents (Claude Code, Aider, Codex, etc.) on your own codebase
-- Measuring agent performance before adopting a new tool or model
-- Running regression checks when an agent updates its model or tooling
-- Producing data-backed agent selection decisions for a team
+The eval is only as honest as its tasks.
 
-## Installation
-
-> **Note:** Install agent-eval from its repository after reviewing the source.
-
-## Core Concepts
-
-### YAML Task Definitions
-
-Define tasks declaratively. Each task specifies what to do, which files to touch, and how to judge success:
+- **Use real work.** Mine recent PRs, bug fixes, and features. A task the
+  team actually did last month beats a synthetic puzzle.
+- **Start small:** 3–5 tasks covering your common shapes (bug fix, feature,
+  refactor, test-writing). Grow the set when results stop surprising you.
+- **Pin the starting point.** Each task names a commit; the agent starts
+  from exactly that tree every run.
+- **Write the prompt like a ticket**, with the same information a human
+  would get — no hidden hints, no solution leakage.
+- **Define "done" before running anything.** If you can't state how success
+  is judged, the task isn't ready.
 
 ```yaml
-name: add-retry-logic
-description: Add exponential backoff retry to the HTTP client
-repo: ./my-project
-files:
-  - src/http_client.py
+name: paginate-orders-endpoint
+repo: .
+commit: 9f31c2a            # starting tree, pinned
 prompt: |
-  Add retry logic with exponential backoff to all HTTP requests.
-  Max 3 retries. Initial delay 1s, max delay 30s.
+  GET /api/orders currently returns every order. Add cursor pagination
+  (limit + cursor query params, next_cursor in the response) without
+  breaking existing clients that pass no params.
 judge:
-  - type: pytest
-    command: pytest tests/test_http_client.py -v
-  - type: grep
-    pattern: "exponential_backoff|retry"
-    files: src/http_client.py
-commit: "abc1234"  # pin to specific commit for reproducibility
+  - run: pytest tests/test_orders_api.py -q     # must pass
+  - run: npm run build                          # must pass
+  - grep: "next_cursor" in src/orders/          # feature actually present
+timeout_minutes: 20
 ```
 
-### Git Worktree Isolation
+## Judges: Deterministic First
 
-Each agent run gets its own git worktree — no Docker required. This provides reproducibility isolation so agents cannot interfere with each other or corrupt the base repo.
+Rank judge types by trustworthiness:
 
-### Metrics Collected
+1. **Existing tests / build / typecheck** — objective, already maintained.
+   At least one per task, non-negotiable.
+2. **New hidden tests** written for the task — best for bug fixes (the test
+   that failed before the fix).
+3. **Pattern checks** (grep/AST) — prove a thing exists; weak alone, useful
+   as a sanity floor.
+4. **LLM-as-judge** — only for qualities tests can't see (readability, API
+   ergonomics), with a written rubric, and never as the sole judge. It adds
+   noise and its own bias; treat its scores as advisory.
 
-| Metric | What It Measures |
-|--------|-----------------|
-| Pass rate | Did the agent produce code that passes the judge? |
-| Cost | API spend per task (when available) |
-| Time | Wall-clock seconds to completion |
-| Consistency | Pass rate across repeated runs (e.g., 3/3 = 100%) |
+A task whose judge passes on the *unmodified* starting commit is broken —
+verify every judge fails (or is absent) before the agent runs.
 
-## Workflow
+## Run in Isolation
 
-### 1. Define Tasks
+- Each run gets a fresh checkout/worktree at the pinned commit. Agents never
+  share a working tree, and never see each other's attempts.
+- Same prompt, same timeout, same tool permissions for every contender.
+  Note any difference you couldn't equalize (e.g. one agent's built-in
+  search) in the report — it's part of what you're buying, but say so.
+- **Repeat each task at least 3 times per agent.** Agents are stochastic;
+  one run is an anecdote. Consistency (3/3 vs 2/3 vs 1/3) is itself a result.
+- Record per run: pass/fail per judge, wall-clock time, token/cost if the
+  tool reports it, files touched, and the final diff for spot-checking.
 
-Create a `tasks/` directory with YAML files, one per task:
+Whether you drive this with a dedicated eval CLI, a shell loop over git
+worktrees, or your CI, the mechanics matter less than the discipline:
+pinned inputs, isolated runs, recorded outputs.
 
-```bash
-mkdir tasks
-# Write task definitions (see template above)
-```
-
-### 2. Run Agents
-
-Execute agents against your tasks:
-
-```bash
-agent-eval run --task tasks/add-retry-logic.yaml --agent claude-code --agent aider --runs 3
-```
-
-Each run:
-1. Creates a fresh git worktree from the specified commit
-2. Hands the prompt to the agent
-3. Runs the judge criteria
-4. Records pass/fail, cost, and time
-
-### 3. Compare Results
-
-Generate a comparison report:
-
-```bash
-agent-eval report --format table
-```
+## Read the Results Like an Engineer
 
 ```
-Task: add-retry-logic (3 runs each)
-┌──────────────┬───────────┬────────┬────────┬─────────────┐
-│ Agent        │ Pass Rate │ Cost   │ Time   │ Consistency │
-├──────────────┼───────────┼────────┼────────┼─────────────┤
-│ claude-code  │ 3/3       │ $0.12  │ 45s    │ 100%        │
-│ aider        │ 2/3       │ $0.08  │ 38s    │  67%        │
-└──────────────┴───────────┴────────┴────────┴─────────────┘
+Task: paginate-orders-endpoint (3 runs each)
+Agent        Pass   Median time   Median cost   Notes
+agent-a      3/3    4m10s         $0.41         clean diffs, tests added
+agent-b      2/3    2m55s         $0.18         1 run broke legacy clients
+agent-c      3/3    9m40s         $1.12         passed, 3x the cost
 ```
 
-## Judge Types
+- **Pass rate first, then cost per success** (total spend ÷ passes), then
+  time. A 95% agent at 10× the price may lose to an 85% agent you can run
+  twice.
+- **Inspect diffs of passes.** Passing tests with a sprawling, unreviewable
+  diff is a hidden cost; note diff size and whether tests were added or
+  quietly weakened. An agent that edits the judge tests fails the eval,
+  full stop.
+- **Classify failures:** didn't understand, understood but buggy, ran out
+  of time/turns, broke something else. The failure *shape* often decides
+  the choice more than the rate.
+- **Small samples, humble claims.** 3 tasks × 3 runs distinguishes gross
+  differences, not 5% ones. Say what the data can't support.
 
-### Code-Based (deterministic)
+## Keep the Eval Alive
 
-```yaml
-judge:
-  - type: pytest
-    command: pytest tests/ -v
-  - type: command
-    command: npm run build
-```
+- Version task definitions in the repo like test fixtures; review changes.
+- Re-run the set when a model, prompt, or tool config changes — that's the
+  regression check that catches silent degradation.
+- Retire tasks every agent passes every time (they no longer discriminate);
+  add tasks from new real work, especially tasks an agent recently botched.
+- Beware teaching to the test: if prompts get tuned against this set, add
+  fresh held-out tasks before trusting the numbers again.
 
-### Pattern-Based
+## Verification Gate
 
-```yaml
-judge:
-  - type: grep
-    pattern: "class.*Retry"
-    files: src/**/*.py
-```
+Before presenting results, confirm: judges fail on the starting commit;
+every contender ran the same tasks/prompts/timeouts; ≥3 runs each or the
+shortfall is stated; cost and time reported beside pass rate; at least one
+passing and one failing diff actually read by a human.
 
-### Model-Based (LLM-as-judge)
+## Pitfalls
 
-```yaml
-judge:
-  - type: llm
-    prompt: |
-      Does this implementation correctly handle exponential backoff?
-      Check for: max retries, increasing delays, jitter.
-```
-
-## Best Practices
-
-- **Start with 3-5 tasks** that represent your real workload, not toy examples
-- **Run at least 3 trials** per agent to capture variance — agents are non-deterministic
-- **Pin the commit** in your task YAML so results are reproducible across days/weeks
-- **Include at least one deterministic judge** (tests, build) per task — LLM judges add noise
-- **Track cost alongside pass rate** — a 95% agent at 10x the cost may not be the right choice
-- **Version your task definitions** — they are test fixtures, treat them as code
-
-## Links
-
-- Repository: [github.com/joaquinhuigomez/agent-eval](https://github.com/joaquinhuigomez/agent-eval)
+- Toy tasks ("write fizzbuzz") that rank agents on nothing you ship.
+- One run per agent, winner declared.
+- LLM judge as sole arbiter, grading its own family's output generously.
+- Letting agents see the hidden tests, then praising their pass rate.
+- Comparing a tuned setup against a rival's defaults without saying so.
+- Reporting pass rate without cost — quality you can't afford isn't quality.

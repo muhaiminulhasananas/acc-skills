@@ -1,300 +1,70 @@
 ---
 name: compose-multiplatform-patterns
-description: Compose Multiplatform and Jetpack Compose patterns for KMP projects — state management, navigation, theming, performance, and platform-specific UI. Use when building Compose or Jetpack Compose UI, state, navigation, or theming in a KMP project.
-metadata:
-  origin: ECC
+description: Compose Multiplatform and Jetpack Compose patterns for Kotlin Multiplatform projects — single-state ViewModels, type-safe navigation, slot-based composable APIs, expect/actual platform UI, Material 3 theming, and recomposition performance. Use when building or reviewing Compose UI, state, navigation, or theming in KMP/Android projects.
 ---
 
 # Compose Multiplatform Patterns
 
-Patterns for building shared UI across Android, iOS, Desktop, and Web using Compose Multiplatform and Jetpack Compose. Covers state management, navigation, theming, and performance.
+Shared UI across Android, iOS, desktop, and web works when state flows one way, composables stay dumb, and platform differences are quarantined behind small seams. These patterns enforce that shape.
 
-## When to Activate
+## State: one object, one flow, events up
 
-- Building Compose UI (Jetpack Compose or Compose Multiplatform)
-- Managing UI state with ViewModels and Compose state
-- Implementing navigation in KMP or Android projects
-- Designing reusable composables and design systems
-- Optimizing recomposition and rendering performance
-
-## State Management
-
-### ViewModel + Single State Object
-
-Use a single data class for screen state. Expose it as `StateFlow` and collect in Compose:
+Model each screen as a single immutable state data class exposed as `StateFlow`; the ViewModel mutates via `update { it.copy(...) }`, the UI renders state and sends events up. Split screen composables into a stateful shell (collects state with `collectAsStateWithLifecycle`, wires callbacks) and a stateless content composable (previewable, testable). For complex screens, replace callback sprawl with a sealed event interface handled in one `onEvent`.
 
 ```kotlin
-data class ItemListState(
-    val items: List<Item> = emptyList(),
-    val isLoading: Boolean = false,
-    val error: String? = null,
-    val searchQuery: String = ""
-)
+data class ItemListState(val items: List<Item> = emptyList(),
+    val isLoading: Boolean = false, val error: String? = null, val query: String = "")
 
-class ItemListViewModel(
-    private val getItems: GetItemsUseCase
-) : ViewModel() {
+class ItemListViewModel(private val load: suspend (String) -> Result<List<Item>>) : ViewModel() {
     private val _state = MutableStateFlow(ItemListState())
     val state: StateFlow<ItemListState> = _state.asStateFlow()
-
-    fun onSearch(query: String) {
-        _state.update { it.copy(searchQuery = query) }
-        loadItems(query)
-    }
-
-    private fun loadItems(query: String) {
-        viewModelScope.launch {
-            _state.update { it.copy(isLoading = true) }
-            getItems(query).fold(
-                onSuccess = { items -> _state.update { it.copy(items = items, isLoading = false) } },
-                onFailure = { e -> _state.update { it.copy(error = e.message, isLoading = false) } }
-            )
-        }
+    fun onQuery(q: String) { _state.update { it.copy(query = q) }; refresh() }
+    private fun refresh() = viewModelScope.launch {
+        _state.update { it.copy(isLoading = true, error = null) }
+        load(_state.value.query).fold(
+            onSuccess = { items -> _state.update { it.copy(items = items, isLoading = false) } },
+            onFailure = { e -> _state.update { it.copy(error = e.message, isLoading = false) } })
     }
 }
 ```
 
-### Collecting State in Compose
+Guard against out-of-order responses (a slow earlier query overwriting a newer one) with job cancellation or a request token. One-off effects (navigation, snackbars) travel as events/channels, not as state flags the UI must remember to clear.
 
-```kotlin
-@Composable
-fun ItemListScreen(viewModel: ItemListViewModel = koinViewModel()) {
-    val state by viewModel.state.collectAsStateWithLifecycle()
+## Navigation: typed routes, lambdas down
 
-    ItemListContent(
-        state = state,
-        onSearch = viewModel::onSearch
-    )
-}
+Use type-safe routes (`@Serializable` objects/data classes) where the navigation version supports them; dialogs and bottom sheets as navigation destinations rather than imperative show/hide booleans. Never pass `NavController` deep into composables — pass `onNavigateToDetail: (String) -> Unit` style lambdas so screens stay testable and previewable. Keep route arguments minimal (IDs, not whole objects); load data in the destination's ViewModel.
 
-@Composable
-private fun ItemListContent(
-    state: ItemListState,
-    onSearch: (String) -> Unit
-) {
-    // Stateless composable — easy to preview and test
-}
-```
+## Composable API design
 
-### Event Sink Pattern
+- Slot parameters (`header`, `content`, `actions`) over configuration-flag explosion.
+- `modifier: Modifier = Modifier` first optional parameter, applied to the root element.
+- Modifier order matters: layout (padding/size) → shape/clip → drawing (background/border) → interaction (clickable). Reordering changes hit areas and visuals.
+- Hoist state: composables receive values and callbacks; `remember` only for truly local UI state.
 
-For complex screens, use a sealed interface for events instead of multiple callback lambdas:
+## Platform seams
 
-```kotlin
-sealed interface ItemListEvent {
-    data class Search(val query: String) : ItemListEvent
-    data class Delete(val itemId: String) : ItemListEvent
-    data object Refresh : ItemListEvent
-}
-
-// In ViewModel
-fun onEvent(event: ItemListEvent) {
-    when (event) {
-        is ItemListEvent.Search -> onSearch(event.query)
-        is ItemListEvent.Delete -> deleteItem(event.itemId)
-        is ItemListEvent.Refresh -> loadItems(_state.value.searchQuery)
-    }
-}
-
-// In Composable — single lambda instead of many
-ItemListContent(
-    state = state,
-    onEvent = viewModel::onEvent
-)
-```
-
-## Navigation
-
-### Type-Safe Navigation (Compose Navigation 2.8+)
-
-Define routes as `@Serializable` objects:
-
-```kotlin
-@Serializable data object HomeRoute
-@Serializable data class DetailRoute(val id: String)
-@Serializable data object SettingsRoute
-
-@Composable
-fun AppNavHost(navController: NavHostController = rememberNavController()) {
-    NavHost(navController, startDestination = HomeRoute) {
-        composable<HomeRoute> {
-            HomeScreen(onNavigateToDetail = { id -> navController.navigate(DetailRoute(id)) })
-        }
-        composable<DetailRoute> { backStackEntry ->
-            val route = backStackEntry.toRoute<DetailRoute>()
-            DetailScreen(id = route.id)
-        }
-        composable<SettingsRoute> { SettingsScreen() }
-    }
-}
-```
-
-### Dialog and Bottom Sheet Navigation
-
-Use `dialog()` and overlay patterns instead of imperative show/hide:
-
-```kotlin
-NavHost(navController, startDestination = HomeRoute) {
-    composable<HomeRoute> { /* ... */ }
-    dialog<ConfirmDeleteRoute> { backStackEntry ->
-        val route = backStackEntry.toRoute<ConfirmDeleteRoute>()
-        ConfirmDeleteDialog(
-            itemId = route.itemId,
-            onConfirm = { navController.popBackStack() },
-            onDismiss = { navController.popBackStack() }
-        )
-    }
-}
-```
-
-## Composable Design
-
-### Slot-Based APIs
-
-Design composables with slot parameters for flexibility:
-
-```kotlin
-@Composable
-fun AppCard(
-    modifier: Modifier = Modifier,
-    header: @Composable () -> Unit = {},
-    content: @Composable ColumnScope.() -> Unit,
-    actions: @Composable RowScope.() -> Unit = {}
-) {
-    Card(modifier = modifier) {
-        Column {
-            header()
-            Column(content = content)
-            Row(horizontalArrangement = Arrangement.End, content = actions)
-        }
-    }
-}
-```
-
-### Modifier Ordering
-
-Modifier order matters — apply in this sequence:
-
-```kotlin
-Text(
-    text = "Hello",
-    modifier = Modifier
-        .padding(16.dp)          // 1. Layout (padding, size)
-        .clip(RoundedCornerShape(8.dp))  // 2. Shape
-        .background(Color.White) // 3. Drawing (background, border)
-        .clickable { }           // 4. Interaction
-)
-```
-
-## KMP Platform-Specific UI
-
-### expect/actual for Platform Composables
-
-```kotlin
-// commonMain
-@Composable
-expect fun PlatformStatusBar(darkIcons: Boolean)
-
-// androidMain
-@Composable
-actual fun PlatformStatusBar(darkIcons: Boolean) {
-    val systemUiController = rememberSystemUiController()
-    SideEffect { systemUiController.setStatusBarColor(Color.Transparent, darkIcons) }
-}
-
-// iosMain
-@Composable
-actual fun PlatformStatusBar(darkIcons: Boolean) {
-    // iOS handles this via UIKit interop or Info.plist
-}
-```
+`expect`/`actual` composables for genuinely platform-specific UI (status bar, native views via interop), kept tiny and dumb. Business logic, state, and most UI live in common code; if an `actual` grows logic, the seam is in the wrong place. Check API availability per target — not every Compose API exists on every platform at the same maturity.
 
 ## Performance
 
-### Stable Types for Skippable Recomposition
-
-Mark classes as `@Stable` or `@Immutable` when all properties are stable:
-
-```kotlin
-@Immutable
-data class ItemUiModel(
-    val id: String,
-    val title: String,
-    val description: String,
-    val progress: Float
-)
-```
-
-### Use `key()` and Lazy Lists Correctly
-
-```kotlin
-LazyColumn {
-    items(
-        items = items,
-        key = { it.id }  // Stable keys enable item reuse and animations
-    ) { item ->
-        ItemRow(item = item)
-    }
-}
-```
-
-### Defer Reads with `derivedStateOf`
-
-```kotlin
-val listState = rememberLazyListState()
-val showScrollToTop by remember {
-    derivedStateOf { listState.firstVisibleItemIndex > 5 }
-}
-```
-
-### Avoid Allocations in Recomposition
-
-```kotlin
-// BAD — new lambda and list every recomposition
-items.filter { it.isActive }.forEach { ActiveItem(it, onClick = { handle(it) }) }
-
-// GOOD — key each item so callbacks stay attached to the right row
-val activeItems = remember(items) { items.filter { it.isActive } }
-activeItems.forEach { item ->
-    key(item.id) {
-        ActiveItem(item, onClick = { handle(item) })
-    }
-}
-```
+- **Stability**: `@Immutable`/`@Stable` on UI model classes whose properties are truly stable, so recomposition can skip. Lying to the compiler with mutable contents causes stale UI.
+- **Lazy lists**: stable `key = { it.id }` for item reuse and animations; avoid index keys for mutable lists.
+- **Defer reads**: `derivedStateOf` for values computed from frequently changing state (scroll position → show button), so only dependents recompose.
+- **Avoid allocation churn** in composition: `remember` filtered/mapped lists; don't create new lambdas/objects per item per recomposition where it measurably matters — but measure before micro-optimising.
+- Heavy work never runs inside a composable body; it belongs in the ViewModel or `remember`ed computation with proper keys.
 
 ## Theming
 
-### Material 3 Dynamic Theming
+Material 3 `MaterialTheme` with light/dark schemes; dynamic colour where the platform supports it (Android 12+), falling back to brand schemes elsewhere. Define colour/typography/shape tokens in one theme file; composables reference tokens, never raw hex/dp magic values scattered inline. Verify contrast in both themes.
 
-```kotlin
-@Composable
-fun AppTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
-    dynamicColor: Boolean = true,
-    content: @Composable () -> Unit
-) {
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            if (darkTheme) dynamicDarkColorScheme(LocalContext.current)
-            else dynamicLightColorScheme(LocalContext.current)
-        }
-        darkTheme -> darkColorScheme()
-        else -> lightColorScheme()
-    }
+## Verification gate
 
-    MaterialTheme(colorScheme = colorScheme, content = content)
-}
-```
+- [ ] Screen state is one immutable object; content composable is stateless and previewable
+- [ ] No NavController below the navigation host; routes typed, args minimal
+- [ ] Platform code confined to small expect/actual seams
+- [ ] Lists keyed; stability annotations truthful; no heavy work in composition
+- [ ] Light/dark themes checked; previews exist for key states (loading/empty/error/content)
 
-## Anti-Patterns to Avoid
+## Pitfalls
 
-- Using `mutableStateOf` in ViewModels when `MutableStateFlow` with `collectAsStateWithLifecycle` is safer for lifecycle
-- Passing `NavController` deep into composables — pass lambda callbacks instead
-- Heavy computation inside `@Composable` functions — move to ViewModel or `remember {}`
-- Using `LaunchedEffect(Unit)` as a substitute for ViewModel init — it re-runs on configuration change in some setups
-- Creating new object instances in composable parameters — causes unnecessary recomposition
-
-## References
-
-See skill: `android-clean-architecture` for module structure and layering.
-See skill: `kotlin-coroutines-flows` for coroutine and Flow patterns.
+`mutableStateOf` scattered through ViewModels instead of a state flow; `LaunchedEffect(Unit)` as ViewModel-init substitute (re-runs across configuration changes in some setups); passing whole objects as route args; unstable parameters defeating skipping; platform branches (`if (isAndroid)`) sprinkled through common UI instead of seams.

@@ -1,133 +1,55 @@
 ---
 name: delivery-gate
-description: Stop hook that blocks Claude from finishing until quality checks pass. Detects rationalization patterns (surface text heuristics), stale learning logs (filesystem mtime), and low disk space. Complements self-audit by mechanically enforcing learning capture habits. Use when Claude should be mechanically blocked from declaring work finished before quality checks and learning capture actually pass.
-metadata:
-  version: 1.1.1
-  origin: ECC
+description: Add a deterministic stop-hook quality gate that blocks an agent session from declaring work finished until mechanical checks pass — learning/notes captured, no rationalised shortcuts, disk space safe. Use when completion claims should be enforced by machine-verifiable facts rather than self-report.
 ---
 
-# Delivery Gate — Mechanical Quality Gate for Claude Code
+# Delivery Gate
 
-A **Stop hook** that checks three things before Claude can finish a session, using only **deterministic checks** — file modification timestamps, disk usage, and regex patterns on the transcript text. No AI inference.
+Self-reported "done" is unreliable. This pattern adds a **stop hook**: when the agent tries to end a session, a small deterministic script checks machine-verifiable facts and can block completion once, with a specific reason. No model inference in the gate — timestamps, counts, and text patterns only.
 
-This is distinct from reasoning gates (like `self-audit`): delivery-gate checks machine-verifiable facts; self-audit checks output quality across four reasoning dimensions. Together they form defense in depth:
-- **delivery-gate**: "Was the learning library touched today? Is disk space safe?"
-- **self-audit**: "Is the file content correct, complete, and honest?"
+It complements reasoning-based self-review: the gate answers "was the learning log touched today, is disk safe?", review answers "is the content actually good?". Neither substitutes for the other.
 
-This is the same pattern as CI pipeline gates — automated, deterministic checks that verify machine-readable facts rather than trusting self-reported status.
+## What to check (adapt to your workflow)
 
-## What It Checks
+| Check | Mechanism | Severity |
+|---|---|---|
+| Rationalisation language ("skip tests for now", "pre-existing bug, ignore") | Regex over recent transcript/output | Warn only — heuristics false-positive |
+| Learning/decision logs stale | File mtimes vs today | Block on complex tasks if several stale |
+| Disk space critically low | `shutil.disk_usage` | Block below a hard floor |
+| Required artifacts missing | Existence/freshness of named files | Block with the missing path |
 
-| Check | Mechanism | On Hit |
-|-------|-----------|--------|
-| Rationalization patterns | Regex on transcript tail | **Warning only** (never blocks) |
-| Stale learning libraries | mtime on 5 configurable paths | Warning if some stale; **Block** on a complex task if >=3 stale OR growth-log stale |
-| Disk space < 50GB | `shutil.disk_usage` | Reminder |
-| Disk space < 30GB | `shutil.disk_usage` | Warning |
-| Disk space < 15GB | `shutil.disk_usage` | **Block** (exit 2), on every Stop |
+Design rules:
 
-Rationalization detection warns about patterns like "skip tests for now" and "pre-existing bug" — surface signals that thinking may have been cut short. It never blocks on its own, because regex heuristics can false-positive. The blocking conditions are: disk critical (any session), or, on a complex task (>=3 Edit/Write calls), `>=3 learning libs stale` OR `growth-log` specifically stale. If the project memory directory does not exist, the learning-library checks are skipped: the hook only warns that it cannot verify learning capture, and a complex task is not blocked (the disk checks still apply).
+- **Block at most once per stop.** If the hook re-fires after the agent already continued because of it (harnesses expose a flag like `stop_hook_active`), exit 0. An unfixable condition must never trap a session in a loop.
+- **Scale with task size.** Count edit/write operations; trivial sessions shouldn't owe a learning-log entry. A threshold like ≥3 edits = "complex" works as a starting point.
+- **Missing infrastructure warns, doesn't block.** No memory directory yet → say so and pass; the gate enforces habits where the system exists.
+- **Messages name the fix.** "Blocked: growth log not updated today (path)" beats "quality gate failed".
 
-The hook blocks a given Stop at most once. When Claude Code re-runs it with `stop_hook_active: true` (Claude already continued once because of this hook), it exits 0, so a condition the agent cannot fix (such as low disk space) cannot trap the session in an endless loop.
+## Implementation
 
-## Why
+`scripts/delivery_gate.py` in this skill is a dependency-free starting point: it reads a JSON payload on stdin (transcript path / edit count if the harness provides them), checks configured log paths and disk space, prints warnings to stderr, and exits 2 to block or 0 to allow. Configure the `LOG_PATHS`, thresholds, and rationalisation patterns at the top; wire it as your harness's stop hook, e.g.:
 
-Claude Code's built-in checks cover code quality (build → type → lint → test). But there's a different failure mode: the agent produces working code while the **session hygiene was neglected** — learning not captured, rationalized shortcuts, disk running out silently.
-
-Over many sessions of "ship and forget," the human hasn't grown. This hook enforces the habit: complex task → must touch learning libraries.
-
-## Install
-
-From the ECC repository root:
-
-```bash
-mkdir -p ~/.claude/scripts
-cp skills/delivery-gate/hooks/quality-gate.py ~/.claude/scripts/
-```
-
-Add to `~/.claude/settings.json`:
 ```json
-{
-  "hooks": {
-    "Stop": [{
-      "hooks": [{
-        "type": "command",
-        "command": "python3 ~/.claude/scripts/quality-gate.py",
-        "timeout": 5
-      }]
-    }]
-  }
-}
+{ "hooks": { "Stop": [ { "hooks": [ {
+  "type": "command",
+  "command": "python3 /path/to/delivery_gate.py",
+  "timeout": 5
+} ] } ] } }
 ```
 
-## Learning Libraries
+Keep the timeout short and the script fast — it runs at every stop.
 
-Create these files in your project's memory directory (`~/.claude/projects/<encoded-project-path>/memory/`, where every non-alphanumeric character of the project path becomes `-`). The hook checks which of them were updated today:
+## Workflow to adopt
 
-```
-memory/
-├── growth-log/          # Daily learning entries (directory)
-├── decisions/log.md     # Decision log
-├── output-index.md      # Index of session outputs
-├── ratings-tracker.md   # Skill ratings over time
-└── tooling_capabilities.md  # Known tools inventory
-```
+1. Decide which habits actually matter (learning capture, decision log, output index) and create those files first; a gate over nonexistent files teaches people to disable it.
+2. Start warn-only for a week; read the warnings, tune patterns/thresholds.
+3. Enable blocking for the one or two checks with near-zero false positives.
+4. Test all paths: simple session passes, complex-with-logs passes, complex-without blocks once, second stop passes, low disk blocks.
 
-Customize the `LIBS` dict to match your own file structure.
+## Quality bar & limits
 
-## Configuration
+The gate enforces the *habit* of touching logs, not the quality of what was written — pair it with human or model review for content. Regex rationalisation checks are smoke detectors, not proof. If the team starts writing empty log entries to pass, the check has outlived its usefulness; fix the culture or remove the gate.
 
-Edit `quality-gate.py`:
+## Pitfalls
 
-| Variable | Default | Purpose |
-|----------|---------|---------|
-| `RATIONALIZE` | 4 patterns | Regex patterns for rationalization detection |
-| `LIBS` | 5 libraries | Files/dirs to check for today's updates |
-| `COMPLEX_THRESHOLD` | 3 | Edit/Write calls to classify as complex |
-| `DISK_REMIND_GB` | 50 | Remind below this |
-| `DISK_WARN_GB` | 30 | Warn below this |
-| `DISK_CRIT_GB` | 15 | Block below this |
-
-## Examples
-
-**Simple session — allowed:**
-```
-edit_count=1 (< 3, not complex) → exit 0
-```
-
-**Complex task, learning captured — allowed:**
-```
-edit_count=5 (complex) → checks LIBS → growth-log + 2 others updated today (2 stale) → exit 0
-```
-
-**Complex task, no learning — BLOCKED:**
-```
-edit_count=4 (complex) → checks LIBS → all 5 stale → exit 2
-stderr: "Blocked: complex task but >=3 learning libs stale."
-```
-
-**Low disk space — BLOCKED:**
-```
-disk_free=12GB < 15GB critical → exit 2
-stderr: "Blocked: disk space at 12GB (<15GB). Free space before continuing."
-```
-
-## Limitations
-
-The hook enforces the **habit** of touching learning libraries, not the **quality** of what was recorded. On a complex task it passes only when `growth-log` was updated today and at most 2 libraries are stale; updating `output-index.md` alone still blocks. Without a project memory directory there is nothing to check, so it only warns. This is by design: mechanical gates check machine-verifiable facts. For content quality verification, pair with `self-audit`.
-
-## Compatibility
-
-- Python 3.8+ (uses `from __future__ import annotations`)
-- Cross-platform: Windows, macOS, Linux
-- Zero dependencies beyond stdlib
-
-## Quality
-
-This code went through 4 rounds of automated code review (CodeRabbit + Greptile) with 9 real bugs found and fixed.
-
-## See Also
-
-- `self-audit` — Reasoning quality gate (completeness/consistency/groundedness/honesty)
-- `verification-loop` — Code quality checks (build/type/lint/test)
-- `gateguard` — PreToolUse safety gate
+Blocking repeatedly (loop trap) · gating trivial sessions · vague block messages · slow checks on every stop · so many checks that disabling the hook becomes the rational move.

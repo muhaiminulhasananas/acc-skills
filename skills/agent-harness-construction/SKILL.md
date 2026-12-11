@@ -1,100 +1,148 @@
 ---
 name: agent-harness-construction
-description: Design and optimize AI agent action spaces, tool definitions, and observation formatting for higher completion rates. Use when defining or revising an agent's tool set, action space, or observation format.
-metadata:
-  origin: ECC
+description: Design the harness around an agent — its tool set and action space, observation format, error-recovery contract, and context budget — so completion rates rise without changing the model. Use when defining or revising tools, trimming an overlapping tool set, fixing opaque tool output, or diagnosing why an agent loops, mis-calls tools, or gives up.
 ---
 
 # Agent Harness Construction
 
-Use this skill when you are improving how an agent plans, calls tools, recovers from errors, and converges on completion.
+An agent is a model inside a harness: the tools it may call, the results it
+sees, the errors it must recover from, and the context it has to think in.
+When completion rates disappoint, the harness is usually the cheaper and
+more effective thing to fix. This skill is about shaping that environment
+so a competent model can succeed reliably.
 
-## Core Model
+## The Four Levers
 
-Agent output quality is constrained by:
-1. Action space quality
-2. Observation quality
-3. Recovery quality
-4. Context budget quality
+1. **Action space** — what the agent can do, and how clearly each action is
+   distinguished from the others.
+2. **Observations** — what each action returns, and whether the agent can
+   tell success from failure and decide the next step.
+3. **Recovery** — what happens after an error: a path back, or a dead end.
+4. **Context budget** — how much of the window is signal versus bulk the
+   agent must wade through every turn.
 
-## Action Space Design
+Diagnose before redesigning: sample failed runs and classify each failure
+under one lever. Wrong tool chosen → action space. Right tool, misread
+result → observations. Error then loop/give-up → recovery. Degrades late in
+long tasks → context.
 
-1. Use stable, explicit tool names.
-2. Keep inputs schema-first and narrow.
-3. Return deterministic output shapes.
-4. Avoid catch-all tools unless isolation is impossible.
+## Designing the Action Space
 
-## Granularity Rules
+- **One tool, one job, obvious name.** `search_files`, `read_file`,
+  `apply_patch` — a model should predict behavior from the name alone.
+  Overlapping tools (`find`, `search`, `grep_files` doing near-identical
+  things) split probability mass and cause dithering.
+- **Narrow, typed inputs.** Enums over free strings, required fields truly
+  required, defaults that are safe. Every optional parameter is a decision
+  the model can get wrong; keep the ones that earn their place.
+- **Match granularity to risk.** High-blast-radius operations (deploy,
+  migrate, grant permissions, delete) get small, explicit tools with
+  confirmation. Routine read/edit/search loops get medium tools. Macro
+  tools that bundle many steps only when round-trip overhead truly
+  dominates — they hide intermediate state the agent may need.
+- **No catch-all `run_anything` tool** unless isolation is impossible. If
+  one exists, fence it (allowlisted commands, sandbox, approval) and expect
+  it to be the source of your worst incidents.
+- **Descriptions are prompts.** State when to use the tool, when *not* to,
+  what it returns, and one short example. Test descriptions by asking: could
+  a new hire pick the right tool from these alone?
 
-- Use micro-tools for high-risk operations (deploy, migration, permissions).
-- Use medium tools for common edit/read/search loops.
-- Use macro-tools only when round-trip overhead is the dominant cost.
+Rule of thumb: if two tools' descriptions need a paragraph to explain the
+difference, merge them or sharpen the boundary until they don't.
 
-## Observation Design
+## Designing Observations
 
-Every tool response should include:
-- `status`: success|warning|error
-- `summary`: one-line result
-- `next_actions`: actionable follow-ups
-- `artifacts`: file paths / IDs
+Every tool result should let the agent answer three questions instantly:
+*did it work, what changed, what can I do next?*
 
-## Error Recovery Contract
+```json
+{
+  "status": "success | warning | error",
+  "summary": "Applied patch to src/auth.ts (3 hunks)",
+  "artifacts": ["src/auth.ts"],
+  "next_actions": ["run tests: npm test -- auth"]
+}
+```
 
-For every error path, include:
-- root cause hint
-- safe retry instruction
-- explicit stop condition
+- Deterministic shape every time — same fields, same types. Freeform prose
+  forces the model to re-parse reality each turn.
+- Truncate bulk (logs, file dumps) with an explicit marker and a way to get
+  more ("showing 200 of 4,312 lines; re-run with offset"). Silent truncation
+  manufactures false beliefs.
+- Return identifiers (paths, IDs, handles) the agent can use in the next
+  call, not just human-readable text.
+- Never return an empty success. "No matches" is information; say it.
+
+## The Error-Recovery Contract
+
+An error message is an instruction to a colleague who cannot ask questions.
+Each failure should carry:
+
+- **What went wrong**, specifically ("file not found: src/aut.ts" — and if
+  you can, "did you mean src/auth.ts?").
+- **Whether retrying helps**: transient (retry with backoff), fixable input
+  (change arguments), or terminal (stop and report).
+- **The safe next move** and the **stop condition** ("after 3 failed
+  attempts, report and halt" — enforced by the harness, not just suggested).
+
+Distinguish *tool* errors (bad arguments, missing file — agent can fix)
+from *environment* errors (service down, permission denied — agent usually
+cannot). Conflating them causes retry storms against walls.
 
 ## Context Budgeting
 
-1. Keep system prompt minimal and invariant.
-2. Move large guidance into skills loaded on demand.
-3. Prefer references to files over inlining long documents.
-4. Compact at phase boundaries, not arbitrary token thresholds.
+- Keep the invariant system prompt short; load detailed guidance (skills,
+  references) on demand for the task at hand.
+- Prefer references over inlining: "see docs/api.md §3" plus a read tool
+  beats pasting 800 lines into every session.
+- Compact at phase boundaries (after planning, after a milestone), when a
+  summary loses little — not mid-debug, when it loses the thread.
+- Watch for duplication: the same fact arriving via system prompt, memory,
+  and history wastes budget and can contradict itself.
 
-## Architecture Pattern Guidance
+## Choosing the Loop Shape
 
-- ReAct: best for exploratory tasks with uncertain path.
-- Function-calling: best for structured deterministic flows.
-- Hybrid (recommended): ReAct planning + typed tool execution.
+- **Exploratory tasks, uncertain path:** ReAct-style think-act-observe.
+- **Structured, deterministic flows:** typed function-calling with a fixed
+  step graph and validation between steps.
+- **Most production agents:** hybrid — free planning, typed execution,
+  code-enforced gates at irreversible steps.
 
-## Benchmarking
+Whatever the shape, separate the roles: picking the next work item, running
+a session, choosing actions, and *validating the result* are different jobs.
+The validator especially must not be the worker grading its own homework:
+define a deterministic completion check (tests pass, artifact exists and
+parses, endpoint returns 200) before the worker starts, and let the harness
+run it. A worker's claim of "done" is a hypothesis; the check is evidence.
+On failure, feed the check output back for repair, then re-verify — and cap
+repair attempts so a stuck item escalates instead of looping forever.
 
-Track:
-- completion rate
-- retries per task
-- pass@1 and pass@3
-- cost per successful task
+## Measuring Whether It Worked
 
-## Verify The Work Product
+Change one lever at a time and measure on a fixed task set:
 
-Define a narrow completion check before the worker starts. Keep queue selection,
-session hosting, action selection, and result validation separate so different
-tools and models can share the same contract.
+- completion rate, and pass@1 vs pass@3 (does retrying actually help?),
+- tool-call errors per task, retries per task,
+- cost and time per *successful* task,
+- failure classification before vs after.
 
-ECC's opt-in [verified work-item flow](https://github.com/affaan-m/ECC/blob/main/docs/architecture/verified-work-item-outcomes.md)
-registers a deterministic artifact check and records failed and successful
-attempts. Start with the `harness-adapter-documentation/v1` validator for adapter
-matrix documentation. Repair the artifact after a failed check, then verify it
-again. A manual `done` status is not evidence that a validator passed.
+If completion rose but cost per success doubled, you bought reliability —
+decide consciously whether it's worth it.
 
-From an ECC checkout, set `ECC_SESSION_ID` to an existing session ID in the same
-state database, then use a new work-item ID:
+## Verification Gate
 
-```bash
-node scripts/work-items.js upsert adapter-docs --title 'Check adapter matrix' \
-  --repo-root "$PWD" --verify harness-adapter-documentation/v1 \
-  --artifact docs/architecture/harness-adapter-compliance.md
-node scripts/work-items.js claim adapter-docs --owner docs-worker --as agent --session-id "$ECC_SESSION_ID"
-node scripts/work-items.js verify adapter-docs --json
-```
+A harness change is done when: the task set shows the improvement (or the
+trade-off is explicit); every tool result follows the observation contract,
+including errors; a deliberately failing tool produces a recoverable,
+bounded retry — demonstrated, not assumed; and no tool overlaps another
+without a documented reason.
 
-Compact models can eventually choose or repair tool calls through these same
-interfaces; the current flow does not train models or automate those repairs.
+## Pitfalls
 
-## Anti-Patterns
-
-- Too many tools with overlapping semantics.
-- Opaque tool output with no recovery hints.
-- Error-only output without next steps.
-- Context overloading with irrelevant references.
+- Adding tools to fix a prompting problem; removing tools the agent needs
+  to recover.
+- Error strings written for humans reading logs, useless to the agent
+  mid-task ("Error: 500").
+- Observations so verbose the agent drowns; so terse it hallucinates detail.
+- Letting the worker self-certify completion.
+- Tuning the harness against one demo task and generalizing from it.

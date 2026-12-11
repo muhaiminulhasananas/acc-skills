@@ -1,204 +1,64 @@
 ---
 name: council
-description: Convene a four-voice council for ambiguous decisions, tradeoffs, and go/no-go calls. Use when multiple valid paths exist and you need structured disagreement before choosing.
-metadata:
-  origin: ECC
+description: Convene structured multi-voice deliberation for ambiguous, high-stakes decisions — independent Skeptic, Pragmatist, and Critic perspectives synthesized into a verdict with dissent preserved. Use for go/no-go calls and trade-offs with no obvious winner.
 ---
 
 # Council
 
-Convene four advisors for ambiguous decisions:
-- the in-context Claude voice
-- a Skeptic subagent
-- a Pragmatist subagent
-- a Critic subagent
+Some decisions don't need more analysis; they need *disagreement*, structured so it surfaces what one viewpoint — especially the one already anchored in the conversation — would miss. Council convenes independent voices with opposing mandates, then synthesizes without flattening the dissent.
 
-This is for **decision-making under ambiguity**, not code review, implementation planning, or architecture design.
+## When to convene
 
-## When to Use
+- Multiple credible paths, no obvious winner (monorepo vs. polyrepo, ship vs. hold, build vs. buy).
+- Go/no-go calls where optimism is cheap and consequences are real.
+- The user asks for second opinions or explicitly wants pushback.
+- You notice the conversation has anchored early on one option.
 
-Use council when:
-- a decision has multiple credible paths and no obvious winner
-- you need explicit tradeoff surfacing
-- the user asks for second opinions, dissent, or multiple perspectives
-- conversational anchoring is a real risk
-- a go / no-go call would benefit from adversarial challenge
+Not for: factual questions (look it up), code review (review the code), implementation planning (plan it), or decisions the user has already made and wants executed. Council advises; it never decides for the user.
 
-Examples:
-- monorepo vs polyrepo
-- ship now vs hold for polish
-- feature flag vs full rollout
-- simplify scope vs keep strategic breadth
+## The voices
 
-## When NOT to Use
+- **Architect (you, in-context):** frames the question, states your current leaning and why — first, in writing, so later synthesis can't pretend you were neutral.
+- **Skeptic:** attacks assumptions. What must be true for this to work? What evidence is missing? What's the base rate for efforts like this?
+- **Pragmatist:** attacks cost and timing. What's the cheapest reversible step? What does delay cost? What can be decided later?
+- **Critic:** attacks the option itself. Steelman the strongest alternative; find the failure mode nobody wants to name.
 
-| Instead of council | Use |
-| --- | --- |
-| Verifying whether output is correct | `santa-method` |
-| Breaking a feature into implementation steps | `planner` |
-| Designing system architecture | `architect` |
-| Reviewing code for bugs or security | `code-reviewer` or `santa-method` |
-| Straight factual questions | just answer directly |
-| Obvious execution tasks | just do the task |
-
-## Roles
-
-| Voice | Lens |
-| --- | --- |
-| Architect | correctness, maintainability, long-term implications |
-| Skeptic | premise challenge, simplification, assumption breaking |
-| Pragmatist | shipping speed, user impact, operational reality |
-| Critic | edge cases, downside risk, failure modes |
-
-The three external voices should be launched as fresh subagents with **only the question and relevant context**, not the full ongoing conversation. That is the anti-anchoring mechanism.
+Each voice gets the same compact brief and works **independently** — no seeing each other's output first, or anchoring just moves to the first voice. Subagents are ideal; if unavailable, simulate with genuinely separate passes and label them as such (simulated independence is weaker — say so).
 
 ## Workflow
 
-### 1. Extract the real question
+1. **Extract the real question.** One sentence, decidable: "Ship the flag-gated rollout Friday, or hold two weeks for the full migration?" If it can't be phrased as a choice, it's not ready for council.
+2. **Assemble the brief.** Facts, constraints, options, what's known/unknown, stakes and reversibility. Compact — voices reason worse on bloated briefs, and every included detail should matter.
+3. **State the Architect position** before launching voices.
+4. **Launch voices in parallel** with their mandates. Require each to end with: recommendation, strongest reason, and what evidence would change their mind.
+5. **Synthesize with guardrails:**
+   - Report where voices agree, where they genuinely conflict, and which conflicts are factual (resolvable) vs. values (user's call).
+   - Don't average into mush. If two voices say ship and one identifies a fatal flaw, the flaw leads the report.
+   - Check your own bias: did synthesis conveniently ratify your opening position? If so, re-read the dissent before finalizing.
+6. **Present the verdict** (format below) and hand the decision back.
 
-Reduce the decision to one explicit prompt:
-- what are we deciding?
-- what constraints matter?
-- what counts as success?
+## Output format
 
-If the question is vague, ask one clarifying question before convening the council.
-
-### 2. Gather only the necessary context
-
-If the decision is codebase-specific:
-- collect the relevant files, snippets, issue text, or metrics
-- keep it compact
-- include only the context needed to make the decision
-
-If the decision is strategic/general:
-- skip repo snippets unless they materially change the answer
-
-### 3. Form the Architect position first
-
-Before reading other voices, write down:
-- your initial position
-- the three strongest reasons for it
-- the main risk in your preferred path
-
-Do this first so the synthesis does not simply mirror the external voices.
-
-### 4. Launch three independent voices in parallel
-
-Each subagent gets:
-- the decision question
-- compact context if needed
-- a strict role
-- no unnecessary conversation history
-
-Prompt shape:
-
-```text
-You are the [ROLE] on a four-voice decision council.
-
-Question:
-[decision question]
-
-Context:
-[only the relevant snippets or constraints]
-
-Respond with:
-1. Position — 1-2 sentences
-2. Reasoning — 3 concise bullets
-3. Risk — biggest risk in your recommendation
-4. Surprise — one thing the other voices may miss
-
-Be direct. No hedging. Keep it under 300 words.
+```
+## Council: [decision]
+**Question:** ...
+**Verdict:** [recommendation] — confidence [low/med/high], because [one line]
+**Where voices agreed:** ...
+**Dissent that matters:** [strongest objection, fairly stated]
+**What would change this:** [evidence/condition]
+**Next step if you agree:** [smallest concrete action]
 ```
 
-Role emphasis:
-- Skeptic: challenge framing, question assumptions, propose the simplest credible alternative
-- Pragmatist: optimize for speed, simplicity, and real-world execution
-- Critic: surface downside risk, edge cases, and reasons the plan could fail
+## Multi-round follow-up
 
-### 5. Synthesize with bias guardrails
+If the user pushes back or new facts arrive, reconvene only the voices whose position the new information touches, and show what changed. Don't rerun the full council for a clarification.
 
-You are both a participant and the synthesizer, so use these rules:
-- do not dismiss an external view without explaining why
-- if an external voice changed your recommendation, say so explicitly
-- always include the strongest dissent, even if you reject it
-- if two voices align against your initial position, treat that as a real signal
-- keep the raw positions visible before the verdict
+Persist the verdict only if the user wants a record (decision log, ADR via `context-and-decisions`); otherwise it lives in the conversation.
 
-### 6. Present a compact verdict
+## Pitfalls
 
-Use this output shape:
-
-```markdown
-## Council: [short decision title]
-
-**Architect:** [1-2 sentence position]
-[1 line on why]
-
-**Skeptic:** [1-2 sentence position]
-[1 line on why]
-
-**Pragmatist:** [1-2 sentence position]
-[1 line on why]
-
-**Critic:** [1-2 sentence position]
-[1 line on why]
-
-### Verdict
-- **Consensus:** [where they align]
-- **Strongest dissent:** [most important disagreement]
-- **Premise check:** [did the Skeptic challenge the question itself?]
-- **Recommendation:** [the synthesized path]
-```
-
-Keep it scannable on a phone screen.
-
-## Persistence Rule
-
-Do **not** write ad-hoc notes to `~/.claude/notes` or other shadow paths from this skill.
-
-If the council materially changes the recommendation:
-- use `knowledge-ops` to store the lesson in the right durable location
-- or use `/save-session` if the outcome belongs in session memory
-- or update the relevant GitHub / Linear issue directly if the decision changes active execution truth
-
-Only persist a decision when it changes something real.
-
-## Multi-Round Follow-up
-
-Default is one round.
-
-If the user wants another round:
-- keep the new question focused
-- include the previous verdict only if it is necessary
-- keep the Skeptic as clean as possible to preserve anti-anchoring value
-
-## Anti-Patterns
-
-- using council for code review
-- using council when the task is just implementation work
-- feeding the subagents the entire conversation transcript
-- hiding disagreement in the final verdict
-- persisting every decision as a note regardless of importance
-
-## Related Skills
-
-- `santa-method` — adversarial verification
-- `knowledge-ops` — persist durable decision deltas correctly
-- `search-first` — gather external reference material before the council if needed
-- `architecture-decision-records` — formalize the outcome when the decision becomes long-lived system policy
-
-## Example
-
-Question:
-
-```text
-Should we ship ECC 2.0 as alpha now, or hold until the control-plane UI is more complete?
-```
-
-Likely council shape:
-- Architect pushes for structural integrity and avoiding a confused surface
-- Skeptic questions whether the UI is actually the gating factor
-- Pragmatist asks what can be shipped now without harming trust
-- Critic focuses on support burden, expectation debt, and rollout confusion
-
-The value is not unanimity. The value is making the disagreement legible before choosing.
+- **Fake independence:** voices that read each other, or one model role-playing four agreeing personas. Mandates must genuinely conflict.
+- **Synthesis as vote-counting:** 3–1 isn't truth; weight by argument quality and evidence.
+- **Burying dissent:** a verdict that hides the strongest objection is advocacy, not deliberation.
+- **Council as delay:** if the decision is reversible and cheap, the Pragmatist answer — try it — usually wins. Convening council over trivia wastes the user's attention.
+- **Deciding for the user:** end with a recommendation and the trade-off, not an announcement.

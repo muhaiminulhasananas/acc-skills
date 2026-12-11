@@ -1,271 +1,123 @@
 ---
 name: autonomous-agent-harness
-description: Transform Claude Code into a fully autonomous agent system with persistent memory, scheduled operations, computer use, and task queuing. Replaces standalone agent frameworks (Hermes, AutoGPT) by leveraging Claude Code's native crons, dispatch, MCP tools, and memory. Use when the user wants continuous autonomous operation, scheduled tasks, or a self-directing agent loop.
-metadata:
-  origin: ECC
+description: Set up an agent that operates on its own schedule — persistent memory, recurring jobs, a task queue, dispatched headless runs, and optionally computer/browser use — assembled from an agent runtime's native pieces plus an external scheduler. Use when the user wants continuous or scheduled autonomous operation ("run this daily", "keep monitoring X"), or a self-directing assistant that remembers across sessions.
 ---
 
 # Autonomous Agent Harness
 
-Combine Claude Code's session tools with separately configured scheduling, memory, and computer-use integrations. This is a setup pattern, not a bundled always-on runtime.
+An autonomous harness is not a product you install; it's an assembly:
+memory that persists, a scheduler that fires, a queue that holds work,
+tools that act, and boundaries that keep all of it inside what the user
+actually approved. This skill builds that assembly from parts a modern
+agent runtime already provides, and is explicit about which parts it
+doesn't.
 
-## Consent and Safety Boundaries
+## Consent and Scope Come First
 
-Autonomous operation must be explicitly requested and scoped by the user. Do not create schedules, dispatch remote agents, write persistent memory, use computer control, post externally, modify third-party resources, or act on private communications unless the user has approved that capability and the target workspace for the current setup.
+Autonomy without explicit scope is how agents send email nobody asked for.
+Before enabling anything, agree and record:
 
-Prefer dry-run plans and local queue files before enabling recurring or event-driven actions. Keep credentials, private workspace exports, personal datasets, and account-specific automations out of reusable ECC artifacts.
+- **Capabilities:** scheduling, persistent memory writes, dispatched/remote
+  runs, computer/browser control, external posting/messaging, modifying
+  third-party resources, reading private communications — each approved
+  separately, for a named workspace/target.
+- **Limits:** budget/cost ceiling, run frequency, allowed tools, what
+  requires human approval before acting.
+- **Kill switch:** how the user stops it, and how they'll know it stopped.
 
-## When to Activate
+Prefer dry-run plans and local queue files before recurring or
+event-driven actions. Keep credentials, private exports, and
+account-specific automations out of reusable/shared artifacts.
 
-- User wants an agent that runs continuously or on a schedule
-- Setting up automated workflows that trigger periodically
-- Building a personal AI assistant that remembers context across sessions
-- User says "run this every day", "check on this regularly", "keep monitoring"
-- Wants to replicate functionality from Hermes, AutoGPT, or similar autonomous agent frameworks
-- Needs computer use combined with scheduled execution
+## The Five Components
 
-## Architecture
+### 1. Persistent memory
+Layered by lifetime: in-session task tracking for the current run;
+project memory files (markdown with frontmatter) for cross-session recall;
+optionally a structured memory service (entities/relations) when queries
+outgrow grep. Rules: keep entries concise and dated; archive rather than
+grow unbounded; user corrections outrank agent assertions; never store
+secrets. Memory the agent wrote from unverified claims must be marked as
+such, or it returns later as false fact.
 
-```
-┌──────────────────────────────────────────────────────────────┐
-│                    Claude Code Runtime                        │
-│                                                              │
-│  ┌──────────┐  ┌──────────┐  ┌──────────┐  ┌─────────────┐ │
-│  │  Crons   │  │ Dispatch │  │ Memory   │  │ Computer    │ │
-│  │ Schedule │  │ Remote   │  │ Store    │  │ Use         │ │
-│  │ Tasks    │  │ Agents   │  │          │  │             │ │
-│  └────┬─────┘  └────┬─────┘  └────┬─────┘  └──────┬──────┘ │
-│       │              │             │                │        │
-│       ▼              ▼             ▼                ▼        │
-│  ┌──────────────────────────────────────────────────────┐    │
-│  │              ECC Skill + Agent Layer                  │    │
-│  │                                                      │    │
-│  │  skills/     agents/     commands/     hooks/        │    │
-│  └──────────────────────────────────────────────────────┘    │
-│       │              │             │                │        │
-│       ▼              ▼             ▼                ▼        │
-│  ┌──────────────────────────────────────────────────────┐    │
-│  │              MCP Server Layer                        │    │
-│  │                                                      │    │
-│  │  memory    github    exa    supabase    browser-use  │    │
-│  └──────────────────────────────────────────────────────┘    │
-└──────────────────────────────────────────────────────────────┘
-```
+### 2. Scheduled operations
+Distinguish two kinds honestly:
+- **Session-scoped loops** (e.g. `/loop 30m check PRs`) — convenient,
+  die with the session.
+- **External scheduling** (OS cron/systemd/launchd, CI schedules) invoking
+  the agent CLI headlessly (`claude -p "…"` in the target directory) —
+  survives closed sessions; this is what "runs every morning" requires.
 
-## Core Components
+Asking an agent in a one-shot run to "schedule itself" provisions nothing.
+Choose schedule, workspace, allowed actions, log destination, and failure
+alerting explicitly per job. Start read-only (summaries, monitoring);
+grant write actions job by job after the read-only version proves itself.
 
-### 1. Persistent Memory
+Useful shapes: weekday standup digest, hourly health/error check, nightly
+full test + security scan, pre-meeting prep, weekly quality review. Mind
+cost: frequency × model tier is a budget decision, not a default.
 
-Use Claude Code's built-in memory system enhanced with MCP memory server for structured data.
+### 3. Dispatch / remote runs
+Have an authenticated CI job or webhook receiver invoke the agent CLI in a
+workspace it owns, producing a reviewable result (PR, report, issue).
+There is no magic public dispatch endpoint to assume — the entrypoint is
+programmatic/headless CLI mode, triggered by infrastructure you control
+and authenticate. Webhook → authenticated runner → headless agent →
+reviewable artifact is the pattern; unauthenticated triggers that run an
+agent with tools are an incident waiting for a URL.
 
-**Built-in memory** (`~/.claude/projects/*/memory/`):
-- User preferences, feedback, project context
-- Stored as markdown files with frontmatter
-- Automatically loaded at session start
+### 4. Computer / browser use (optional)
+Desktop/browser control needs a separately configured integration running
+in an isolated environment; naming a package doesn't supply one. Grant
+least privilege, verify with a harmless action first, and keep it out of
+scheduled workflows until it's proven interactively. Prefer APIs over
+GUI automation wherever an API exists — it's stabler and auditable.
 
-**MCP memory server** (structured knowledge graph):
-- Entities, relations, observations
-- Queryable graph structure
-- Cross-session persistence
+### 5. Task queue
+A persistent, human-readable queue (markdown file or structured store)
+that survives sessions: active items with context links, completed items
+with outcomes, blocked items with the blocker named. The queue is the
+contract between the human (who prioritizes) and the harness (which
+executes); scheduled runs pull from it rather than inventing work.
 
-**Memory patterns:**
+## Setup Order
 
-```
-# Short-term: current session context
-Use TodoWrite for in-session task tracking
+1. **Memory + queue first**, used interactively until recall is trustworthy.
+2. **One scheduled read-only job** (digest/monitor) with logging and a
+   failure signal; watch it for several runs.
+3. **Dispatch path** if event-driven work is needed, authenticated end to end.
+4. **Write actions** added per job, each with approval rules and rollback.
+5. **Computer use** last, isolated, only if APIs can't do the job.
 
-# Medium-term: project memory files
-Write to ~/.claude/projects/*/memory/ for cross-session recall
-
-# Long-term: MCP knowledge graph
-Use mcp__memory__create_entities for permanent structured data
-Use mcp__memory__create_relations for relationship mapping
-Use mcp__memory__add_observations for new facts about known entities
-```
-
-### 2. Scheduled Operations (Crons)
-
-Use Claude Code's native [scheduled tasks](https://code.claude.com/docs/en/scheduled-tasks) for recurring prompts within an interactive session. These tasks are session-scoped; an external scheduler is required for work that must run independently of an open session. No scheduling MCP server is required for `/loop`.
-
-**Setting up a cron:**
-
-```
-# In an interactive Claude Code session
-/loop 30m Review open PRs in this repository and summarize CI failures.
-```
-
-For a one-shot run from a shell, set the working directory before invoking the CLI:
-
-```bash
-cd "/path/to/repo" && claude -p "Review open PRs and summarize"
-```
-
-Use an OS scheduler or CI schedule to invoke that command repeatedly when no interactive session is running. Configure the runner's authentication and tool permissions separately.
-
-**Useful cron patterns:**
-
-| Pattern | Schedule | Use Case |
-|---------|----------|----------|
-| Daily standup | `0 9 * * 1-5` | Review PRs, issues, deploy status |
-| Weekly review | `0 10 * * 1` | Code quality metrics, test coverage |
-| Hourly monitor | `0 * * * *` | Production health, error rate checks |
-| Nightly build | `0 2 * * *` | Run full test suite, security scan |
-| Pre-meeting | `*/30 * * * *` | Prepare context for upcoming meetings |
-
-### 3. Dispatch / Remote Agents
-
-Have an authenticated CI job or webhook receiver invoke Claude Code in a workspace it owns. The supported entrypoint is [programmatic CLI mode](https://code.claude.com/docs/en/headless), not a public Anthropic dispatch endpoint.
-
-**Dispatch patterns:**
-
-```bash
-# Run inside the CI workspace
-cd "/path/to/repo" && claude -p "Build failed on main. Diagnose the failure."
-
-# Trigger from webhook
-# GitHub webhook -> authenticated CI runner -> claude -p -> reviewable result
-
-# Trigger from another agent
-claude -p "Analyze the output of the security scan and create issues for findings"
-```
-
-### 4. Computer Use
-
-Computer control needs a separately configured integration. Anthropic's [computer-use tool and reference environment](https://platform.claude.com/docs/en/agents-and-tools/tool-use/computer-use-tool) require an application to execute tool calls in an isolated desktop environment. Adding an MCP package name does not supply that environment.
-
-**Capabilities:**
-- Browser automation (navigate, click, fill forms, screenshot)
-- Desktop control (open apps, type, mouse control)
-- File system operations beyond CLI
-
-**Use cases within the harness:**
-- Automated testing of web UIs
-- Form filling and data entry
-- Screenshot-based monitoring
-- Multi-app workflows
-
-### 5. Task Queue
-
-Manage a persistent queue of tasks that survive session boundaries.
-
-**Implementation:**
-
-```
-# Task persistence via memory
-Write task queue to ~/.claude/projects/*/memory/task-queue.md
-
-# Task format
----
-name: task-queue
-type: project
-description: Persistent task queue for autonomous operation
----
-
-## Active Tasks
-- [ ] PR #123: Review and approve if CI green
-- [ ] Monitor deploy: check /health every 30 min for 2 hours
-- [ ] Research: Find 5 leads in AI tooling space
-
-## Completed
-- [x] Daily standup: reviewed 3 PRs, 2 issues
-```
-
-## Replacing Hermes
-
-| Hermes Component | ECC Equivalent | How |
-|------------------|---------------|-----|
-| Gateway/Router | CLI + external scheduler | An authenticated runner starts agent sessions |
-| Memory System | Claude memory + MCP memory server | Built-in persistence + knowledge graph |
-| Tool Registry | MCP servers | Dynamically loaded tool providers |
-| Orchestration | ECC skills + agents | Skill definitions direct agent behavior |
-| Computer Use | Separately configured integration | Browser or desktop control in an isolated environment |
-| Context Manager | Session management + memory | ECC 2.0 session lifecycle |
-| Task Queue | Memory-persisted task list | TodoWrite + memory files |
-
-## Setup Guide
-
-### Step 1: Configure MCP Servers
-
-Memory MCP is optional. The [MCP reference memory server](https://github.com/modelcontextprotocol/servers/tree/main/src/memory) is published as `@modelcontextprotocol/server-memory`; version `2026.8.31` was verified on the public npm registry on 2026-09-07. It is a reference implementation, not an ECC-bundled service.
-
-After reviewing that package and approving its use, merge this entry into the user-scoped MCP configuration in `~/.claude.json`, preserving existing settings. Replace `MEMORY_FILE_PATH` with an absolute path in a private directory you own. See [Claude Code MCP configuration](https://code.claude.com/docs/en/mcp) for CLI registration and Windows `cmd /c npx` configuration.
-
-```json
-{
-  "mcpServers": {
-    "memory": {
-      "command": "npx",
-      "args": ["-y", "@modelcontextprotocol/server-memory@2026.8.31"],
-      "env": {
-        "MEMORY_FILE_PATH": "/absolute/path/to/private/memory.jsonl"
-      }
-    }
-  }
-}
-```
-
-Do not register guessed or unpublished npm packages: `npx -y` would execute whatever is later published under that name. Verify the exact package, publisher, and version before adding another server. Scheduling and computer use do not require the three unpublished package names previously listed here.
-
-### Step 2: Create Base Crons
-
-For polling during an interactive session, enter:
-
-```text
-/loop 30m Review open PRs in this repository and summarize CI failures.
-```
-
-For daily or weekly work that must survive a closed session, configure an external scheduler, such as an OS cron job or GitHub Actions, to run the one-shot command from Step 2 of Core Components. Calling `claude -p` to request a schedule does not provision an always-on scheduler. Choose the schedule, workspace, and allowed actions explicitly before enabling it.
-
-### Step 3: Initialize Memory Graph
-
-```bash
-# Bootstrap your identity and context
-claude -p "Create memory entities for: me (user profile), my projects, my key contacts. Add observations about current priorities."
-```
-
-### Step 4: Enable Computer Use (Optional)
-
-Follow the computer-use reference environment linked above, or the documentation for a specific browser integration you have reviewed. Grant only the required permissions and verify a harmless action in the isolated environment before adding it to scheduled workflows.
+Verify each layer before stacking the next. If you add an MCP/memory
+package, verify the exact package, publisher, and pinned version first —
+never register a guessed package name for `npx -y` to execute whatever
+appears under it later.
 
 ## Example Workflows
 
-### Autonomous PR Reviewer
-```
-Cron: every 30 min during work hours
-1. Check for new PRs on watched repos
-2. For each new PR:
-   - Pull branch locally
-   - Run tests
-   - Review changes with code-reviewer agent
-   - Post review comments via GitHub MCP
-3. Update memory with review status
-```
+- **PR watcher:** every 30 min in work hours — check watched repos, run
+  tests on new PRs, draft review comments for human approval, update queue.
+- **Research digest:** daily — run saved queries, summarize new findings
+  against yesterday's, flag high-priority items, write digest to memory.
+- **Meeting prep:** 30 min before events — pull context on attendees and
+  recent threads, draft talking points. (Reads private comms: needs that
+  specific approval.)
 
-### Personal Research Agent
-```
-Cron: daily at 6 AM
-1. Check saved search queries in memory
-2. Run Exa searches for each query
-3. Summarize new findings
-4. Compare against yesterday's results
-5. Write digest to memory
-6. Flag high-priority items for morning review
-```
+## Verification Gate
 
-### Meeting Prep Agent
-```
-Trigger: 30 min before each calendar event
-1. Read calendar event details
-2. Search memory for context on attendees
-3. Pull recent email/Slack threads with attendees
-4. Prepare talking points and agenda suggestions
-5. Write prep doc to memory
-```
+The harness is real when: a scheduled job ran unattended and left a log +
+output; memory from a previous session was recalled accurately; the queue
+reflects reality; cost per run is known; and the kill switch demonstrably
+stops it. Report which capabilities are enabled and which were *not*
+approved — absence is information.
 
-## Constraints
+## Pitfalls
 
-- Native scheduled prompts share their interactive session. External scheduler invocations start separate sessions unless explicitly resumed.
-- Computer use requires explicit permission grants. Don't assume access.
-- CLI automation still consumes model usage and is subject to the configured provider's limits. Choose appropriate scheduler intervals.
-- Memory files should be kept concise. Archive old data rather than letting files grow unbounded.
-- Always verify that scheduled tasks completed successfully. Add error handling to cron prompts.
+- Session-scoped loops sold as always-on automation.
+- Write-capable schedules enabled before read-only versions are trusted.
+- Unauthenticated webhook triggers running a tool-using agent.
+- Memory growing unbounded and unpruned until recall is noise.
+- No failure alerting: the job died three weeks ago, silently.
+- Autonomy expanding by drift — new capabilities added without the
+  explicit approval the first ones required.

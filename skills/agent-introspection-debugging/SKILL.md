@@ -1,154 +1,132 @@
 ---
 name: agent-introspection-debugging
-description: Structured self-debugging workflow for AI agent failures using capture, diagnosis, contained recovery, and introspection reports. Use when an agent run fails and you need a reproducible diagnosis instead of a retry.
-metadata:
-  origin: ECC
+description: A disciplined self-debugging loop for a failing agent run — capture the failure state, classify the pattern, recover with the smallest reversible action, and report what was learned. Use when an agent loops on the same tools, burns tokens without progress, drifts from the goal, or hits repeated tool/environment errors.
 ---
 
 # Agent Introspection Debugging
 
-Use this skill when an agent run is failing repeatedly, consuming tokens without progress, looping on the same tools, or drifting away from the intended task.
+The most expensive agent failure mode is not the first error — it's the
+fifth identical retry. This skill replaces blind retrying with a short
+loop: capture, classify, probe, recover, report. It is for debugging *this
+run, now*; for systemic problems across runs, use `agent-architecture-audit`.
 
-This is a workflow skill, not a hidden runtime. It teaches the agent to debug itself systematically before escalating to a human.
+## When to Stop and Use This
 
-## When to Activate
+- The same command/tool has failed or repeated twice with no new information.
+- Context is ballooning (huge logs, repeated plans) and reasoning quality
+  is visibly dropping.
+- The work has drifted: you're optimizing a subtask nobody asked for.
+- Environment assumptions feel shaky — wrong directory, branch, port,
+  service state, files that should exist but don't.
 
-- Maximum tool call / loop-limit failures
-- Repeated retries with no forward progress
-- Context growth or prompt drift that starts degrading output quality
-- File-system or environment state mismatch between expectation and reality
-- Tool failures that are likely recoverable with diagnosis and a smaller corrective action
+## Step 1: Capture Before Touching Anything
 
-## Scope Boundaries
+Write down, briefly and factually:
 
-Activate this skill for:
-- capturing failure state before retrying blindly
-- diagnosing common agent-specific failure patterns
-- applying contained recovery actions
-- producing a structured human-readable debug report
-
-Do not use this skill as the primary source for:
-- feature verification after code changes; use `verification-loop`
-- framework-specific debugging when a narrower ECC skill already exists
-- runtime promises the current harness cannot enforce automatically
-
-## Four-Phase Loop
-
-### Phase 1: Failure Capture
-
-Before trying to recover, record the failure precisely.
-
-Capture:
-- error type, message, and stack trace when available
-- last meaningful tool call sequence
-- what the agent was trying to do
-- current context pressure: repeated prompts, oversized pasted logs, duplicated plans, or runaway notes
-- current environment assumptions: cwd, branch, relevant service state, expected files
-
-Minimum capture template:
-
-```markdown
-## Failure Capture
-- Session / task:
-- Goal in progress:
-- Error:
-- Last successful step:
-- Last failed tool / command:
-- Repeated pattern seen:
-- Environment assumptions to verify:
+```
+Goal:            <one sentence — the real objective>
+Last progress:   <last step that verifiably advanced the goal>
+Failure:         <exact error / behavior, quoted>
+Recent actions:  <last few tool calls, noting repeats>
+Assumptions:     <cwd, branch, service/port, files expected to exist>
 ```
 
-### Phase 2: Root-Cause Diagnosis
+Capture first because recovery attempts destroy evidence. If you can't fill
+in "last progress", that itself is the diagnosis: there may have been none.
 
-Match the failure to a known pattern before changing anything.
+## Step 2: Classify the Pattern
 
-| Pattern | Likely Cause | Check |
-| --- | --- | --- |
-| Maximum tool calls / repeated same command | loop or no-exit observer path | inspect the last N tool calls for repetition |
-| Context overflow / degraded reasoning | unbounded notes, repeated plans, oversized logs | inspect recent context for duplication and low-signal bulk |
-| `ECONNREFUSED` / timeout | service unavailable or wrong port | verify service health, URL, and port assumptions |
-| `429` / quota exhaustion | retry storm or missing backoff | count repeated calls and inspect retry spacing |
-| file missing after write / stale diff | race, wrong cwd, or branch drift | re-check path, cwd, git status, and actual file existence |
-| tests still failing after “fix” | wrong hypothesis | isolate the exact failing test and re-derive the bug |
+Match the failure to a known shape before inventing a theory:
 
-Diagnosis questions:
-- is this a logic failure, state failure, environment failure, or policy failure?
-- did the agent lose the real objective and start optimizing the wrong subtask?
-- is the failure deterministic or transient?
-- what is the smallest reversible action that would validate the diagnosis?
+| Pattern | Likely cause | Discriminating check |
+|---|---|---|
+| Same call repeating | Loop with no exit condition; observer never sees progress | List last N calls; are inputs actually changing? |
+| Reasoning degrading over time | Context overflow: duplicated plans, giant logs | Inspect context for bulk with low signal |
+| Connection refused / timeout | Service down, wrong port/URL | Probe the endpoint directly; check process list |
+| 429 / quota errors | Retry storm, missing backoff | Count calls and their spacing |
+| File missing / stale diff | Wrong cwd or branch, race, write went elsewhere | `pwd`, `git status`, check the path exists |
+| "Fixed" but tests still fail | Wrong hypothesis about the bug | Run the single failing test; read its actual assertion |
+| Success claimed, nothing changed | Tool not really executed, or wrong target | Verify the artifact/state directly |
 
-### Phase 3: Contained Recovery
+Then ask: is this a **logic** failure (wrong plan), **state** failure
+(world isn't as assumed), **environment** failure (dependency down), or
+**policy** failure (blocked by a rule/permission)? Each has a different
+recovery; treating a policy block as a logic bug wastes the session.
+Also decide: deterministic (fails every time — debug it) or transient
+(failed once — one careful retry is legitimate).
 
-Recover with the smallest action that changes the diagnosis surface.
+## Step 3: One Probe, Then Recover Small
 
-Safe recovery actions:
-- stop repeated retries and restate the hypothesis
-- trim low-signal context and keep only the active goal, blockers, and evidence
-- re-check the actual filesystem / branch / process state
-- narrow the task to one failing command, one file, or one test
-- switch from speculative reasoning to direct observation
-- escalate to a human when the failure is high-risk or externally blocked
+Before changing anything, run **one discriminating check** — the cheapest
+observation that splits your hypotheses. Examples: print the working
+directory, curl the health endpoint, run the one failing test verbosely,
+list the directory you believe you wrote to.
 
-Do not claim unsupported auto-healing actions like “reset agent state” or “update harness config” unless you are actually doing them through real tools in the current environment.
+Then recover with the smallest reversible action that the probe supports:
 
-Contained recovery checklist:
+- Restate the objective in one sentence; drop subtasks that don't serve it.
+- Re-verify world state directly instead of trusting memory of it.
+- Shrink scope to one file, one command, one test until it passes.
+- Trim context: keep goal, blockers, and evidence; discard bulk logs and
+  superseded plans (summarize them in two lines if they matter).
+- Change strategy only when evidence says the current one is wrong — not
+  because you're frustrated with it.
 
-```markdown
-## Recovery Action
-- Diagnosis chosen:
-- Smallest action taken:
-- Why this is safe:
-- What evidence would prove the fix worked:
+Hard rules during recovery:
+
+- **Never retry the identical action a third time** without new evidence
+  that something changed.
+- **Don't claim powers you don't have.** No "resetting agent state" or
+  "updating harness config" unless you actually do it through real tools.
+- **Escalate when the blocker is external or high-risk** — missing
+  credentials, a down service you don't own, an irreversible action. A
+  clear escalation beats an hour of flailing.
+
+## Step 4: Report So the Next Run Is Smarter
+
+End with a compact report, even (especially) if still blocked:
+
+```
+Failure:     <pattern + exact error>
+Root cause:  <best-supported explanation, or "unknown — ruled out X, Y">
+Recovery:    <action taken>
+Result:      recovered | partial | blocked (on what)
+Evidence:    <command/output proving current state>
+Prevention:  <one change that would stop this recurring>
 ```
 
-### Phase 4: Introspection Report
+"I fixed it" with no evidence is not a report. If code changed during
+recovery, run the normal verification (tests/build) before declaring
+success — recovery is not exempt from proof.
 
-End with a report that makes the recovery legible to the next agent or human.
+## Worked Example
 
-```markdown
-## Agent Self-Debug Report
-- Session / task:
-- Failure:
-- Root cause:
-- Recovery action:
-- Result: success | partial | blocked
-- Token / time burn risk:
-- Follow-up needed:
-- Preventive change to encode later:
-```
+Symptom: agent has run `npm test` four times; suite fails the same way;
+each attempt edits a different file.
 
-## Recovery Heuristics
+Capture shows last progress was "added pagination endpoint"; the failing
+test asserts `next_cursor` exists. Classification: tests still failing
+after "fix" → wrong hypothesis. Probe: run that single test verbosely and
+read the response body it received. It shows the endpoint returning the old
+shape — the running server is a stale process from before the edit (state
+failure, not logic). Recovery: restart the server, re-run the single test
+(passes), then the full suite. Prevention: check for a listening process
+before starting a dev server; note the PID.
 
-Prefer these interventions in order:
+Note what didn't happen: a fifth speculative edit.
 
-1. Restate the real objective in one sentence.
-2. Verify the world state instead of trusting memory.
-3. Shrink the failing scope.
-4. Run one discriminating check.
-5. Only then retry.
+## Verification Gate
 
-Bad pattern:
-- retrying the same action three times with slightly different wording
+Recovery counts as complete only when the original failing action (or its
+narrowed equivalent) now succeeds with observable evidence, or the blocker
+is named precisely enough for a human to remove it. Token/time burn is
+stated honestly if it was large.
 
-Good pattern:
-- capture failure
-- classify the pattern
-- run one direct check
-- change the plan only if the check supports it
+## Pitfalls
 
-## Integration with ECC
-
-- Use `verification-loop` after recovery if code was changed.
-- Use `continuous-learning-v2` when the failure pattern is worth turning into an instinct or later skill.
-- Use `council` when the issue is not technical failure but decision ambiguity.
-- Use `workspace-surface-audit` if the failure came from conflicting local state or repo drift.
-
-## Output Standard
-
-When this skill is active, do not end with “I fixed it” alone.
-
-Always provide:
-- the failure pattern
-- the root-cause hypothesis
-- the recovery action
-- the evidence that the situation is now better or still blocked
+- Retrying with slightly reworded prompts and calling it a new strategy.
+- Debugging from memory of the filesystem instead of looking at it.
+- Fixing three things at once, so nobody learns which mattered.
+- Summarizing away the error message you needed.
+- Treating every failure as a reason to restart from scratch — capture and
+  classify first; often one probe saves the run.

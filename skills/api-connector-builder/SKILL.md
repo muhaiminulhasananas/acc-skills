@@ -1,121 +1,106 @@
 ---
 name: api-connector-builder
-description: Build a new API connector or provider by matching the target repo's existing integration pattern exactly. Use when adding one more integration without inventing a second architecture.
-metadata:
-  version: "1.0.0"
-  origin: ECC direct-port adaptation
+description: Add a new API connector/provider to a codebase by faithfully matching its existing integration pattern — layout, config schema, auth model, error handling, pagination/retry conventions, registry wiring, and test style. Use when asked to build one more integration (Jira, Slack, a payments provider…) in a repo that already has connectors, without inventing a second architecture.
 ---
 
 # API Connector Builder
 
-Use this when the job is to add a repo-native integration surface, not just a generic HTTP client.
+The best new connector is the one that looks like it was always there.
+Reviewers shouldn't be able to tell which integration was added last, and
+maintainers shouldn't need a second mental model. That means the repo's
+existing connectors — not the vendor's docs, not your favorite pattern —
+are the specification.
 
-The point is to match the host repository's pattern:
+## Step 1: Learn the House Style (Before Any Code)
 
-- connector layout
-- config schema
-- auth model
-- error handling
-- test style
-- registration/discovery wiring
+Read at least **two** existing connectors end to end, preferring the most
+recently added or most actively maintained (older ones may embody a
+deprecated pattern — check git history / recent PRs if unsure). Map:
 
-## When to Use
+- **Layout:** directory shape, file naming, where types/models live.
+  (`providers/<name>/{provider,config}.py`, `integrations/<name>/{client,
+  models,connector}.ts`, or whatever this repo does.)
+- **Boundaries:** what's transport vs mapping vs domain logic; what the
+  connector exposes to the rest of the app.
+- **Config:** schema/validation style, how secrets are referenced (env var
+  names, secret store), defaults, required vs optional fields.
+- **Auth:** API key header, OAuth flow, signing — and how token refresh /
+  expiry is handled.
+- **Errors:** the repo's error taxonomy; which vendor errors map to which
+  internal types; what's retryable.
+- **Pagination & rate limits:** cursor vs offset conventions, backoff
+  policy, `Retry-After` handling.
+- **Registration/discovery:** the registry, index, or plugin list a new
+  connector must join to exist at runtime — the step most often forgotten.
+- **Tests:** fixture style (recorded responses, fakes, mocks), naming,
+  what's unit vs integration, how secrets are kept out of fixtures.
+- **Docs:** README/index entries, example configs, capability matrices.
 
-- "Build a Jira connector for this project"
-- "Add a Slack provider following the existing pattern"
-- "Create a new integration for this API"
-- "Build a plugin that matches the repo's connector style"
+Write this map down briefly before building. If the two examples disagree,
+the newer/more-maintained one wins; note the discrepancy rather than
+averaging them.
 
-## Guardrails
+## Step 2: Narrow the Target Surface
 
-- do not invent a new integration architecture when the repo already has one
-- do not start from vendor docs alone; start from existing in-repo connectors first
-- do not stop at transport code if the repo expects registry wiring, tests, and docs
-- do not cargo-cult old connectors if the repo has a newer current pattern
+Define only what this repo needs from the vendor — not the vendor's whole
+API:
 
-## Workflow
+- Auth flow required, and credential type the user must supply.
+- Core entities and the read/write operations actually used.
+- Pagination model, rate limits, webhook vs polling (if events matter).
+- Idempotency: which writes need keys so retries don't duplicate.
+- Anything explicitly out of scope for this iteration.
 
-### 1. Learn the house style
+Check the vendor's current API docs for these endpoints (versions change);
+but where vendor examples conflict with house style, house style wins for
+structure and vendor docs win for wire format.
 
-Inspect at least 2 existing connectors/providers and map:
+## Step 3: Build in the Repo's Layers
 
-- file layout
-- abstraction boundaries
-- config model
-- retry / pagination conventions
-- registry hooks
-- test fixtures and naming
+Mirror the mapped structure slice by slice, typically:
 
-### 2. Narrow the target integration
+1. **Config/schema** with validation that fails fast and names the missing
+   field — never a connector that starts half-configured.
+2. **Client/transport** — base URL, auth injection, timeout, retry/backoff
+   per house policy, rate-limit handling. Secrets come from config/secret
+   store, never hardcoded, never logged.
+3. **Mapping layer** — vendor payloads → internal models, defensively:
+   unknown fields ignored, missing optional fields defaulted, enum values
+   mapped with a safe fallback for values the vendor adds later.
+4. **Connector/provider entrypoint** — the operations the app calls, in
+   the repo's idiom, returning internal types and internal errors.
+5. **Registration** — registry/discovery wiring, capability flags, docs
+   index, example config. A connector that isn't registered doesn't exist.
+6. **Tests** in the house style: mapping tests from recorded/fixture
+   payloads, error-mapping tests (401, 429, 5xx, malformed body),
+   pagination test across at least two pages, config-validation tests.
 
-Define only the surface the repo actually needs:
+## Step 4: Validate Against the Pattern
 
-- auth flow
-- key entities
-- core read/write operations
-- pagination and rate limits
-- webhook or polling model
-
-### 3. Build in repo-native layers
-
-Typical slices:
-
-- config/schema
-- client/transport
-- mapping layer
-- connector/provider entrypoint
-- registration
-- tests
-
-### 4. Validate against the source pattern
-
-The new connector should look obvious in the codebase, not imported from a different ecosystem.
-
-## Reference Shapes
-
-### Provider-style
-
-```text
-providers/
-  existing_provider/
-    __init__.py
-    provider.py
-    config.py
-```
-
-### Connector-style
-
-```text
-integrations/
-  existing/
-    client.py
-    models.py
-    connector.py
-```
-
-### TypeScript plugin-style
-
-```text
-src/integrations/
-  existing/
-    index.ts
-    client.ts
-    types.ts
-    test.ts
-```
+Diff your connector's *shape* against the reference connector: same files,
+same naming, same error types, same test layout. Then run the repo's
+checks: test suite for the integration area, lint/typecheck, and any
+registry/consistency test that enumerates connectors. If there's a
+sandbox/test account for the vendor, one real read call proves auth and
+mapping; never test writes against a production account.
 
 ## Quality Checklist
 
-- [ ] matches an existing in-repo integration pattern
-- [ ] config validation exists
-- [ ] auth and error handling are explicit
-- [ ] pagination/retry behavior follows repo norms
-- [ ] registry/discovery wiring is complete
-- [ ] tests mirror the host repo's style
-- [ ] docs/examples are updated if expected by the repo
+- [ ] Indistinguishable in structure from existing connectors
+- [ ] Config validated; missing/invalid config fails with a clear message
+- [ ] Auth explicit; secrets via config/secret store; nothing secret logged
+- [ ] Vendor errors mapped to internal taxonomy; retryable vs terminal clear
+- [ ] Pagination and rate-limit behavior follow house conventions
+- [ ] Registry/discovery/docs wiring complete
+- [ ] Tests mirror house style and cover mapping, errors, pagination
+- [ ] Scope is what was asked — no speculative extra endpoints
 
-## Related Skills
+## Pitfalls
 
-- `backend-patterns`
-- `mcp-server-patterns`
-- `github-ops`
+- Starting from vendor SDK examples and importing a foreign architecture.
+- Cargo-culting the oldest connector when the repo has since moved on.
+- Stopping at transport code: no registry entry, no tests, no docs.
+- Leaking vendor types/errors into the app's domain layer.
+- Recording test fixtures containing real tokens or personal data —
+  scrub fixtures before committing.
+- Retrying non-idempotent writes without idempotency keys.

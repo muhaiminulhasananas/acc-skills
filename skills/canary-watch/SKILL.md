@@ -1,108 +1,64 @@
 ---
 name: canary-watch
-description: Monitors and verifies deployed URLs after releases by checking HTTP endpoints, SSE streams, static assets, console errors, and performance regressions after deploys, merges, or dependency upgrades. Smoke, canary, and post-deploy verification.
-metadata:
-  origin: ECC
+description: Watch a deployed URL after a release, merge, or dependency upgrade — HTTP status, console and network errors, static assets, API health, SSE streams, and performance versus baseline — with alert thresholds and a clear healthy/regressed verdict. Use for post-deploy verification and launch-window monitoring.
 ---
 
-# Canary Watch — Post-Deploy Monitoring
+# Canary Watch
 
-## When to Use
+A deploy is not done when CI goes green; it's done when the live URL behaves. This skill checks the deployed surface against its pre-deploy baseline and says plainly whether the release is clean.
 
-- After deploying to production or staging
-- After merging a risky PR
-- When you want to verify a fix actually fixed it
-- Continuous monitoring during a launch window
-- After dependency upgrades
+## Modes
 
-## How It Works
+- **Quick check** — one pass, immediate report. Default after any deploy.
+- **Sustained watch** — repeat at an interval for a bounded window (launch, risky migration). Always set an end; an unbounded watch becomes noise nobody reads.
+- **Compare** — staging vs production side by side, to catch environment drift before promotion.
 
-Monitors a deployed URL for regressions. Runs in a loop until stopped or until the watch window expires.
+## What to check each pass
 
-### What It Watches
+1. **HTTP** — status, redirects, TLS validity, response time vs baseline.
+2. **Content markers** — key elements present (heading, nav, primary CTA, footer); a 200 with an empty shell is a failure.
+3. **Console** — new first-party errors since baseline (known third-party noise listed separately).
+4. **Network** — failed API calls, 5xx responses, unexpected new third-party requests.
+5. **Static assets** — JS/CSS/images/fonts return success with expected content types; a HTML error page served as `.js` is a classic silent break.
+6. **API health** — critical endpoints within their latency/error budget.
+7. **SSE/streaming** — event-stream endpoints connect and deliver an initial event or heartbeat within the expected window; record heartbeat latency.
+8. **Performance** — LCP/CLS/INP versus baseline, same measurement profile each pass.
 
-```
-1. HTTP Status — is the page returning 200?
-2. Console Errors — new errors that weren't there before?
-3. Network Failures — failed API calls, 5xx responses?
-4. Performance — LCP/CLS/INP regression vs baseline?
-5. Content — did key elements disappear? (h1, nav, footer, CTA)
-6. API Health — are critical endpoints responding within SLA?
-7. Static Assets — are JS, CSS, image, and font requests returning 2xx/3xx with expected content types?
-8. SSE Streams — do event-stream endpoints connect and receive an initial event or heartbeat?
-```
+Read-only by default: health checks must not mutate production data. Use dedicated health endpoints or safe GETs; never probe with real user credentials.
 
-### Watch Modes
+## Thresholds (tune per product, then keep them stable)
 
-**Quick check** (default): single pass, report results
-```
-/canary-watch https://myapp.com
-```
+**Critical — alert immediately:** non-200 on primary pages; API 5xx; asset 4xx/5xx or wrong content type; SSE fails to connect or drops before first heartbeat; LCP > 4s; a burst of new console errors (>5 distinct first-party).
 
-**Sustained watch**: check every N minutes for M hours
-```
-/canary-watch https://myapp.com --interval 5m --duration 2h
-```
+**Warning — flag in report:** LCP up >500ms vs baseline; CLS > 0.1; response time >2× baseline; SSE heartbeat latency >2× baseline; new console warnings.
 
-**Diff mode**: compare staging vs production
-```
-/canary-watch --compare https://staging.myapp.com https://myapp.com
-```
+**Info — log only:** minor variance; new third-party requests (worth a human glance — supply-chain changes hide here).
 
-### Alert Thresholds
+Baselines come from the last known-good deploy, measured the same way. Without a baseline, report absolute values and label regression judgement as unavailable rather than inventing deltas.
 
-```yaml
-critical:  # immediate alert
-  - HTTP status != 200
-  - Console error count > 5 (new errors only)
-  - LCP > 4s
-  - API endpoint returns 5xx
-  - Static asset returns 4xx/5xx
-  - SSE endpoint cannot connect or drops before first heartbeat
+## Escalation
 
-warning:   # flag in report
-  - LCP increased > 500ms from baseline
-  - CLS > 0.1
-  - New console warnings
-  - Response time > 2x baseline
-  - Static asset content type changed unexpectedly
-  - SSE heartbeat latency > 2x baseline
+On a critical threshold: notify through the channel the team actually watches (chat webhook, paging tool, desktop notification for local watches), include URL, failing check, baseline vs observed, and first-seen time, and keep checking — a single failed pass may be a blip; two consecutive is a pattern. Recommend rollback when a critical failure persists and correlates with the deploy; the decision and execution stay with the release owner and their runbook.
 
-info:      # log only
-  - Minor performance variance
-  - New network requests (third-party scripts added?)
-```
-
-### Notifications
-
-When a critical threshold is crossed:
-- Desktop notification (macOS/Linux)
-- Optional: Slack/Discord webhook
-- Log to `~/.claude/canary-watch.log`
-
-## Output
+## Report shape
 
 ```markdown
-## Canary Report — myapp.com — 2026-03-23 03:15 PST
-
-### Status: HEALTHY ✓
-
-| Check | Result | Baseline | Delta |
-|-------|--------|----------|-------|
-| HTTP | 200 ✓ | 200 | — |
-| Console errors | 0 ✓ | 0 | — |
-| LCP | 1.8s ✓ | 1.6s | +200ms |
-| CLS | 0.01 ✓ | 0.01 | — |
-| API /health | 145ms ✓ | 120ms | +25ms |
-| Static assets | 42/42 ✓ | 42/42 | — |
-| SSE /events | connected ✓ | connected | +80ms heartbeat |
-
-### No regressions detected. Deploy is clean.
+## Canary — <host> — <time, deploy/build id>
+Status: HEALTHY | DEGRADED | REGRESSED
+| Check | Observed | Baseline | Delta |
+| HTTP / console / LCP / CLS / API / assets / SSE | … | … | … |
+New issues since baseline: …
+Action: none | investigate <x> | recommend rollback (reason)
+Watch window: passes n, next check / ended at …
 ```
 
-## Integration
+## Verification gate
 
-Pair with:
-- `/browser-qa` for pre-deploy verification
-- Hooks: add as a PostToolUse hook on `git push` to auto-check after deploys
-- CI: run in GitHub Actions after deploy step
+- [ ] Baseline identified (or its absence stated)
+- [ ] Every check measured, none assumed from CI status
+- [ ] Criticals alerted with evidence; blips distinguished from patterns
+- [ ] Watch has an end condition; final status reported even if healthy
+
+## Pitfalls
+
+Checking only the homepage status code; no baseline, so "slow" is unfalsifiable; alerting on third-party noise until alerts get ignored; mutating probes; watching forever with no verdict; declaring clean while assets or streams are broken.

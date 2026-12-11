@@ -1,445 +1,76 @@
 ---
 name: clickhouse-io
-description: ClickHouse database patterns, query optimization, analytics, and data engineering best practices for high-performance analytical workloads. Use when writing ClickHouse schemas or queries, or when an analytical query is too slow.
-metadata:
-  origin: ECC
+description: Design and optimise ClickHouse analytics — MergeTree family engine choice, partition and ordering keys, data types, batch ingestion, materialised views, query patterns, and performance diagnosis via system tables. Use for ClickHouse schemas, slow analytical queries, real-time dashboards, or migrating OLAP workloads from row stores.
 ---
 
-# ClickHouse Analytics Patterns
+# ClickHouse Analytics
 
-ClickHouse-specific patterns for high-performance analytics and data engineering.
+ClickHouse rewards designing tables around the queries you'll actually run, and punishes row-store habits: tiny inserts, `SELECT *`, joins as a lifestyle, and ordering keys chosen by habit. Think columnar, append-mostly, batch-fed.
 
-## When to Activate
+## Engine choice
 
-- Designing ClickHouse table schemas (MergeTree engine selection)
-- Writing analytical queries (aggregations, window functions, joins)
-- Optimizing query performance (partition pruning, projections, materialized views)
-- Ingesting large volumes of data (batch inserts, Kafka integration)
-- Migrating from PostgreSQL/MySQL to ClickHouse for analytics
-- Implementing real-time dashboards or time-series analytics
+- **MergeTree** — default for append-only events/facts.
+- **ReplacingMergeTree** — duplicates collapse on merge by ordering key, optionally keeping the row with the highest version column. Deduplication is eventual (at merge time), so queries needing exact current state may need `FINAL` or `argMax` patterns — both cost; design so you rarely need them.
+- **AggregatingMergeTree** — stores aggregate *states* (`AggregateFunction` columns) fed by materialised views; read with `-Merge` combinators.
+- **SummingMergeTree** — simple numeric rollups by key.
+- Distributed/Replicated variants layer on top for clusters; get the single-node design right first.
 
-## Overview
+## Keys: partition for pruning, order for skipping
 
-ClickHouse is a column-oriented database management system (DBMS) for online analytical processing (OLAP). It's optimized for fast analytical queries on large datasets.
-
-**Key Features:**
-- Column-oriented storage
-- Data compression
-- Parallel query execution
-- Distributed queries
-- Real-time analytics
-
-## Table Design Patterns
-
-### MergeTree Engine (Most Common)
+`PARTITION BY` (usually `toYYYYMM(date)` or daily for very high volume) prunes whole part sets and enables retention by partition drop. Too many partitions (hourly for years, high-cardinality keys) destroys merge performance. `ORDER BY` is the primary index: put columns you filter on most, in an order that serves common query shapes — typically low-cardinality dimensions before high-cardinality IDs, or time first for time-range scans. The ordering also drives compression: similar values adjacent compress well.
 
 ```sql
-CREATE TABLE markets_analytics (
-    date Date,
-    market_id String,
-    market_name String,
-    volume UInt64,
-    trades UInt32,
-    unique_traders UInt32,
-    avg_trade_size Float64,
-    created_at DateTime
-) ENGINE = MergeTree()
-PARTITION BY toYYYYMM(date)
-ORDER BY (date, market_id)
-SETTINGS index_granularity = 8192;
+CREATE TABLE events (
+    event_date Date,
+    tenant_id  LowCardinality(String),
+    event_type LowCardinality(String),
+    user_id    String,
+    amount     Decimal(18, 2),
+    ts         DateTime64(3)
+) ENGINE = MergeTree
+PARTITION BY toYYYYMM(event_date)
+ORDER BY (tenant_id, event_date, event_type, user_id);
 ```
 
-### ReplacingMergeTree (Deduplication)
+Types: smallest integer that fits, `LowCardinality(String)` for repeated strings, `Enum` for closed sets, `Decimal` for money (not Float), `Date`/`DateTime` over string timestamps, `Nullable` only when null is semantically real (it costs). Avoid storing JSON blobs you'll filter on — extract hot fields into columns.
+
+## Query patterns
+
+- Filter on ordering/partition columns; select named columns only.
+- Aggregations: `countIf`, `sumIf`, `uniq` (approx) vs `uniqExact` (know which you're claiming), `quantile`/`quantiles` for percentiles, `argMax(value, ts)` for latest-per-key.
+- Funnels/cohorts: aggregate per user first, then count conditions with `countIf`; retention via first-seen date joined back — or window functions where clearer.
+- Joins: prefer dictionaries for dimension lookups, `IN` subqueries, or denormalising at ingest. If you must join, put the smaller side appropriately and check `EXPLAIN`.
+- Pre-aggregate hot dashboards with materialised views into AggregatingMergeTree; remember MVs process *inserted blocks*, so backfills and updates need a plan (they don't retroactively fix history).
+
+## Ingestion
+
+Batch inserts — thousands to hundreds of thousands of rows per insert, or use async inserts / a buffer (Kafka engine, queue) so parts stay large. Row-at-a-time inserts create part explosions and merge debt ("too many parts" errors). Make ingestion idempotent where retries exist: deterministic event IDs + ReplacingMergeTree, or dedupe tokens. CDC streams: land changes as events with version/tombstone handling rather than expecting OLTP-style updates; mutations (`ALTER ... UPDATE/DELETE`) are heavyweight rewrites, not row operations.
+
+## Diagnosing slowness
 
 ```sql
--- For data that may have duplicates (e.g., from multiple sources)
-CREATE TABLE user_events (
-    event_id String,
-    user_id String,
-    event_type String,
-    timestamp DateTime,
-    properties String
-) ENGINE = ReplacingMergeTree()
-PARTITION BY toYYYYMM(timestamp)
-ORDER BY (user_id, event_id, timestamp)
-PRIMARY KEY (user_id, event_id);
-```
-
-### AggregatingMergeTree (Pre-aggregation)
-
-```sql
--- For maintaining aggregated metrics
-CREATE TABLE market_stats_hourly (
-    hour DateTime,
-    market_id String,
-    total_volume AggregateFunction(sum, UInt64),
-    total_trades AggregateFunction(count, UInt32),
-    unique_users AggregateFunction(uniq, String)
-) ENGINE = AggregatingMergeTree()
-PARTITION BY toYYYYMM(hour)
-ORDER BY (hour, market_id);
-
--- Query aggregated data
-SELECT
-    hour,
-    market_id,
-    sumMerge(total_volume) AS volume,
-    countMerge(total_trades) AS trades,
-    uniqMerge(unique_users) AS users
-FROM market_stats_hourly
-WHERE hour >= toStartOfHour(now() - INTERVAL 24 HOUR)
-GROUP BY hour, market_id
-ORDER BY hour DESC;
-```
-
-## Query Optimization Patterns
-
-### Efficient Filtering
-
-```sql
--- PASS: GOOD: Use indexed columns first
-SELECT *
-FROM markets_analytics
-WHERE date >= '2025-01-01'
-  AND market_id = 'market-123'
-  AND volume > 1000
-ORDER BY date DESC
-LIMIT 100;
-
--- FAIL: BAD: Filter on non-indexed columns first
-SELECT *
-FROM markets_analytics
-WHERE volume > 1000
-  AND market_name LIKE '%election%'
-  AND date >= '2025-01-01';
-```
-
-### Aggregations
-
-```sql
--- PASS: GOOD: Use ClickHouse-specific aggregation functions
-SELECT
-    toStartOfDay(created_at) AS day,
-    market_id,
-    sum(volume) AS total_volume,
-    count() AS total_trades,
-    uniq(trader_id) AS unique_traders,
-    avg(trade_size) AS avg_size
-FROM trades
-WHERE created_at >= today() - INTERVAL 7 DAY
-GROUP BY day, market_id
-ORDER BY day DESC, total_volume DESC;
-
--- PASS: Use quantile for percentiles (more efficient than percentile)
-SELECT
-    quantile(0.50)(trade_size) AS median,
-    quantile(0.95)(trade_size) AS p95,
-    quantile(0.99)(trade_size) AS p99
-FROM trades
-WHERE created_at >= now() - INTERVAL 1 HOUR;
-```
-
-### Window Functions
-
-```sql
--- Calculate running totals
-SELECT
-    date,
-    market_id,
-    volume,
-    sum(volume) OVER (
-        PARTITION BY market_id
-        ORDER BY date
-        ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
-    ) AS cumulative_volume
-FROM markets_analytics
-WHERE date >= today() - INTERVAL 30 DAY
-ORDER BY market_id, date;
-```
-
-## Data Insertion Patterns
-
-### Bulk Insert (Recommended)
-
-```typescript
-import { createClient } from '@clickhouse/client'
-
-const clickhouse = createClient({
-  url: process.env.CLICKHOUSE_URL ?? 'http://localhost:8123',
-  username: process.env.CLICKHOUSE_USER,
-  password: process.env.CLICKHOUSE_PASSWORD
-})
-
-// PASS: Batch insert (efficient)
-async function bulkInsertTrades(trades: Trade[]) {
-  await clickhouse.insert({
-    table: 'trades',
-    values: trades.map(trade => ({
-      id: trade.id,
-      market_id: trade.market_id,
-      user_id: trade.user_id,
-      amount: trade.amount,
-      timestamp: trade.timestamp.toISOString()
-    })),
-    format: 'JSONEachRow'
-  })
-}
-
-// FAIL: Individual inserts (slow)
-async function insertTrade(trade: Trade) {
-  // Don't do this in a loop!
-  await clickhouse.insert({
-    table: 'trades',
-    values: [{
-      id: trade.id,
-      market_id: trade.market_id,
-      user_id: trade.user_id,
-      amount: trade.amount,
-      timestamp: trade.timestamp.toISOString()
-    }],
-    format: 'JSONEachRow'
-  })
-}
-```
-
-### Streaming Insert
-
-```typescript
-// For continuous data ingestion
-import { Readable } from 'node:stream'
-
-async function streamInserts(dataSource: AsyncIterable<Record<string, unknown>>) {
-  await clickhouse.insert({
-    table: 'trades',
-    values: Readable.from(dataSource, { objectMode: true }),
-    format: 'JSONEachRow'
-  })
-}
-```
-
-## Materialized Views
-
-### Real-time Aggregations
-
-```sql
--- Create materialized view for hourly stats
-CREATE MATERIALIZED VIEW market_stats_hourly_mv
-TO market_stats_hourly
-AS SELECT
-    toStartOfHour(timestamp) AS hour,
-    market_id,
-    sumState(amount) AS total_volume,
-    countState() AS total_trades,
-    uniqState(user_id) AS unique_users
-FROM trades
-GROUP BY hour, market_id;
-
--- Query the materialized view
-SELECT
-    hour,
-    market_id,
-    sumMerge(total_volume) AS volume,
-    countMerge(total_trades) AS trades,
-    uniqMerge(unique_users) AS users
-FROM market_stats_hourly
-WHERE hour >= now() - INTERVAL 24 HOUR
-GROUP BY hour, market_id;
-```
-
-## Performance Monitoring
-
-### Query Performance
-
-```sql
--- Check slow queries
-SELECT
-    query_id,
-    user,
-    query,
-    query_duration_ms,
-    read_rows,
-    read_bytes,
-    memory_usage
+-- slowest recent queries
+SELECT query_duration_ms, read_rows, read_bytes, memory_usage, query
 FROM system.query_log
-WHERE type = 'QueryFinish'
-  AND query_duration_ms > 1000
-  AND event_time >= now() - INTERVAL 1 HOUR
-ORDER BY query_duration_ms DESC
-LIMIT 10;
+WHERE type = 'QueryFinish' AND event_time >= now() - INTERVAL 1 HOUR
+ORDER BY query_duration_ms DESC LIMIT 10;
+
+-- part health / table size
+SELECT table, count() AS parts, sum(rows) AS rows,
+       formatReadableSize(sum(bytes_on_disk)) AS size
+FROM system.parts WHERE active GROUP BY table ORDER BY parts DESC;
 ```
 
-### Table Statistics
+Use `EXPLAIN indexes = 1` to confirm partition pruning and granule skipping; check `system.merges` for merge backlog. Common culprits: filtering on non-key columns, `FINAL` everywhere, string functions over huge scans, too many small parts, wrong partition granularity.
 
-```sql
--- Check table sizes
-SELECT
-    database,
-    table,
-    formatReadableSize(sum(bytes)) AS size,
-    sum(rows) AS rows,
-    max(modification_time) AS latest_modification
-FROM system.parts
-WHERE active
-GROUP BY database, table
-ORDER BY sum(bytes) DESC;
-```
+## Verification gate
 
-## Common Analytics Queries
+- [ ] Engine matches dedupe/aggregation semantics; eventual-consistency points named
+- [ ] Partition count bounded over retention; ordering key justified by top queries
+- [ ] Insert path batches; retry/idempotency behaviour defined
+- [ ] Key queries checked with EXPLAIN; read_rows sane vs table size
+- [ ] Retention/TTL and backup/restore considered, not assumed
 
-### Time Series Analysis
+## Pitfalls
 
-```sql
--- Daily active users
-SELECT
-    toDate(timestamp) AS date,
-    uniq(user_id) AS daily_active_users
-FROM events
-WHERE timestamp >= today() - INTERVAL 30 DAY
-GROUP BY date
-ORDER BY date;
-
--- Retention analysis
-SELECT
-    signup_date,
-    countIf(days_since_signup = 0) AS day_0,
-    countIf(days_since_signup = 1) AS day_1,
-    countIf(days_since_signup = 7) AS day_7,
-    countIf(days_since_signup = 30) AS day_30
-FROM (
-    SELECT
-        user_id,
-        min(toDate(timestamp)) AS signup_date,
-        toDate(timestamp) AS activity_date,
-        dateDiff('day', signup_date, activity_date) AS days_since_signup
-    FROM events
-    GROUP BY user_id, activity_date
-)
-GROUP BY signup_date
-ORDER BY signup_date DESC;
-```
-
-### Funnel Analysis
-
-```sql
--- Conversion funnel
-SELECT
-    countIf(step = 'viewed_market') AS viewed,
-    countIf(step = 'clicked_trade') AS clicked,
-    countIf(step = 'completed_trade') AS completed,
-    round(clicked / viewed * 100, 2) AS view_to_click_rate,
-    round(completed / clicked * 100, 2) AS click_to_completion_rate
-FROM (
-    SELECT
-        user_id,
-        session_id,
-        event_type AS step
-    FROM events
-    WHERE event_date = today()
-)
-GROUP BY session_id;
-```
-
-### Cohort Analysis
-
-```sql
--- User cohorts by signup month
-SELECT
-    toStartOfMonth(signup_date) AS cohort,
-    toStartOfMonth(activity_date) AS month,
-    dateDiff('month', cohort, month) AS months_since_signup,
-    count(DISTINCT user_id) AS active_users
-FROM (
-    SELECT
-        user_id,
-        min(toDate(timestamp)) OVER (PARTITION BY user_id) AS signup_date,
-        toDate(timestamp) AS activity_date
-    FROM events
-)
-GROUP BY cohort, month, months_since_signup
-ORDER BY cohort, months_since_signup;
-```
-
-## Data Pipeline Patterns
-
-### ETL Pattern
-
-```typescript
-// Extract, Transform, Load
-async function etlPipeline() {
-  // 1. Extract from source
-  const rawData = await extractFromPostgres()
-
-  // 2. Transform
-  const transformed = rawData.map(row => ({
-    date: new Date(row.created_at).toISOString().split('T')[0],
-    market_id: row.market_slug,
-    volume: parseFloat(row.total_volume),
-    trades: parseInt(row.trade_count)
-  }))
-
-  // 3. Load to ClickHouse
-  await bulkInsertToClickHouse(transformed)
-}
-
-// Run periodically
-setInterval(etlPipeline, 60 * 60 * 1000)  // Every hour
-```
-
-### Change Data Capture (CDC)
-
-```typescript
-// Listen to PostgreSQL changes and sync to ClickHouse
-import { Client } from 'pg'
-
-const pgClient = new Client({ connectionString: process.env.DATABASE_URL })
-
-pgClient.query('LISTEN market_updates')
-
-pgClient.on('notification', async (msg) => {
-  const update = JSON.parse(msg.payload)
-
-  await clickhouse.insert({
-    table: 'market_updates',
-    values: [
-      {
-        market_id: update.id,
-        event_type: update.operation,  // INSERT, UPDATE, DELETE
-        timestamp: new Date(),
-        data: JSON.stringify(update.new_data)
-      }
-    ],
-    format: 'JSONEachRow'
-  })
-})
-```
-
-## Best Practices
-
-### 1. Partitioning Strategy
-- Partition by time (usually month or day)
-- Avoid too many partitions (performance impact)
-- Use DATE type for partition key
-
-### 2. Ordering Key
-- Put most frequently filtered columns first
-- Consider cardinality (high cardinality first)
-- Order impacts compression
-
-### 3. Data Types
-- Use smallest appropriate type (UInt32 vs UInt64)
-- Use LowCardinality for repeated strings
-- Use Enum for categorical data
-
-### 4. Avoid
-- SELECT * (specify columns)
-- FINAL (merge data before query instead)
-- Too many JOINs (denormalize for analytics)
-- Small frequent inserts (batch instead)
-
-### 5. Monitoring
-- Track query performance
-- Monitor disk usage
-- Check merge operations
-- Review slow query log
-
-**Remember**: ClickHouse excels at analytical workloads. Design tables for your query patterns, batch inserts, and leverage materialized views for real-time aggregations.
+Treating ClickHouse as a transactional store; updates/deletes as routine operations; `SELECT *` in production queries; Float for money; materialised views without a backfill story; migrating a Postgres schema 1:1 and expecting speed.

@@ -1,157 +1,106 @@
 ---
 name: inherit-legacy-style
-description: Prevent AI style drift on legacy projects by scanning the codebase for implicit conventions, resolving conflicts with the operator one at a time, and writing an enforceable .ai-style-rules.md (Golden Files, naming rules, DONTs) plus an optional CLAUDE.md hook. Use when onboarding an AI agent onto a hand-written legacy codebase or extracting a project's unwritten coding rules.
-metadata:
-  origin: community
-allowed-tools: Read, Glob, Grep, Bash, Edit, Write, AskUserQuestion
+description: Extract a legacy codebase's implicit conventions into enforceable style rules — scanning for real patterns, resolving conflicts with the owner one at a time, and producing golden-file exemplars plus explicit don'ts. Use when onboarding an AI agent (or new developer) onto a hand-written codebase that must not drift.
 ---
 
 # Inherit Legacy Style
 
-Prevents AI code style drift in legacy projects by scanning the codebase for implicit conventions across 4 meta-architecture dimensions, resolving conflicts with the user one at a time, and crystallizing the consensus into an enforceable `.ai-style-rules.md`. Fully language- and framework-agnostic.
+Legacy codebases run on unwritten rules: where state lives, how errors
+propagate, what a file looks like top to bottom. An AI agent (or a new
+hire) that ignores them produces code that works but does not belong —
+and review becomes a style argument on every diff. This skill measures
+the conventions that actually exist and writes them down as checkable
+rules, without relitigating the codebase's technology choices.
 
-## When to Activate
+## First: measure scale, pick a mode
 
-- User types `/inherit-legacy-style`
-- User mentions onboarding AI onto a hand-written legacy project
-- User is worried about AI-generated code "drifting" from existing project conventions
-- User wants to extract and codify their project's implicit coding rules
+Count source files and announce the mode before scanning:
 
-## When to Use
+- **First-time (no rules file):** full scan, sampled proportionally.
+  A 40-file project gets read nearly whole; a 5,000-file repo gets
+  stratified sampling (by directory, age, and churn) plus `git log --stat`
+  summaries. Sampling a tiny project starves the signal; reading a huge
+  one whole blows the budget.
+- **Incremental (rules file exists):** diff since the recorded commit
+  fingerprint, inspect what changed, and check new code against existing
+  rules. Append an evolution log; never silently overwrite prior rules.
 
-Use this skill when you need to preserve legacy project style and prevent AI-generated style drift. See **When to Activate** above for trigger conditions.
+## Scan four dimensions
 
-## Prerequisites
+Conventions hide in structure more than syntax:
 
-- Git (recommended; non-Git projects fall back to file timestamps for incremental mode)
-- Read/Write access to the project root (generates `.ai-style-rules.md` and optionally `CLAUDE.md`)
+1. **File anatomy** — declaration order (imports → types → main logic →
+   helpers → exports), file size norms, one-component-per-file or grouped.
+2. **State and control flow** — naming for async state, loading/error
+   flags, pagination; where state lives (local, store, URL, server cache).
+3. **Infrastructure placement** — where cross-cutting concerns sit:
+   interceptors, formatters, middleware, shared utilities, and how new
+   code is expected to plug into them.
+4. **Error handling** — try/catch vs global handler vs result types,
+   null-check habits, logging conventions, user-facing error shape.
 
-## Workflow
+Count what you find. Evidence ("312 of 340 components fetch via the
+shared hook; 28 call the API directly") beats impressions.
 
-### Step 0 — Auto-Detect Mode
+## Resolve conflicts by signal strength
 
-Silently check for `.ai-style-rules.md` at the project root:
+- **Weak minority** (a small fraction, low absolute count): majority wins;
+  the minority pattern goes into the Don'ts so it stops spreading. No
+  need to interrupt the owner.
+- **Strong split** (near-even, or a semantic fork on a core dimension —
+  two error-handling philosophies): ask the owner, **one question at a
+  time**, with evidence and a recommendation. Stacked questionnaires get
+  skimmed; single decisions get made.
+- **Small projects:** 3-vs-2 is not a majority. Ask.
 
-| File exists? | Mode |
-|---|---|
-| No | **Branch A — First-time Full-Scan** |
-| Yes | **Branch B — Incremental Sniff** |
+Never copy defects from exemplar files: inherit structure, flag bugs.
+And never judge the stack — the goal is alignment with this codebase,
+not migration to a better one.
 
-Announce the mode in one line and proceed — never ask the user to pick.
+## The rules file
 
-### Branch A — First-time Full-Scan
+Produce `.ai-style-rules.md` at the project root, headed with date,
+commit fingerprint, and scale tier, containing:
 
-**1. Measure scale, pick a scanning tier**
+- **Golden files** — real exemplar paths, each annotated with what it
+  demonstrates ("`src/orders/OrderList.tsx` — canonical list page: hook
+  usage, loading/error states, pagination naming").
+- **Naming and state rules** — concrete and checkable ("async flags are
+  `isLoading`/`isError`, never `loading`"), each traceable to evidence.
+- **Don'ts** — anti-patterns present in the codebase that must not
+  propagate, with the preferred alternative.
+- **Evolution log** — dated entries appended on incremental runs.
 
-```bash
-git ls-files | grep -cE '\.(js|ts|jsx|tsx|vue|py|go|rs|java|kt|rb|php|cs|swift|c|cpp|h)$'
-```
+Optionally hook it into agent instructions (`CLAUDE.md` referencing the
+rules file) at a strength the owner chooses: a soft reference the agent
+reads each session is usually enough; mechanical enforcement (lint rules,
+CI checks) only where a rule is unambiguous and the owner wants it.
+Do not default to the hard hook unasked.
 
-| Tier | Source files | Strategy |
-|---|---|---|
-| Small | ≲ 50 | Full close-read every source |
-| Medium | 50–500 | Infra layer = full read; business layer = sample 2–3 per dimension |
-| Large | ≳ 500 | Strict sampling + budget cap; `--stat` summary first, then targeted reads |
+## Enforcement in daily work
 
-**2. Scan along 4 dimensions**
+When the hook is active, code-writing tasks open with a one-line
+compliance declaration: which golden file is being followed and which
+Don'ts are being avoided. It costs a sentence and catches drift before
+the diff exists. Reviewers (human or agent) check diffs against the
+rules file, citing rule and exemplar rather than personal taste.
 
-1. **File Anatomy** — in-file declaration order (imports → types → main logic → helpers → export)
-2. **State & Control Flow** — naming conventions for async state, pagination, flags
-3. **Infrastructure** — where cross-cutting utils live (interceptors, formatters, middleware)
-4. **Error Handling** — try/catch vs global interceptor vs Result return; null-check habits
+## Verification gate
 
-**3. Apply signal-threshold noise reduction**
+- [ ] Mode and scale announced; sampling proportional to project size
+- [ ] Every rule backed by counted evidence or an owner decision
+- [ ] Conflicts resolved one at a time; weak minorities recorded as Don'ts
+- [ ] Golden files are real, current, and annotated
+- [ ] Rules file carries commit fingerprint; incremental runs append, not overwrite
+- [ ] Enforcement strength chosen by the owner, not assumed
 
-Before interrupting the user, evaluate signal strength:
+## Pitfalls
 
-- **Weak signal** → auto-suppress: minority <5% AND count <10 → majority wins, minority goes to DONTs
-- **Strong signal** → grill: near-even split, or semantic fork on a core dimension
-- **Small-project exception**: sources ≲50, "3 vs 2" is NOT a majority → grill it
-
-**4. Resolve conflicts one at a time (Grilling Protocol)**
-
-For each strong-signal conflict, present exactly ONE question with 4 options:
-
-> Evidence: `pathA` uses style X, `pathB` uses style Y
-> WARNING: Risk: mixing both fractures the project style
-> Choose: `1` follow X  `2` follow Y  `3` this is evolution, update rules  `4` I have a new rule
-
-Suspend until the user answers, then proceed to the next conflict. Never stack questions.
-
-**5. Generate `.ai-style-rules.md`** with three mandatory sections:
-- **[Golden Files]** — real exemplar paths annotated with what they demonstrate
-- **[Naming & State-Control Rules]** — concrete, checkable conventions
-- **[DONTs]** — anti-patterns that must not propagate
-
-**6. Install the persistent hook**
-
-Ask the user for enforcement strength (use `AskUserQuestion`):
-
-| Option | Mechanism |
-|---|---|
-| **1** Soft hook (recommended) | Write `@.ai-style-rules.md` reference into project `CLAUDE.md` |
-| **2** Hard hook | Soft hook + `PreToolUse[Write\|Edit\|MultiEdit]` Hook in `settings.json` |
-| **3** No hook | Keep the rules file; user references manually |
-
-### Branch B — Incremental Sniff
-
-1. Read existing `.ai-style-rules.md`; if it has a commit fingerprint, `git diff <last_hash> HEAD --stat` to pinpoint delta
-2. Read recent Git changes (`git log -3 --stat` → inspect suspect files on demand)
-3. For oversized diffs (>hundreds of files): `--stat` summary only + sample the largest changes
-4. Compare new code against recorded rules → conflicts go through Grilling Protocol
-5. Append evolution log at the end of `.ai-style-rules.md` (never overwrite old rules)
-
-### Per-Turn Enforcement
-
-When `.ai-style-rules.md` is in context (loaded via CLAUDE.md), every code-writing task must open with a **compliance declaration** in the reasoning chain, naming the exemplar being followed and the DONTs being avoided.
-
-## How It Works
-
-This skill auto-detects whether it's a first-time or incremental run via `.ai-style-rules.md` presence:
-
-- **First-time (Branch A)** — Measures project scale, scans codebase across 4 meta-architecture dimensions (File Anatomy, State & Control Flow, Infrastructure, Error Handling), applies signal-threshold noise reduction to suppress weak conflicts, resolves strong-signal conflicts one-at-a-time with the user, generates `.ai-style-rules.md` with Golden Files / Naming Rules / DONTs, and offers optional enforcement hooks.
-- **Incremental (Branch B)** — Reads existing rules, checks recent Git diffs for new or conflicting patterns, runs the same one-at-a-time grilling protocol for any conflicts found, and appends evolution logs without overwriting existing rules.
-- **Per-Turn Enforcement** — When hooked via `CLAUDE.md`, every code-writing task opens with a compliance declaration naming the exemplar followed and the DONTs avoided.
-
-## Output Specification
-
-- `.ai-style-rules.md` at project root (with commit fingerprint + scale tier in header)
-- Optionally `CLAUDE.md` with `@.ai-style-rules.md` reference
-- Evolution logs appended as `### [YYYY-MM-DD] Style Evolution Log` entries
-
-## Anti-Patterns
-
-- FAIL: Do NOT skip the scale measurement step — sampling a 30-file project "starves" it; full-scanning a 5,000-file repo blows up
-- FAIL: Do NOT stack multiple conflict questions at once — grilling is strictly one-at-a-time
-- FAIL: Do NOT overwrite old rules in incremental mode — always append evolution logs
-- FAIL: Do NOT default to "hard hook" without asking — enforcement strength is the user's call
-- FAIL: Do NOT judge syntax or tech-stack quality — this skill aligns meta-architecture only
-- FAIL: Do NOT copy bugs from exemplar files — reuse structure, flag defects
-
-## Best Practices
-
-- Announce the detected mode (first-time vs incremental) and scale tier in one line before scanning
-- For large projects, read `--stat` summaries first, then targeted `Read` on suspect files
-- Let the signal threshold handle noise — a 843-vs-8 naming split should auto-resolve without user interruption
-- When in doubt about signal strength, lean toward asking
-- The CLAUDE.md soft hook (`@.ai-style-rules.md`) is usually sufficient; hard hook only if the user wants mechanical enforcement
-
-## Related Skills
-
-- `init` — initialize a new CLAUDE.md with codebase documentation
-- `code-review` — review diffs for correctness and style issues
-- `simplify` — review code for reuse and simplification opportunities
-
-## Examples
-
-1. **First-time onboarding**
-   - User: "Help me onboard AI to this older codebase without changing its style."
-   - Action: Run Branch A full-scan → measure scale → scan 4 dimensions → grill conflicts → generate `.ai-style-rules.md` → offer hook strength (soft/hard/none).
-
-2. **Incremental update after team changes**
-   - User: "We added a new module; keep existing style rules intact."
-   - Action: Run Branch B incremental sniff → compare Git deltas to recorded rules → grill any new conflicts → append evolution log without overwriting.
-
-3. **Enforcing DONTs via CLAUDE.md**
-   - User: "Make sure all new code stays consistent with the project's rules."
-   - Action: Soft hook installed → `.ai-style-rules.md` auto-loaded every session → every code-writing task opens with compliance declaration, reusing exemplar patterns and avoiding DONTs.
+- Writing aspirational rules ("we use clean architecture") the codebase
+  does not follow — agents then produce code alien to the project.
+- Codifying the newest files only, when the bulk of the codebase (and
+  its maintainers' habits) follow the older pattern. Surface the tension
+  to the owner instead of picking silently.
+- Rules so numerous or vague that none are checkable. Fewer, sharper rules win.
+- Treating the rules file as write-once; conventions evolve, and the
+  evolution log is how the file stays trustworthy.

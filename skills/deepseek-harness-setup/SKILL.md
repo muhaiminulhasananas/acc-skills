@@ -1,89 +1,54 @@
 ---
 name: deepseek-harness-setup
-description: "Install and operate Everything Claude Code (ECC) on the DeepSeek Harness (DSH): native skill roots (~/.dsh/skills, .agents/skills), the @deepseek-ai/dsh-hooks-claude-code bridge for command hooks, bare-insert patch mounting, generator usage, event-support limits, and update workflow. Use when setting up ECC on DeepSeek Harness, wiring ECC hooks into a DSH profile, or debugging why ECC skills or hooks do not appear in a DSH session."
-metadata:
-  origin: community
+description: Install a Claude-Code-style skill/hook library onto the DeepSeek Harness (DSH) — native skill roots, the command-hook bridge, profile patch mounting, and debugging why skills or hooks do not appear. Use when setting up such a library on DSH or diagnosing a DSH session that misses skills/hooks.
 ---
 
 # DeepSeek Harness Setup
 
-Run ECC on the DeepSeek Harness. Full guide: `docs/DEEPSEEK-HARNESS-GUIDE.md`.
+Goal: skills discovered natively, command hooks running through the first-party bridge, and verification that proves both — DSH config composition can silently drop entries.
 
-## When to Use
+> Paths/event support reflect one known-good setup and drift between versions. Confirm against the installed DSH docs, and only link a reviewed, pinned library checkout — its hooks run with your privileges.
 
-- Installing ECC skills or hooks on a DeepSeek Harness install.
-- Deciding which ECC surfaces work on DSH and which do not.
-- Debugging a DSH session that does not show ECC skills or does not fire ECC hooks.
+## Concepts
 
-## How It Works
+- **Skills need no conversion.** DSH reads `SKILL.md` frontmatter from native roots. Project roots (`.dsh/`, `.agents/`) outrank the user root (`~/.dsh/skills/`); a same-named project skill shadows yours — check shadowing before debugging anything else.
+- **Hooks need translation** via the `@deepseek-ai/dsh-hooks-claude-code` bridge mounted in a profile. A generator converts the library's hooks file to bridge format: normalising tool-name matchers, inlining the plugin-root path (the bridge does not export it), preserving timeouts, skipping events the bridge cannot represent.
+- **Some surfaces don't port.** Slash commands are a Claude Code mechanism — on DSH use skills. Agent definitions may not dispatch natively; treat as prompt guidance until verified.
 
-1. **Skills need no conversion.** DSH reads `SKILL.md` frontmatter
-   (name/description) from native skill roots. Link the ECC catalog once:
+## Workflow
 
-   ```bash
-   ln -s /path/to/ECC/skills/<skill-name> ~/.dsh/skills/<skill-name>
-   ```
-
-   Root priority (project `.dsh` and `.agents` roots beat `~/.dsh`): skip
-   linking skills whose names already exist in a higher-priority root.
-   Substitute real skill names for the placeholders; the angle brackets are
-   not shell syntax.
-
-2. **Hooks go through the first-party bridge.** Generate a DSH-format config
-   from the canonical ECC hooks file:
-
-   ```bash
-   node scripts/dsh/generate-hooks-config.js --ecc-root /path/to/ECC --out ~/.dsh/ecc/hooks-dsh.json
-   ```
-
-   The generator lower-cases tool-name matchers, prefixes
-   `CLAUDE_PLUGIN_ROOT`/`ECC_PLUGIN_ROOT` inline (the bridge does not export
-   the plugin root), preserves timeouts, and skips events DSH cannot bridge:
-   `PreCompact`, `PostToolUseFailure`, `SessionEnd`.
-
-3. **Mount with a bare insert** in `~/.dsh/profiles/<profile>/cordis.patch.yml`:
+1. **Link skills** (symlinks keep updates trivial), skipping names shadowed by higher-priority roots:
+   `ln -s /path/to/library/skills/<name> ~/.dsh/skills/<name>`
+2. **Generate bridge hook config** with the library's generator, e.g.
+   `node scripts/dsh/generate-hooks-config.js --root /path/to/library --out ~/.dsh/hooks-bridge.json`
+   Note events reported unbridgeable (historically pre-compact, tool-failure, session-end class events); workflows needing those need another mechanism.
+3. **Mount in the profile** (`~/.dsh/profiles/<profile>/cordis.patch.yml`) as a bare insert:
 
    ```yaml
    - insert:
-       - id: ecc-hooks-claude-code
+       - id: hooks-bridge
          name: "@deepseek-ai/dsh-hooks-claude-code"
          config:
-           configPath: /absolute/path/to/hooks-dsh.json
+           configPath: /absolute/path/to/hooks-bridge.json
    ```
 
-   Loader rules that cost debugging time when learned the hard way:
-   a plain `- id:` top-level entry is silently dropped; `insert` under an
-   existing non-group id is rejected as "not a group"; first-party plugin
-   packages need no profile `package.json` entry.
-
-4. **Validate by composing, then verify live.**
-
-   ```bash
-   cd ~/.dsh && dsh --profile web --dump-config > /tmp/dump.yml
-   grep ecc-hooks /tmp/dump.yml
-   ```
-
-   Compose exit status stays 0 even when the loader drops or rejects an
-   entry — those problems are only reported on stderr. Confirm the entry id
-   appears in the dump and stderr is empty. A live GateGuard denial on the
-   session's first edit/write/bash is the visible signal the bridge is
-   active.
+   Loader traps: plain top-level `- id:` entries are silently dropped; `insert` under a non-group id is rejected; first-party bridge packages need no extra dependency entry.
+4. **Verify by composing, then live.** Dump composed config; bridge id present **and stderr empty** (compose can exit 0 while dropping entries). Then trigger a known hook in a real session — config presence is not proof it fires.
+5. **Verify skills live** by invoking one by name; if missing, check shadowing and frontmatter before reinstalling.
 
 ## Updating
 
-`git pull` reflects into linked skills immediately; regenerate the hooks
-config with the same generator command. If the ECC checkout moves, regenerate
-(the path is embedded in every hook command) and relink skills.
+Linked skills follow the checkout. Regenerate hook config after pulling and whenever the checkout moves (absolute paths are embedded); relink if locations changed. Re-run compose + live-trigger verification after every update.
 
-## Limits
+## Debugging
 
-| Surface | Status on DSH |
-|---------|---------------|
-| Skills | Native discovery; workflows may require host adaptation |
-| Hooks | 23 command hooks on 5 of 7 bridge events |
-| Slash commands | Not available (Claude Code mechanism); workflows covered by skills |
-| Agents | Native dispatch unverified; use canonical prompt guidance only after review |
+| Symptom | First checks |
+|---|---|
+| Skill not listed | Shadowed? Frontmatter parses? Symlink target exists? |
+| Hooks never fire | Bridge id in dump? Compose stderr? Event bridgeable? |
+| Wrong hook paths | Checkout moved — regenerate |
+| CLI ok, desktop not | Separate runtime/discovery — verify independently |
 
-The validated setup here targets the CLI/web profile. Desktop profiles have a separate
-installation-owned runtime and skill discovery must be verified there independently.
-Generate hooks only from a reviewed ECC checkout; the linked checkout supplies their runtime.
+## Safety
+
+Read the generated hook config once before first use; diff the library on update like any dependency executing shell commands in your sessions.

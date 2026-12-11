@@ -1,130 +1,113 @@
 ---
 name: homelab-network-setup
-description: Practical home and homelab network planning for gateways, switches, access points, IP ranges, DHCP reservations, DNS, cabling, and common beginner mistakes. Use when planning or fixing a home or homelab network — gateway, switch, AP, IP ranges, DHCP, DNS, or cabling.
-metadata:
-  origin: community
+description: Plan or fix a home/homelab network — gateway, switch and access-point roles, IP addressing, DHCP reservations, DNS, cabling, and Wi-Fi placement. Use for new setups, ISP-router upgrades, double-NAT or unstable Wi-Fi problems, or preparing for VLANs, Pi-hole, NAS, or VPN.
 ---
 
 # Homelab Network Setup
 
-Use this skill to design a home or small-lab network that can grow without
-needing a full rebuild.
+A good home network is boring: one device routes, addresses are
+predictable, Wi-Fi reaches where people sit, and future projects (VLANs,
+local DNS, VPN) slot in without renumbering everything. Plan addressing
+and roles before buying hardware.
 
-## When to Use
+## Assign roles, one device each
 
-- Planning a new home network or redesigning an ISP-router-only setup.
-- Choosing gateway, switch, and access point roles.
-- Designing IP ranges, DHCP scopes, static reservations, and DNS.
-- Preparing for future VLANs, Pi-hole, NAS, lab servers, or VPN access.
-- Troubleshooting a new network that has double NAT, unstable Wi-Fi, or changing
-  server addresses.
+- **Gateway/router:** routing, firewall, DHCP, DNS handout. Exactly one.
+  If the ISP box must stay, put it in bridge/passthrough mode when
+  possible; otherwise accept double NAT knowingly and document it —
+  double NAT breaks inbound VPN/port forwarding and complicates gaming
+  and hosting.
+- **Switch:** wired distribution; managed if VLANs are ever planned,
+  PoE if access points/cameras will hang off it.
+- **Access points:** Wi-Fi only. Consumer routers reused as APs must have
+  DHCP disabled and be wired LAN-to-LAN (or true AP mode) — a second DHCP
+  server on the network causes intermittent, maddening failures.
 
-## How It Works
+Before changing anything on a live network: export/screenshot current
+settings, note the admin path, and warn the household. Keep a rollback:
+the old router, unmodified, can be swapped back in minutes.
 
-Start by separating device roles:
+## IP plan that leaves room to grow
 
-```text
-Internet
-  |
-Modem or ONT
-  |
-Gateway or router      NAT, firewall, DHCP, DNS, inter-VLAN routing
-  |
-Managed switch         wired clients, AP uplinks, optional VLAN trunks
-  |
-Access points          Wi-Fi only; ideally wired backhaul
-Servers and NAS        stable addresses, DNS names, monitoring
-Clients and IoT        DHCP pools, isolated later if VLANs are available
-```
+Use private ranges that will not collide with VPN peers or common
+defaults. Avoid `192.168.1.0/24` if remote access is planned — every
+hotel and café uses it, and overlapping subnets break VPN routing.
+Something like `10.10.0.0/24` (trusted) with room for `10.10.20.0/24`
+(IoT), `10.10.30.0/24` (servers), `10.10.40.0/24` (guest) keeps future
+VLANs a configuration change, not a renumbering project.
 
-Pick a gateway that matches the operator, not just the feature checklist:
+Within each subnet, reserve structure:
 
-| Option | Best fit | Notes |
-| --- | --- | --- |
-| ISP router | Basic internet only | Limited control and often poor VLAN support |
-| UniFi gateway | Managed home network | Good UI, ecosystem lock-in |
-| OPNsense or pfSense | Flexible homelab | Strong VLAN, firewall, VPN, and DNS control |
-| MikroTik | Advanced network users | Powerful, but easy to misconfigure |
-| Linux router | Tinkerers | Document rollback before using as primary gateway |
+| Range | Use |
+|---|---|
+| `.1` | gateway |
+| `.2`–`.49` | infrastructure: switch, APs, DNS, NAS, servers (reservations) |
+| `.50`–`.199` | DHCP pool for clients |
+| `.200`–`.254` | spare / future static assignments |
 
-## IP Plan
+Anything you SSH into, bookmark, monitor, or port-forward gets a DHCP
+reservation (preferred — one place to manage) or a static address inside
+the reserved range. Dynamic addresses for NAS/DNS/home-automation hubs
+guarantee future "it just stopped working" mysteries.
 
-Avoid the most common default, `192.168.1.0/24`, when you expect to use VPNs.
-It often conflicts with hotels, offices, and ISP routers.
+## DHCP and DNS
 
-```text
-Example small homelab plan:
+One DHCP server, handing out: correct gateway, DNS server(s), and local
+domain (`home.arpa` is the reserved choice for home networks). Start with
+the gateway as DNS; introduce a local resolver (Pi-hole etc.) later as a
+deliberate step with a fallback (see `homelab-pihole-dns`). Local names
+for infrastructure (`nas.home.arpa`) beat memorized IPs — set them in the
+gateway/resolver, not in per-device hosts files.
 
-192.168.10.0/24  trusted clients
-192.168.20.0/24  IoT and media devices
-192.168.30.0/24  servers and NAS
-192.168.40.0/24  guest Wi-Fi
-192.168.99.0/24  network management
+## Cabling and Wi-Fi
 
-Gateway convention: .1
-Infrastructure reservations: .2 through .49
-Dynamic DHCP pool: .50 through .240
-Spare room: .241 through .254
-```
+- Wired backhaul for APs beats mesh whenever Ethernet can be run; mesh is
+  the fallback for rentals and impossible walls.
+- Place APs centrally and high, away from metal enclosures and the
+  microwave; two modest APs usually beat one powerful router in a corner.
+  More transmit power is not more coverage — clients must talk back.
+- Label both ends of every cable and keep a simple port map. Future-you
+  debugging at midnight will be grateful.
+- Put gateway, switch, DNS host, and NAS on a small UPS if outages are
+  common; network gear sips power and a UPS rides out most blips.
+- Cat6 is plenty for home runs; spend effort on pathways and termination
+  quality instead of exotic cable.
 
-Use `home.arpa` for local names. It is reserved for home networks and avoids the
-leakage/conflict problems of ad hoc names like `home.lan`.
+## Common fixes
 
-```text
-nas.home.arpa
-pihole.home.arpa
-gateway.home.arpa
-switch-01.home.arpa
-```
+- **Intermittent "connected, no internet":** suspect a rogue second DHCP
+  server or DNS pointing at a dead resolver before suspecting the ISP.
+- **Devices cannot see each other:** AP client isolation, guest SSID, or
+  a router-as-AP doing NAT — check role assignment.
+- **Slow Wi-Fi in one room:** measure with a wired test first to separate
+  ISP speed from Wi-Fi; then channel congestion (use 5/6 GHz, narrower
+  channels in dense areas) and AP placement.
+- **Port forwarding does nothing:** double NAT or CGNAT — check whether
+  the gateway's WAN address is a public IP.
 
-## DHCP And DNS
+## Example: beginner upgrade path
 
-- Use DHCP reservations for anything you SSH into, bookmark, monitor, or expose
-  as a service.
-- Hand out the gateway as DNS until a local resolver is intentionally deployed.
-- If using Pi-hole or another DNS filter, give it a reservation first, then point
-  DHCP DNS options at that address.
-- Keep a small static/reserved range per subnet so replacements do not collide
-  with dynamic leases.
+1. Keep ISP gateway; add a managed PoE switch and one wired AP; disable
+   ISP Wi-Fi (or keep as fallback during transition).
+2. Set reservations for NAS, Pi, and servers; adopt `home.arpa` names.
+3. Verify no duplicate DHCP; test coverage room by room.
+4. Later, in order: local DNS, then VLAN segmentation, then VPN — each
+   with the readiness checks in `homelab-network-readiness`.
 
-## Cabling And Wi-Fi
+## Verification gate
 
-- Prefer wired AP backhaul over mesh when you can run Ethernet.
-- Use a PoE switch for APs and cameras if the budget allows it.
-- Label both ends of each cable and keep a simple port map.
-- Put the gateway, switch, DNS server, and NAS on UPS power if outages are common.
+- [ ] Exactly one router/NAT and one DHCP server on the network
+- [ ] IP plan documented; infrastructure on reservations; VPN-safe ranges
+- [ ] Local names resolve; DNS path known with a fallback
+- [ ] Wired speed test confirms ISP throughput; Wi-Fi tested where used
+- [ ] Config backed up; rollback (old gear/settings) available
+- [ ] No admin interfaces exposed to the internet
 
-## Examples
+## Pitfalls
 
-### Beginner Upgrade
-
-Goal: Keep the ISP router but stabilize a small lab.
-
-1. Set DHCP reservations for NAS, Pi, and any SSH hosts.
-2. Move local names to `home.arpa`.
-3. Disable duplicate DHCP servers on secondary routers or APs.
-4. Wire the main AP instead of relying on wireless backhaul.
-
-### VLAN-Ready Plan
-
-Goal: Prepare for future segmentation without enabling it immediately.
-
-1. Choose non-overlapping /24 ranges for trusted, IoT, servers, guest, and
-   management.
-2. Reserve .1 for the gateway and .2-.49 for infrastructure on every subnet.
-3. Buy a gateway and switch that support VLANs and inter-VLAN firewall rules.
-4. Document which SSIDs and switch ports will eventually map to each network.
-
-## Anti-Patterns
-
-- Double NAT without a reason or documentation.
-- Using `192.168.1.0/24` when VPN access is planned.
-- Dynamic addresses for NAS, Pi-hole, Home Assistant, or other service hosts.
-- Consumer routers repurposed as APs while their DHCP servers are still enabled.
-- Flat networks with cameras, smart plugs, laptops, and servers all sharing the
-  same trust boundary.
-
-## See Also
-
-- Skill: `network-interface-health`
-- Skill: `network-config-validation`
+- Buying mesh nodes to fix a placement/cabling problem.
+- Static IPs scattered inside the DHCP pool, colliding with clients.
+- Renumbering the whole LAN for a cosmetic reason, breaking every
+  reservation, bookmark, and firewall rule.
+- Changing gateway, DNS, and Wi-Fi in one session with no backup and
+  the household mid-workday.

@@ -1,80 +1,107 @@
 ---
 name: article-writing
-description: Write articles, guides, blog posts, tutorials, newsletter issues, and other long-form content in a distinctive voice derived from supplied examples or brand guidance. Use when the user wants polished written content longer than a paragraph, especially when voice consistency, structure, and credibility matter.
-metadata:
-  origin: ECC
+description: Write long-form content — articles, guides, tutorials, essays, launch posts, newsletter issues — in a distinctive, concrete voice, from notes/research/transcripts or an existing draft. Use when the user wants polished writing longer than a paragraph, voice matching from examples, or a draft tightened for structure, evidence, and pace.
 ---
 
 # Article Writing
 
-Write long-form content that sounds like an actual person with a point of view, not an LLM smoothing itself into paste.
+Most AI-written articles fail the same way: they sound like a summary of
+articles rather than a person who knows something. The cure is concreteness
+— real examples, real numbers, a point of view that evidence has to answer
+to — and cutting everything that exists only to fill space.
 
-## When to Activate
+## Before Drafting
 
-- drafting blog posts, essays, launch posts, guides, tutorials, or newsletter issues
-- turning notes, transcripts, or research into polished articles
-- matching an existing founder, operator, or brand voice from examples
-- tightening structure, pacing, and evidence in already-written long-form copy
+Pin down four things; ask only if they can't be inferred:
+
+1. **Audience** — who reads this, what do they already know, what will they
+   do differently after?
+2. **Purpose** — teach, persuade, announce, argue. One primary job.
+3. **Material** — the notes, research, transcript, data, or draft to build
+   from. Facts come from here; if a claim needs a source you don't have,
+   flag it instead of inventing one.
+4. **Voice** — if examples or brand guidance are supplied, extract the
+   voice from them (sentence length, diction, stance, humor, structure
+   habits) and match it. If a dedicated brand-voice profile already
+   exists, reuse it rather than re-deriving. With no reference, default
+   to a sharp operator voice: concrete, unsentimental, useful.
 
 ## Core Rules
 
-1. Lead with the concrete thing: artifact, example, output, anecdote, number, screenshot, or code.
-2. Explain after the example, not before.
-3. Keep sentences tight unless the source voice is intentionally expansive.
-4. Use proof instead of adjectives.
-5. Never invent facts, credibility, or customer evidence.
+- **Lead with the concrete thing:** the artifact, output, anecdote,
+  number, screenshot, or code. Explain after the example, not before.
+- **Proof over adjectives.** Not "a huge improvement" but "build time
+  went from 14 minutes to 90 seconds". If there's no proof, soften the
+  claim or cut it.
+- **One job per section.** If a section does two things, split it; if it
+  does nothing new, delete it.
+- **Never invent** facts, metrics, quotes, customers, or credentials.
+  Plausible-sounding fabrication is the fastest way to destroy a piece's
+  (and the author's) credibility.
+- **Tighten sentences** unless the source voice is deliberately expansive.
+  Most drafts improve by losing 15–25% of their words.
 
-## Voice Handling
+## Process
 
-If the user wants a specific voice, run `brand-voice` first and reuse its `VOICE PROFILE`.
-Do not duplicate a second style-analysis pass here unless the user explicitly asks for one.
+1. **Hard outline first:** section titles that state each section's job,
+   with the proof/example that will open it. If the outline is mush, the
+   draft will be too — fix it here, cheaply.
+2. **Draft section by section,** opening each with its concrete material,
+   then the explanation, then the implication.
+3. **Cut pass:** delete throat-clearing intros, transitions that announce
+   instead of move ("here's why this matters" as a standalone bridge),
+   biography padding, and any sentence that restates the previous one.
+4. **Voice pass:** read against the reference examples — rhythm, diction,
+   stance. Read aloud (or simulate it): stumbles mark sentences to fix.
+5. **Fact pass:** every claim traced to supplied material or flagged.
 
-If no voice references are given, default to a sharp operator voice: concrete, unsentimental, useful.
+## Shapes by Genre
 
-## Banned Patterns
+**Technical guide/tutorial:** open with what the reader will have built or
+learned; show code/commands/output in every major section; state
+prerequisites and versions; end with actionable next steps and common
+failure modes, not a soft recap.
 
-Delete and rewrite any of these:
-- "In today's rapidly evolving landscape"
-- "game-changer", "cutting-edge", "revolutionary"
-- "here's why this matters" as a standalone bridge
-- fake vulnerability arcs
-- a closing question added only to juice engagement
-- biography padding that does not move the argument
-- generic AI throat-clearing that delays the point
+**Essay/opinion:** open with tension, contradiction, or a specific
+observation; one argument thread per section; opinions answer to evidence;
+acknowledge the strongest counterpoint rather than a strawman.
 
-## Writing Process
+**Launch/announcement post:** what it is and who it's for in the first
+screen; show it working; honest limits; clear call to action. No
+revolutionary/game-changer/cutting-edge inflation.
 
-1. Clarify the audience and purpose.
-2. Build a hard outline with one job per section.
-3. Start sections with proof, artifact, conflict, or example.
-4. Expand only where the next sentence earns space.
-5. Cut anything that sounds templated, overexplained, or self-congratulatory.
+**Newsletter:** the first screen does real work; no diary filler up front;
+section labels only when they genuinely aid scanning; one idea developed
+beats five ideas gestured at.
 
-## Structure Guidance
+## Banned Patterns (Delete and Rewrite)
 
-### Technical Guides
+- "In today's rapidly evolving landscape…" and cousins.
+- Hype adjectives: game-changer, cutting-edge, revolutionary, seamless
+  (unless literally true and shown).
+- Fake vulnerability arcs and manufactured origin stories.
+- A closing engagement-bait question the piece didn't earn.
+- Generic transitions and summaries that repeat the introduction.
+- Lists where every item is the same length and shape — a tell of filler.
 
-- open with what the reader gets
-- use code, commands, screenshots, or concrete output in major sections
-- end with actionable takeaways, not a soft recap
+## Example: Weak vs Strong Opening
 
-### Essays / Opinion
+Weak: "In today's fast-paced world, developers are constantly looking for
+ways to improve their workflow. Caching is a powerful technique that can
+significantly enhance performance."
 
-- start with tension, contradiction, or a specific observation
-- keep one argument thread per section
-- make opinions answer to evidence
+Strong: "Our API was doing 3,000 identical database queries a minute.
+Adding a 60-second cache in front of one endpoint cut p95 latency from
+840ms to 110ms — and created exactly one new bug, which is the interesting
+part."
 
-### Newsletters
-
-- keep the first screen doing real work
-- do not front-load diary filler
-- use section labels only when they improve scanability
+The second version has a number, a stake, and a reason to keep reading.
 
 ## Quality Gate
 
-Before delivering:
-- factual claims are backed by provided sources
-- generic AI transitions are gone
-- the voice matches the supplied examples or the agreed `VOICE PROFILE`
-- every section adds something new
-- formatting matches the intended medium
+Before delivering, verify: audience/purpose served in the first screen;
+every factual claim sourced from supplied material (or flagged); voice
+matches references; each section adds something new; banned patterns
+absent; formatting suits the medium (headings, code blocks, links where
+they belong); length justified by content, not by target word count.
+Deliver with a one-line note on any flagged claims or choices made.

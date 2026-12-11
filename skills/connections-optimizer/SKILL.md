@@ -1,190 +1,72 @@
 ---
 name: connections-optimizer
-description: Reorganize the user's X and LinkedIn network with review-first pruning, add/follow recommendations, and channel-specific warm outreach drafted in the user's real voice. Use when the user wants to clean up following lists, grow toward current priorities, or rebalance a social graph around higher-signal relationships.
-metadata:
-  origin: ECC
+description: Rebalance a professional social graph (X, LinkedIn) with review-first pruning, add/follow suggestions tied to current priorities, and warm outreach drafts in the user's own voice. Use when cleaning up following lists or reshaping a network around higher-signal relationships.
 ---
 
 # Connections Optimizer
 
-Reorganize the user's network instead of treating outbound as a one-way prospecting list.
+A following list is a attention budget. This skill audits who the user follows/connects with against what they care about *now*, proposes prunes and additions for review, and drafts outreach only where a genuine warm path exists. Nothing is unfollowed, disconnected, or sent without explicit approval of the specific list.
 
-This skill handles:
+## Inputs to gather first
 
-- X following cleanup and expansion
-- LinkedIn follow and connection analysis
-- review-first prune queues
-- add and follow recommendations
-- warm-path identification
-- Apple Mail, X DM, and LinkedIn draft generation in the user's real voice
+1. **Current priorities** — topics, industries, communities, or goals the network should serve (e.g. "AI tooling founders, less crypto"). Without this, scoring is guesswork; ask.
+2. **Access level** — can you read the following/connection lists via a connected tool or export, or must the user paste them? Work with what's available; never ask for passwords or scrape against platform terms.
+3. **Appetite** — light pass (obvious dead weight only), standard rebalance, or aggressive rebuild. Default to standard; aggressive needs the user to say so.
+4. **Voice samples** for outreach drafts — a few of the user's real messages/posts. Drafts without samples sound like templates, which defeats the purpose.
 
-## When to Activate
+## Scoring
 
-- the user wants to prune their X following
-- the user wants to rebalance who they follow or stay connected to
-- the user says "clean up my network", "who should I unfollow", "who should I follow", "who should I reconnect with"
-- outreach quality depends on network structure, not just cold list generation
+Judge each account on signal, not fame:
 
-## Required Inputs
+- **Relevance** to stated priorities (high / medium / none).
+- **Activity** — dormant for a year+, or posting daily noise?
+- **Reciprocity/relationship** — mutual, prior conversation, real-world tie? These are keepers almost regardless of topic.
+- **Signal density** — original insight vs. repost spam, engagement bait, outrage farming.
+- **Redundancy** — five accounts posting identical takes; keep the best one or two.
 
-Collect or infer:
-
-- current priorities and active work
-- target roles, industries, geos, or ecosystems
-- platform selection: X, LinkedIn, or both
-- do-not-touch list
-- mode: `light-pass`, `default`, or `aggressive`
-
-If the user does not specify a mode, use `default`.
-
-## Tool Requirements
-
-### Preferred
-
-- `x-api` for X graph inspection and recent activity
-- `lead-intelligence` for target discovery and warm-path ranking
-- `social-graph-ranker` when the user wants bridge value scored independently of the broader lead workflow
-- Exa / deep research for person and company enrichment
-- `brand-voice` before drafting outbound
-
-### Fallbacks
-
-- browser control for LinkedIn analysis and drafting
-- browser control for X if API coverage is constrained
-- Apple Mail or Mail.app drafting via desktop automation when email is the right channel
-
-## Safety Defaults
-
-- default is review-first, never blind auto-pruning
-- X: prune only accounts the user follows, never followers
-- LinkedIn: treat 1st-degree connection removal as manual-review-first
-- do not auto-send DMs, invites, or emails
-- emit a ranked action plan and drafts before any apply step
-
-## Platform Rules
-
-### X
-
-- mutuals are stickier than one-way follows
-- non-follow-backs can be pruned more aggressively
-- heavily inactive or disappeared accounts should surface quickly
-- engagement, signal quality, and bridge value matter more than raw follower count
-
-### LinkedIn
-
-- API-first if the user actually has LinkedIn API access
-- browser workflow must work when API access is missing
-- distinguish outbound follows from accepted 1st-degree connections
-- outbound follows can be pruned more freely
-- accepted 1st-degree connections should default to review, not auto-remove
-
-## Modes
-
-### `light-pass`
-
-- prune only high-confidence low-value one-way follows
-- surface the rest for review
-- generate a small add/follow list
-
-### `default`
-
-- balanced prune queue
-- balanced keep list
-- ranked add/follow queue
-- draft warm intros or direct outreach where useful
-
-### `aggressive`
-
-- larger prune queue
-- lower tolerance for stale non-follow-backs
-- still review-gated before apply
-
-## Scoring Model
-
-Use these positive signals:
-
-- reciprocity
-- recent activity
-- alignment to current priorities
-- network bridge value
-- role relevance
-- real engagement history
-- recent presence and responsiveness
-
-Use these negative signals:
-
-- disappeared or abandoned account
-- stale one-way follow
-- off-priority topic cluster
-- low-value noise
-- repeated non-response
-- no follow-back when many better replacements exist
-
-Mutuals and real warm-path bridges should be penalized less aggressively than one-way follows.
+Sort into four buckets: **Keep** (clearly earning attention), **Prune candidates** (irrelevant, dormant, or noisy), **Watch** (borderline — revisit next pass), **Add candidates** (people filling a gap in the priorities, ideally reachable via existing connections).
 
 ## Workflow
 
-1. Capture priorities, do-not-touch constraints, and selected platforms.
-2. Pull the current following / connection inventory.
-3. Score prune candidates with explicit reasons.
-4. Score keep candidates with explicit reasons.
-5. Use `lead-intelligence` plus research surfaces to rank expansion candidates.
-6. Match the right channel:
-   - X DM for warm, fast social touch points
-   - LinkedIn message for professional graph adjacency
-   - Apple Mail draft for higher-context intros or outreach
-7. Run `brand-voice` before drafting messages.
-8. Return a review pack before any apply step.
+1. Pull or receive the list; note its size and any data limits (e.g. only names visible, no activity data — say what you couldn't check).
+2. Score and bucket. For large lists, sample-check borderline accounts rather than deep-diving everyone.
+3. Present a **review pack** (format below). Stop and wait for approval — this is the whole point of review-first.
+4. Apply only approved changes, in the approved order, respecting platform rate limits. Report what was actually done vs. skipped (deleted accounts, errors).
+5. Draft outreach separately, only for approved targets with a real warm path: a mutual connection, shared community, prior interaction, or genuine response to their recent work.
 
-## Review Pack Format
+## Review pack format
 
-```text
-CONNECTIONS OPTIMIZER REPORT
-============================
+```
+Network: X following (n=412) · Priorities: AI tooling, indie SaaS
+Keep: 268 · Prune candidates: 96 · Watch: 48
+Add candidates: 14 (listed with reason + warm path)
 
-Mode:
-Platforms:
-Priority Set:
+Prune candidates (top reasons):
+- Dormant 12mo+: 31 accounts [list]
+- Off-priority (crypto/gaming): 44 [list]
+- Noise/bait: 21 [list]
 
-Prune Queue
-- handle / profile
-  reason:
-  confidence:
-  action:
-
-Review Queue
-- handle / profile
-  reason:
-  risk:
-
-Keep / Protect
-- handle / profile
-  bridge value:
-
-Add / Follow Targets
-- person
-  why now:
-  warm path:
-  preferred channel:
-
-Drafts
-- X DM:
-- LinkedIn:
-- Apple Mail:
+Approve all / approve by group / edit list?
 ```
 
-## Outbound Rules
+Group prunes by reason so the user can approve a category without reading 96 names — but always make the full list available before acting.
 
-- Default email path is Apple Mail / Mail.app draft creation.
-- Do not send automatically.
-- Choose the channel based on warmth, relevance, and context depth.
-- Do not force a DM when an email or no outreach is the right move.
-- Drafts should sound like the user, not like automated sales copy.
+## Outreach rules
 
-## Related Skills
+- Draft in the user's voice from their samples: sentence length, formality, sign-off habits. If it could be sent by anyone, rewrite it.
+- One specific, true hook per message (their post, a shared connection, a real question). No flattery openers, no fake familiarity.
+- Channel-appropriate length: X DM short, LinkedIn slightly fuller, email fullest. Never send the same text across channels.
+- Drafts are drafts. Sending requires the user to approve each message or an explicitly approved batch.
 
-- `brand-voice` for the reusable voice profile
-- `social-graph-ranker` for the standalone bridge-scoring and warm-path math
-- `lead-intelligence` for weighted target and warm-path discovery
-- `x-api` for X graph access, drafting, and optional apply flows
-- `content-engine` when the user also wants public launch content around network moves
+## Platform notes
+
+- **X:** following list is public and cheap to change; prune freely once approved. Follower count optics are not a reason to keep noise.
+- **LinkedIn:** connections carry professional signaling and are harder to rebuild; bias toward Watch over Prune, and never disconnect people the user plausibly knows offline without flagging them individually.
+
+## Pitfalls
+
+- **Pruning by follower count or vibes** instead of the stated priorities.
+- **Bulk action before review.** One wrong unfollow of a real relationship costs more than a hundred noisy follows.
+- **Growth-hacker additions** — suggesting accounts to farm engagement rather than to learn from or genuinely connect with.
+- **Template outreach.** If there's no warm path and nothing specific to say, the right recommendation is "don't reach out yet."
+- **Ignoring reciprocity.** Unfollowing mutuals who engage with the user has social cost; surface those cases explicitly.

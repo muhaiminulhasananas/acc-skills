@@ -1,162 +1,152 @@
 ---
 name: accessibility
-description: Design, implement, and audit accessible UI to WCAG 2.2 Level AA across Web, iOS, and Android — semantic ARIA roles and labels, accessibility traits and hints, focus management, contrast, target size, and screen-reader support. Use when building or auditing UI for accessibility compliance, keyboard navigation, or screen-reader support.
-metadata:
-  origin: ECC
+description: Build and audit interfaces that work with keyboards, screen readers, switch devices, and zoom, targeting WCAG 2.2 AA on web, iOS, and Android. Use when creating UI components, fixing focus or labeling problems, checking contrast and target sizes, or reviewing a screen before release for accessibility barriers.
 ---
 
-# Accessibility (WCAG 2.2)
+# Accessibility: Ship UI Everyone Can Operate
 
-This skill ensures that digital interfaces are Perceivable, Operable, Understandable, and Robust (POUR) for all users, including those using screen readers, switch controls, or keyboard navigation. It focuses on the technical implementation of WCAG 2.2 success criteria.
+Accessibility is not a coat of ARIA paint applied at the end. It is the
+structure of the interface: what each control *is*, what it is *called*, what
+state it is in, and whether a person can reach and operate it without a
+mouse or perfect vision. Get the semantics right and most assistive
+technology works for free; get them wrong and no amount of labeling rescues it.
 
-## When to Use
+## Start With the Job, Not the Widget
 
-- Defining UI component specifications for Web, iOS, or Android.
-- Auditing existing code for accessibility barriers or compliance gaps.
-- Implementing new WCAG 2.2 standards like Target Size (Minimum) and Focus Appearance.
-- Mapping high-level design requirements to technical attributes (ARIA roles, traits, hints).
+For every interactive element, answer three questions before writing code:
 
-## Core Concepts
+1. **What does it do?** Navigate somewhere → link. Trigger an action → button.
+   Switch between panels → tab. Toggle a setting → switch or checkbox.
+2. **What is its accessible name?** The text a screen reader announces. It
+   must describe purpose, not appearance: "Delete invoice 1042", not "trash
+   icon" or "click here".
+3. **What state can it be in?** Expanded/collapsed, checked, selected,
+   disabled, busy, invalid. State must be exposed programmatically, never
+   conveyed by color or position alone.
 
-- **POUR Principles**: The foundation of WCAG (Perceivable, Operable, Understandable, Robust).
-- **Semantic Mapping**: Using native elements over generic containers to provide built-in accessibility.
-- **Accessibility Tree**: The representation of the UI that assistive technologies actually "read."
-- **Focus Management**: Controlling the order and visibility of the keyboard/screen reader cursor.
-- **Labeling & Hints**: Providing context through `aria-label`, `accessibilityLabel`, and `contentDescription`.
+Prefer the platform's native element for that job (`<button>`, SwiftUI
+`Button`, Compose `Switch`). Native controls bring keyboard handling, focus,
+and correct roles with them. Reach for a custom role only when no native
+element fits, and then you inherit the full keyboard contract of that role.
 
-## How It Works
+## The Four Checks (POUR in Practice)
 
-### Step 1: Identify the Component Role
+### Perceivable — can users sense the content?
+- Text contrast at least **4.5:1** for body text, **3:1** for large text
+  (≥18pt, or 14pt bold) and for essential UI graphics/borders.
+- Every meaningful image, icon, and chart has a text alternative; purely
+  decorative media is hidden from assistive tech (`alt=""`, `aria-hidden`,
+  `contentDescription = null`) so it adds no noise.
+- Layout survives 200% text scaling and 400% zoom (320 CSS px width) without
+  horizontal scrolling or clipped controls.
+- Meaning never rides on color alone: pair red borders with an error message
+  and icon; pair chart colors with labels or patterns.
 
-Determine the functional purpose (e.g., Is this a button, a link, or a tab?). Use the most semantic native element available before resorting to custom roles.
+### Operable — can users drive it?
+- Everything reachable by pointer is reachable and operable by keyboard, in
+  an order that matches the visual reading order. No keyboard traps: focus
+  can always leave a component, and `Escape` closes overlays.
+- Focus is *visible* — a clear indicator with enough contrast and area
+  (WCAG 2.2 focus-appearance criteria), never `outline: none` with no
+  replacement.
+- Pointer targets at least **24×24 CSS px** on web (WCAG 2.2 minimum);
+  aim for 44×44 pt on touch platforms. Spacing can compensate for small
+  targets, but bigger is simpler.
+- Dragging has a single-pointer alternative (buttons, tap-to-place);
+  motion/animation respects `prefers-reduced-motion` and can be paused.
 
-### Step 2: Define Perceivable Attributes
+### Understandable — can users predict it?
+- Labels, instructions, and errors are in plain text next to the field they
+  describe. Errors say what is wrong and how to fix it ("Enter a date as
+  DD/MM/YYYY"), and are announced, not just shown.
+- Don't ask for the same information twice in one flow (WCAG 2.2 redundant
+  entry) — prefill or let users pick a previous value.
+- Navigation and naming stay consistent across screens; changing a control
+  never unexpectedly changes context (no auto-submit on focus or select).
 
-- Ensure text contrast meets **4.5:1** (normal) or **3:1** (large/UI).
-- Add text alternatives for non-text content (images, icons).
-- Implement responsive reflow (up to 400% zoom without loss of function).
+### Robust — does assistive tech get the truth?
+- Name, role, and value are correct in the accessibility tree — verify with
+  the platform inspector, not by reading your markup and hoping.
+- Dynamic updates (saved, 3 results, upload finished) go through a polite
+  live region / announcement; urgent errors use an assertive one, sparingly.
+- Custom widgets follow the established keyboard pattern for their role
+  (arrow keys in menus/tabs/listboxes, Home/End, type-ahead where expected).
 
-### Step 3: Implement Operable Controls
+## Focus Choreography
 
-- Ensure a minimum **24x24 CSS pixel** target size (WCAG 2.2 SC 2.5.8).
-- Verify all interactive elements are reachable via keyboard and have a visible focus indicator (SC 2.4.11).
-- Provide single-pointer alternatives for dragging movements.
+Focus bugs are the most common serious defect. Rules that prevent them:
 
-### Step 4: Ensure Understandable Logic
+- **Opening a dialog/menu:** move focus into it (first control or the dialog
+  itself), keep Tab cycling inside while it's modal, close on `Escape`.
+- **Closing it:** return focus to the element that opened it. If that element
+  is gone, focus the nearest logical heading or container — never dump focus
+  on `<body>`.
+- **Deleting the focused item from a list:** move focus to the next item, or
+  the previous one if it was last, and announce the deletion.
+- **Route/page changes in SPAs:** move focus to the new page heading and
+  update the document title; otherwise screen-reader users hear nothing.
 
-- Use consistent navigation patterns.
-- Provide descriptive error messages and suggestions for correction (SC 3.3.3).
-- Implement "Redundant Entry" (SC 3.3.7) to prevent asking for the same data twice.
+## Platform Notes
 
-### Step 5: Verify Robust Compatibility
+| Need | Web | iOS (SwiftUI) | Android (Compose) |
+|---|---|---|---|
+| Name | visible text, `<label>`, `aria-label` | `.accessibilityLabel()` | `contentDescription` |
+| Extra context | `aria-describedby` | `.accessibilityHint()` | `stateDescription` in semantics |
+| Role | native element first, else `role=` | traits (`.isButton`, `.isHeader`) | `role = Role.Button` in semantics |
+| Announcements | `aria-live="polite"` region | `AccessibilityNotification.Announcement` | `liveRegion = LiveRegionMode.Polite` |
+| Grouping | landmarks, headings outline | `.accessibilityElement(children: .combine)` | `Modifier.semantics(mergeDescendants = true)` |
 
-- Use correct `Name, Role, Value` patterns.
-- Implement `aria-live` or live regions for dynamic status updates.
+Group deliberately: a card with title, subtitle, and chevron should usually
+announce as one element ("Invoice 1042, due Friday, button"), not four stops.
 
-## Accessibility Architecture Diagram
+## Worked Example: Icon-Only Delete in a List
 
-```mermaid
-flowchart TD
-  UI["UI Component"] --> Platform{Platform?}
-  Platform -->|Web| ARIA["WAI-ARIA + HTML5"]
-  Platform -->|iOS| SwiftUI["Accessibility Traits + Labels"]
-  Platform -->|Android| Compose["Semantics + ContentDesc"]
+Bad: a clickable `<div>` with a trash glyph — invisible to keyboard, unnamed
+to screen readers, 16px target.
 
-  ARIA --> AT["Assistive Technology (Screen Readers, Switches)"]
-  SwiftUI --> AT
-  Compose --> AT
-```
-
-## Cross-Platform Mapping
-
-| Feature            | Web (HTML/ARIA)          | iOS (SwiftUI)                        | Android (Compose)                                           |
-| :----------------- | :----------------------- | :----------------------------------- | :---------------------------------------------------------- |
-| **Primary Label**  | `aria-label` / `<label>` | `.accessibilityLabel()`              | `contentDescription`                                        |
-| **Secondary Hint** | `aria-describedby`       | `.accessibilityHint()`               | `Modifier.semantics { stateDescription = ... }`             |
-| **Action Role**    | `role="button"`          | `.accessibilityAddTraits(.isButton)` | `Modifier.semantics { role = Role.Button }`                 |
-| **Live Updates**   | `aria-live="polite"`     | `AccessibilityNotification.Announcement(...).post()` (iOS 17+, `.low` priority) | `Modifier.semantics { liveRegion = LiveRegionMode.Polite }` |
-
-## Examples
-
-### Web: Accessible Search
+Good (web):
 
 ```html
-<form role="search">
-  <label for="search-input" class="sr-only">Search products</label>
-  <input type="search" id="search-input" placeholder="Search..." />
-  <button type="submit" aria-label="Submit Search">
-    <svg aria-hidden="true">...</svg>
+<li>
+  <span>Invoice 1042</span>
+  <button type="button" class="icon-btn" aria-label="Delete invoice 1042">
+    <svg aria-hidden="true" focusable="false">…</svg>
   </button>
-</form>
+</li>
 ```
 
-### iOS: Accessible Action Button
+`.icon-btn` is at least 24×24 (ideally 40×40) with a visible `:focus-visible`
+ring. After deletion, focus moves to the next row's delete button and a
+polite live region says "Invoice 1042 deleted. Undo available."
 
-```swift
-Button(action: deleteItem) {
-    Image(systemName: "trash")
-}
-.accessibilityLabel("Delete item")
-.accessibilityHint("Permanently removes this item from your list")
-.accessibilityAddTraits(.isButton)
-```
+## Audit Workflow
 
-### iOS 17+: Announce a Status Update
+1. **Keyboard-only pass:** Tab through the whole flow. Note invisible focus,
+   illogical order, traps, and anything unreachable.
+2. **Screen-reader pass:** Read the screen top to bottom; check names,
+   headings outline, landmark structure, and form labels/errors.
+3. **Zoom/reflow pass:** 400% zoom and largest text size; look for clipping,
+   overlap, and lost controls.
+4. **Automated pass:** Run axe/Lighthouse (web) or the platform accessibility
+   scanner to catch contrast, missing labels, and duplicate IDs — then
+   remember automation finds maybe a third of real barriers.
+5. **Report by user impact**, not by rule number: "Keyboard users cannot
+   close the checkout dialog" beats "violates 2.1.2". Include the fix.
 
-Keep the status visible in the UI. After a save succeeds, post one low-priority announcement from the completion handler so VoiceOver can read it after its current speech without moving focus.
+## Verification Gate
 
-```swift
-import Accessibility
-import Foundation
+Before calling UI accessible, demonstrate: full keyboard completion of the
+main task; screen reader announces every control's name/role/state correctly;
+contrast measured (not eyeballed) for text and focus indicators; 400% zoom
+with no loss; errors identified in text and announced; modal focus contained
+and restored. If you only ran an automated scanner, say so — that is a
+partial check, not an audit.
 
-@available(iOS 17.0, *)
-func announceSaveCompleted() {
-    var message = AttributedString("Changes saved.")
-    message.accessibilitySpeechAnnouncementPriority = .low
-    AccessibilityNotification.Announcement(message).post()
-}
-```
+## Pitfalls
 
-### Android: Accessible Toggle
-
-```kotlin
-Switch(
-    checked = isEnabled,
-    onCheckedChange = { onToggle() },
-    modifier = Modifier.semantics {
-        contentDescription = "Enable notifications"
-    }
-)
-```
-
-## Anti-Patterns to Avoid
-
-- **Div-Buttons**: Using a `<div>` or `<span>` for a click event without adding a role and keyboard support.
-- **Color-Only Meaning**: Indicating an error or status _only_ with a color change (e.g., turning a border red).
-- **Uncontained Modal Focus**: Modals that don't trap focus, allowing keyboard users to navigate background content while the modal is open. Focus must be contained _and_ escapable via the `Escape` key or an explicit close button (WCAG SC 2.1.2).
-- **Redundant Alt Text**: Using "Image of..." or "Picture of..." in alt text (screen readers already announce the role "Image").
-
-## Best Practices Checklist
-
-- [ ] Interactive elements meet the **24x24px** (Web) or **44x44pt** (Native) target size.
-- [ ] Focus indicators are clearly visible and high-contrast.
-- [ ] Modals **contain focus** while open, and release it cleanly on close (`Escape` key or close button).
-- [ ] Dropdowns and menus restore focus to the trigger element on close.
-- [ ] Forms provide text-based error suggestions.
-- [ ] All icon-only buttons have a descriptive text label.
-- [ ] Content reflows properly when text is scaled.
-
-## References
-
-- [WCAG 2.2 Guidelines](https://www.w3.org/TR/WCAG22/)
-- [WAI-ARIA Authoring Practices](https://www.w3.org/TR/wai-aria-practices/)
-- [iOS Accessibility Programming Guide](https://developer.apple.com/documentation/accessibility)
-- [iOS Human Interface Guidelines - Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility)
-- [Android Accessibility Developer Guide](https://developer.android.com/guide/topics/ui/accessibility)
-
-## Related Skills
-
-- `frontend-patterns`
-- `design-system`
-- `liquid-glass-design`
-- `swiftui-patterns`
+- Sprinkling `aria-label` on static text, which overrides real content.
+- `tabindex` values above 0 — they scramble the natural order.
+- Placeholder text as the only label; it vanishes and often fails contrast.
+- Alt text like "image of a chart" — describe the data, or mark decorative.
+- Toasts that disappear before they can be read or reached.
+- Testing only with a mouse and calling the result "accessible".

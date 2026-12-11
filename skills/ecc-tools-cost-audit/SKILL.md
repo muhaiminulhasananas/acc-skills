@@ -1,161 +1,85 @@
 ---
 name: ecc-tools-cost-audit
-description: Evidence-first ECC Tools burn and billing audit workflow. Use when investigating runaway PR creation, quota bypass, premium-model leakage, duplicate jobs, or GitHub App cost spikes in the ECC Tools repo.
-metadata:
-  origin: ECC
+description: Audit an automated tool or GitHub App that is spending too much — runaway pull requests, quota bypass, free users reaching premium models, duplicate jobs, retry burn. Evidence-first: trace ingress to worker to side effects before theorising, then fix in burn order. Use when automation cost spikes, an app creates too many PRs or branches, usage limits are exceeded, or a customer reports being billed for work that produced nothing usable.
 ---
 
-# ECC Tools Cost Audit
+# Tool Cost Audit
 
-Use this skill when the user suspects the ECC Tools GitHub App is burning cost, over-creating PRs, bypassing usage limits, or routing free users into premium analysis paths.
+When automation burns money, the cause is almost always structural: a
+trigger that re-fires on the app's own output, a quota checked in one place
+and charged in another, or expensive work done before anyone confirms the
+result can be saved. This audit finds which structure is leaking, with code
+evidence, before changing anything.
 
-This is a focused operator workflow for the sibling [ECC-Tools](../../ECC-Tools) repo. It is not a generic billing skill and it is not a repo-wide code review pass.
+## Scope discipline
 
-## Skill Stack
-
-Pull these ECC-native skills into the workflow when relevant:
-
-- `autonomous-loops` for bounded multi-step audits that cross webhooks, queues, billing, and retries
-- `agentic-engineering` for tracing the request path into discrete, provable units
-- `customer-billing-ops` when repo behavior and customer-impact math must be separated cleanly
-- `search-first` before inventing helpers or re-implementing repo-local utilities
-- `security-review` when auth, usage gates, entitlements, or secrets are touched
-- `verification-loop` for proving rerun safety and exact post-fix state
-- `tdd-workflow` when the fix needs regression coverage in the worker, router, or billing paths
-
-## When To Use
-
-- user says ECC Tools burn rate, PR recursion, over-created PRs, usage-limit bypass, or premium-model leakage
-- the task is in the sibling `ECC-Tools` repo and depends on webhook handlers, queue workers, usage reservation, PR creation logic, or paid-gate enforcement
-- a customer report says the app created too many PRs, billed incorrectly, or analyzed code without producing a usable result
-
-## Scope Guardrails
-
-- work in the sibling `ECC-Tools` repo, not in `ECC`
-- start read-only unless the user clearly asked for a fix
-- do not mutate unrelated billing, checkout, or UI flows while tracing analysis burn
-- treat app-generated branches and app-generated PRs as red-flag recursion paths until proved otherwise
-- separate three things explicitly:
-  - repo-side burn root cause
-  - customer-facing billing impact
-  - product or entitlement gaps that need backlog follow-up
+- Start read-only unless a fix was explicitly requested.
+- Keep three ledgers separate throughout: (1) the repo-side root cause,
+  (2) customer-facing billing impact, (3) product/entitlement gaps for the
+  backlog. Mixing them produces refunds without fixes, or fixes without
+  refunds.
+- Treat app-generated branches and PRs as suspected recursion until proven
+  innocent.
 
 ## Workflow
 
-### 1. Freeze repo scope
+### 1. Freeze the surface
+Note branch and local diff first; do not disturb unrelated in-progress work.
+Name the exact surfaces in scope: webhook router, queue producer, queue
+consumer, PR/branch creation, usage reservation, model routing.
 
-- switch into the sibling `ECC-Tools` repo
-- check branch and local diff first
-- identify the exact surface under audit:
-  - webhook router
-  - queue producer
-  - queue consumer
-  - PR creation path
-  - usage reservation / billing path
-  - model routing path
+### 2. Trace ingress before theorising
+Start at the entrypoint. Map every path that enqueues expensive work and
+which events feed it (push, pull_request, synchronize, comment, manual
+re-run). The key question: can several different events converge on the same
+costly job for the same underlying change?
 
-### 2. Trace ingress before theorizing
+### 3. Follow the worker to its side effects
+For one queued job, list everything it can spend or create: model calls,
+branches, file writes, PRs, usage increments. Flag the pattern "spends
+first, persists later" — if the job can pay for analysis and then fail on
+PR creation or a branch collision, that is burn with no output.
 
-- inspect `src/index.*` or the main entrypoint first
-- map every enqueue path before suggesting a fix
-- confirm which GitHub events share a queue type
-- confirm whether push, pull_request, synchronize, comment, or manual re-run events can converge on the same expensive path
-
-### 3. Trace the worker and side effects
-
-- inspect the queue consumer or scheduled worker that handles analysis
-- confirm whether a queued analysis always ends in:
-  - PR creation
-  - branch creation
-  - file updates
-  - premium model calls
-  - usage increments
-- if analysis can spend tokens and then fail before output is persisted, classify it as burn-with-broken-output
-
-### 4. Audit the high-signal burn paths
-
-#### PR multiplication
-
-- inspect PR helpers and branch naming
-- check dedupe, synchronize-event handling, and existing-PR reuse
-- if app-generated branches can re-enter analysis, treat that as a priority-0 recursion risk
-
-#### Quota bypass
-
-- inspect where quota is checked versus where usage is reserved or incremented
-- if quota is checked before enqueue but usage is charged only inside the worker, treat concurrent front-door passes as a real race
-
-#### Premium-model leakage
-
-- inspect model selection, tier branching, and provider routing
-- verify whether free or capped users can still hit premium analyzers when premium keys are present
-
-#### Retry burn
-
-- inspect retry loops, duplicate queue jobs, and deterministic failure reruns
-- if the same non-transient error can spend analysis repeatedly, fix that before quality improvements
+### 4. Check the four classic leaks
+- **Multiplication:** is there dedupe / existing-PR reuse? Do app-owned
+  branches re-enter the webhook and trigger fresh analysis of themselves?
+- **Quota race:** where is quota *checked* versus where usage is *reserved*?
+  Check-at-door + charge-in-worker means concurrent requests all pass.
+- **Tier leakage:** can a free or capped account reach a premium model when
+  premium keys happen to be configured? Follow the routing branch, not the
+  pricing page.
+- **Retry burn:** do deterministic failures retry? Are duplicate jobs
+  possible for one event (at-least-once delivery without idempotency keys)?
 
 ### 5. Fix in burn order
+If changes were requested, stop the bleeding in this order: (1) automatic
+PR/branch multiplication, (2) quota bypass, (3) premium leakage,
+(4) duplicate fanout and pointless retries, (5) rerun/update safety gaps.
+Keep the pass to one to three direct fixes unless one root cause clearly
+spans more. Quality improvements wait until burn is contained.
 
-If the user asked for code changes, prioritize fixes in this order:
+### 6. Prove it narrowly
+Run only the tests covering the changed path. Show the leak is now blocked,
+deduped, downgraded to a cheaper path, or rejected early — ideally with a
+regression test that reproduces the original trigger (e.g. an event on an
+app-owned branch enqueues nothing).
 
-1. stop automatic PR multiplication
-2. stop quota bypass
-3. stop premium leakage
-4. stop duplicate-job fanout and pointless retries
-5. close rerun/update safety gaps
+## Reporting
 
-Keep the pass bounded to one to three direct fixes unless the same root cause clearly spans multiple files.
-
-### 6. Verify with the smallest proving steps
-
-- rerun only the targeted tests or integration slices that cover the changed path
-- verify whether the burn path is now:
-  - blocked
-  - deduped
-  - downgraded to cheaper analysis
-  - or rejected early
-- state the final status exactly:
-  - changed locally
-  - verified locally
-  - pushed
-  - deployed
-  - still blocked
-
-## High-Signal Failure Patterns
-
-### 1. One queue type for all triggers
-
-If pushes, PR syncs, and manual audits all enqueue the same job and the worker always creates a PR, analysis equals PR spam.
-
-### 2. Post-enqueue usage reservation
-
-If usage is checked at the front door but only incremented in the worker, concurrent requests can all pass the gate and exceed quota.
-
-### 3. Free tier on premium path
-
-If free queued jobs can still route into Anthropic or another premium provider when keys exist, that is real spend leakage even if the user never sees the premium result.
-
-### 4. App-generated branches re-enter the webhook
-
-If `pull_request.synchronize`, branch pushes, or comment-triggered runs fire on app-owned branches, the app can recursively analyze its own output.
-
-### 5. Expensive work before persistence safety
-
-If the system can spend tokens and then fail on PR creation, file update, or branch collision, it is burning cost without shipping value.
+State status exactly, without inflation: changed locally / verified locally
+/ pushed / deployed / still blocked. Cite file paths for every root-cause
+claim. Quantify impact when data allows ("each synchronize event spawned a
+full analysis; a 12-push PR day = 12 premium runs, 11 discarded").
 
 ## Pitfalls
 
-- do not begin with broad repo wandering; settle webhook -> queue -> worker first
-- do not mix customer billing inference with code-backed product truth
-- do not fix lower-value quality issues before the highest-burn path is contained
-- do not claim burn is fixed until the narrow proving step was rerun
-- do not push or deploy unless the user asked
-- do not touch unrelated repo-local changes if they are already in progress
+- Wandering the whole repo before settling webhook → queue → worker.
+- Inferring billing impact from code alone, or code truth from invoices.
+- Claiming "fixed" after editing, before the proving test ran.
+- Pushing or deploying when only an audit was asked for.
 
-## Verification
+## Verification gate
 
-- root causes cite exact file paths and code areas
-- fixes are ordered by burn impact, not code neatness
-- proving commands are named
-- final status distinguishes local change, verification, push, and deployment
+Every claimed leak has a code citation and a trigger scenario; every fix has
+a test or a named manual check; the three ledgers (cause, customer impact,
+product gap) each appear in the report, even if one is "none found".

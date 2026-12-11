@@ -1,69 +1,71 @@
 #!/usr/bin/env node
+// Validates a design-evidence record: contract present, every target
+// viewport has a rendered artifact, accessibility/responsive observations
+// recorded, and each content state passed or justified as not applicable.
+// It checks completeness of the record, not design quality.
 'use strict';
-
 const fs = require('node:fs');
 const path = require('node:path');
 
-const text = value => typeof value === 'string' && value.trim().length > 0;
-const viewportKey = value => value.trim().toLowerCase().replace(/\s+/g, '');
-const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
-const states = ['loading', 'empty', 'error', 'partial', 'success', 'permission'];
+const STATES = ['loading', 'empty', 'error', 'partial', 'success', 'permission'];
+const isText = v => typeof v === 'string' && v.trim().length > 0;
+const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+const key = v => v.trim().toLowerCase().replace(/\s+/g, '');
 
-// Checks the evidence record, not the visual quality or truth of observations.
-function checkEvidence(report) {
-  if (!object(report)) return ['report must be an object'];
-  const check = (name, item, allowNotApplicable = false) => {
-    if (object(item) && item.status === 'pass' && text(item.evidence)) return [];
-    if (allowNotApplicable && object(item) && item.status === 'not-applicable' && text(item.reason)) return [];
-    return [`${name} needs a passing observation${allowNotApplicable ? ' or a not-applicable reason' : ''}`];
-  };
-  const renders = Array.isArray(report.renderedEvidence) ? report.renderedEvidence : [];
+function problems(report) {
+  if (!isObj(report)) return ['report must be a JSON object'];
+  const out = [];
+  if (!isText(report.contract)) out.push('contract is required');
   const targets = Array.isArray(report.targetViewports) ? report.targetViewports : [];
-  const targetKeys = [...new Set(targets.filter(text).map(viewportKey))];
-  return [
-    ...(text(report.contract) ? [] : ['contract is required']),
-    ...(targets.length && targets.every(text) ? [] : ['targetViewports must contain nonempty viewport strings']),
-    ...targetKeys.flatMap(viewport => renders.some(item => object(item) && text(item.viewport) && viewportKey(item.viewport) === viewport)
-      ? [] : [`renderedEvidence is missing target viewport ${viewport}`]),
-    ...check('accessibility', report.accessibility),
-    ...check('responsive', report.responsive),
-    ...states.flatMap(state => check(`contentStates.${state}`, report.contentStates?.[state], true)),
-    ...(renders.length ? [] : ['renderedEvidence is required']),
-    ...renders.flatMap((item, i) => object(item) && text(item.viewport) && text(item.artifact) && text(item.observation)
-      ? [] : [`renderedEvidence[${i}] needs viewport, artifact and observation`])
-  ];
-}
-
-function main(args) {
-  try {
-    if (args.length !== 1) throw new Error('Usage: node check-evidence.js <local-report.json>');
-    const reportPath = path.resolve(args[0]);
-    const source = fs.readFileSync(reportPath, 'utf8');
-    let report;
-    try { report = JSON.parse(source); } catch { throw new Error('Report must contain valid JSON'); }
-    const errors = checkEvidence(report);
-    if (errors.length) throw new Error(errors.join('\n'));
-    const root = fs.realpathSync(path.dirname(reportPath));
-    for (const item of report.renderedEvidence) {
-      if (path.isAbsolute(item.artifact) || path.win32.isAbsolute(item.artifact)
-        || item.artifact.includes(':') || item.artifact.split(/[\\/]/).includes('..')) {
-        throw new Error('Evidence artifacts must stay inside the report directory');
-      }
-      const artifact = path.resolve(root, item.artifact);
-      const relative = path.relative(root, fs.realpathSync(artifact));
-      if (relative.startsWith(`..${path.sep}`) || relative === '..' || path.isAbsolute(relative)) {
-        throw new Error('Evidence artifacts must stay inside the report directory');
-      }
-      const info = fs.lstatSync(artifact);
-      if (!info.isFile() || info.size === 0) throw new Error('Evidence artifact must be a nonempty local file');
+  if (!targets.length || !targets.every(isText)) out.push('targetViewports must be a nonempty list of strings');
+  const renders = Array.isArray(report.renderedEvidence) ? report.renderedEvidence : [];
+  if (!renders.length) out.push('renderedEvidence is required');
+  for (const t of new Set(targets.filter(isText).map(key))) {
+    if (!renders.some(r => isObj(r) && isText(r.viewport) && key(r.viewport) === t)) {
+      out.push(`no rendered evidence for viewport ${t}`);
     }
-    console.log('Evidence record complete; visual correctness still requires rendered inspection.');
-    return 0;
-  } catch (error) {
-    console.error(error.message);
-    return 1;
   }
+  const check = (name, item, allowNA) => {
+    if (isObj(item) && item.status === 'pass' && isText(item.evidence)) return;
+    if (allowNA && isObj(item) && item.status === 'not-applicable' && isText(item.reason)) return;
+    out.push(`${name} needs status "pass" with evidence${allowNA ? ' or "not-applicable" with a reason' : ''}`);
+  };
+  check('accessibility', report.accessibility, false);
+  check('responsive', report.responsive, false);
+  const states = isObj(report.contentStates) ? report.contentStates : {};
+  for (const s of STATES) check(`contentStates.${s}`, states[s], true);
+  renders.forEach((r, i) => {
+    if (!isObj(r) || !isText(r.viewport) || !isText(r.artifact) || !isText(r.observation)) {
+      out.push(`renderedEvidence[${i}] needs viewport, artifact and observation`);
+    }
+  });
+  return out;
 }
 
-if (require.main === module) process.exitCode = main(process.argv.slice(2));
-module.exports = { checkEvidence };
+function main() {
+  const file = process.argv[2];
+  if (!file || process.argv.length !== 3) {
+    console.error('Usage: node check-evidence.js <report.json>');
+    process.exit(1);
+  }
+  let report;
+  try { report = JSON.parse(fs.readFileSync(file, 'utf8')); }
+  catch (e) { console.error(`Cannot read report: ${e.message}`); process.exit(1); }
+  const errs = problems(report);
+  const root = fs.realpathSync(path.dirname(path.resolve(file)));
+  if (!errs.length) {
+    for (const r of report.renderedEvidence) {
+      const abs = path.resolve(root, r.artifact);
+      const rel = path.relative(root, abs);
+      if (rel.startsWith('..') || path.isAbsolute(rel)) { errs.push(`artifact escapes report directory: ${r.artifact}`); continue; }
+      try {
+        const st = fs.lstatSync(abs);
+        if (st.isSymbolicLink() || !st.isFile() || st.size === 0) errs.push(`artifact is not a nonempty regular file: ${r.artifact}`);
+      } catch { errs.push(`artifact missing: ${r.artifact}`); }
+    }
+  }
+  if (errs.length) { console.error(errs.join('\n')); process.exit(1); }
+  console.log('Evidence record complete. Visual quality still requires rendered inspection.');
+}
+if (require.main === module) main();
+module.exports = { problems };

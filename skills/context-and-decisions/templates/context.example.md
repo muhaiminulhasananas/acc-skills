@@ -1,23 +1,22 @@
 # CONTEXT.md — Domain Language
 
-> Create only after the first term is resolved, no equivalent glossary exists, and the user has explicitly approved creating this new artifact within the authorized documentation scope. General documentation-update permission alone is not creation approval. Reuse an existing glossary and its format instead of creating a duplicate; authorized edits to that existing glossary do not need a new-artifact approval. Omit sections without content. Do not include implementation, status, scheduling, or decision rationale.
+> Create this file only once a real term has been resolved and no existing
+> glossary covers it. Domain language only: no implementation, status,
+> scheduling, or decision rationale (decisions belong in ADRs).
+> Delete sections that have no content yet.
 
-{One or two sentences identifying the business context this vocabulary describes.}
+{One or two sentences: the business context this vocabulary describes.}
 
-## Core Terms
+## Terms
 
-| Term | Precise definition | Avoid in this context | Evidence/source |
+| Term | Meaning | Avoid | Source |
 |---|---|---|---|
-| `{canonical term}` | `{one or two sentences defining the concept and distinguishing adjacent concepts}` | `{confirmed synonyms to avoid; not names for distinct concepts}` | `{confirmed business source, contract, or code location}` |
+| {canonical term} | {definition that distinguishes it from neighboring concepts} | {synonyms not to use for this concept} | {contract, regulation, expert, or code reference} |
 
-## Concept Relationships
+## Relationships
 
-- `{Concept A}` and `{Concept B}`: `{one-to-many / state transition / containment / constraint}`.
+- {Concept A} and {Concept B}: {one-to-many / lifecycle / containment — only where it clarifies meaning}.
 
-## Resolved Ambiguities
+## Resolved ambiguities
 
-- `{old expression}` now consistently means `{adopted interpretation}`; stop using `{deprecated expression}`.
-
-## Needs Confirmation
-
-- `{term or relationship}`: awaiting confirmation from `{owner/domain role}`; do not change the implementation based on it until confirmed.
+- "{old expression}" now means {adopted meaning}; {the other meaning} is called "{new term}".

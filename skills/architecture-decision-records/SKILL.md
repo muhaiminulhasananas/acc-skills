@@ -1,180 +1,122 @@
 ---
 name: architecture-decision-records
-description: Capture architectural decisions as numbered ADR markdown files in docs/adr/ with context, alternatives considered, consequences, and an index README. Use when the user says 'record this decision' or 'ADR this', chooses between frameworks or databases, discusses trade-offs, or asks why the codebase is shaped this way.
-metadata:
-  origin: ECC
+description: Capture significant architectural decisions as short numbered ADR files (context, decision, alternatives, consequences) with an index, and answer "why is it built this way?" from existing ADRs. Use when a framework/database/pattern choice is made, trade-offs are debated, the user says "record this decision", or someone asks why the codebase looks the way it does.
 ---
 
 # Architecture Decision Records
 
-Capture architectural decisions as they happen during coding sessions. Instead of decisions living only in Slack threads, PR comments, or someone's memory, this skill produces structured ADR documents that live alongside the code.
+Code shows *what* was built; it rarely shows *why*, and never shows what
+was rejected. Six months later that missing why turns into either fear
+("don't touch it, there must be a reason") or churn ("let's redo this",
+re-litigating a settled trade-off). An ADR is a two-minute read that
+preserves the reasoning at the moment it was fresh.
 
-## When to Activate
+## What Deserves an ADR
 
-- User explicitly says "let's record this decision" or "ADR this"
-- User chooses between significant alternatives (framework, library, pattern, database, API design)
-- User says "we decided to..." or "the reason we're doing X instead of Y is..."
-- User asks "why did we choose X?" (read existing ADRs)
-- During planning phases when architectural trade-offs are discussed
+Record decisions that are significant, costly to reverse, or likely to be
+questioned: framework/language/database choices, architecture patterns
+(monolith vs services, REST vs GraphQL), data modeling and caching
+strategy, auth approach, infrastructure, testing strategy, process rules
+with real trade-offs. Skip trivia — naming, formatting, and anything a
+linter enforces. If nobody will ever ask "why?", it doesn't need an ADR.
 
-## ADR Format
-
-Use the lightweight ADR format proposed by Michael Nygard, adapted for AI-assisted development:
+## The Format (Keep It Short)
 
 ```markdown
-# ADR-NNNN: [Decision Title]
+# ADR-0007: Use PostgreSQL for the primary datastore
 
-**Date**: YYYY-MM-DD
-**Status**: proposed | accepted | deprecated | superseded by ADR-NNNN
-**Deciders**: [who was involved]
+**Date:** 2026-01-20
+**Status:** accepted
+**Deciders:** <names/roles involved>
 
 ## Context
-
-What is the issue that we're seeing that is motivating this decision or change?
-
-[2-5 sentences describing the situation, constraints, and forces at play]
+The forces at play: requirements, constraints, scale, team experience.
+2–5 sentences. What problem are we actually solving?
 
 ## Decision
-
-What is the change that we're proposing and/or doing?
-
-[1-3 sentences stating the decision clearly]
+We use PostgreSQL as the primary datastore. (Present tense, specific:
+"Prisma ORM", not "an ORM".)
 
 ## Alternatives Considered
-
-### Alternative 1: [Name]
-- **Pros**: [benefits]
-- **Cons**: [drawbacks]
-- **Why not**: [specific reason this was rejected]
-
-### Alternative 2: [Name]
-- **Pros**: [benefits]
-- **Cons**: [drawbacks]
-- **Why not**: [specific reason this was rejected]
+### MongoDB
+- Pros: flexible schema for evolving product data.
+- Cons: weak multi-document transactions; team has no production experience.
+- Why not: order/payment integrity needs transactions more than schema freedom.
 
 ## Consequences
-
-What becomes easier or more difficult to do because of this change?
-
-### Positive
-- [benefit 1]
-- [benefit 2]
-
-### Negative
-- [trade-off 1]
-- [trade-off 2]
-
-### Risks
-- [risk and mitigation]
+- Positive: ACID guarantees; one datastore to operate; strong tooling.
+- Negative: schema migrations need discipline; horizontal write scaling is harder.
+- Risks: reporting queries may load the primary → mitigate with a read replica when needed.
 ```
 
-## Workflow
+Rules of thumb: readable in two minutes; context under ~10 lines; rejected
+alternatives always present ("we just picked it" is not a rationale);
+consequences honest in both directions — an ADR with no downsides is
+marketing, and future readers will discount all of it.
 
-### Capturing a New ADR
+## Workflow: Recording
 
-When a decision moment is detected:
+1. **Detect the moment.** Explicit: "let's go with X", "record this",
+   "the trade-off is worth it because…". Implicit: a comparison that just
+   concluded, a schema/auth/deployment choice with stated reasoning.
+   For implicit signals, *suggest* an ADR — don't silently create files.
+2. **Initialize once, with consent.** If `docs/adr/` doesn't exist, ask
+   before creating it, an index `README.md`, and a `template.md`.
+3. **Draft from the conversation:** context, decision, alternatives with
+   rejection reasons, consequences. Mark anything you're inferring rather
+   than inventing rationale the deciders never stated.
+4. **Number sequentially** by scanning existing ADRs (`0008-…`), slug from
+   the title: `docs/adr/0008-use-postgres.md`.
+5. **Confirm before writing.** Show the draft; write only on approval. If
+   declined, discard — no half-created files.
+6. **Update the index** (`docs/adr/README.md` table: number, title,
+   status, date) in the same change.
 
-1. **Initialize (first time only)** — if `docs/adr/` does not exist, ask the user for confirmation before creating the directory, a `README.md` seeded with the index table header (see ADR Index Format below), and a blank `template.md` for manual use. Do not create files without explicit consent.
-2. **Identify the decision** — extract the core architectural choice being made
-3. **Gather context** — what problem prompted this? What constraints exist?
-4. **Document alternatives** — what other options were considered? Why were they rejected?
-5. **State consequences** — what are the trade-offs? What becomes easier/harder?
-6. **Assign a number** — scan existing ADRs in `docs/adr/` and increment
-7. **Confirm and write** — present the draft ADR to the user for review. Only write to `docs/adr/NNNN-decision-title.md` after explicit approval. If the user declines, discard the draft without writing any files.
-8. **Update the index** — append to `docs/adr/README.md`
+## Workflow: Answering "Why X?"
 
-### Reading Existing ADRs
+1. Check `docs/adr/` and its index for relevant entries.
+2. Read the matching ADRs; answer from their Context + Decision, citing
+   the ADR number so the asker can read the full reasoning.
+3. If none exists, say so plainly and offer to record the decision now —
+   noting the original decision date if it's being backfilled, and that
+   reconstructed rationale is marked as such.
 
-When a user asks "why did we choose X?":
+## Lifecycle
 
-1. Check if `docs/adr/` exists — if not, respond: "No ADRs found in this project. Would you like to start recording architectural decisions?"
-2. If it exists, scan `docs/adr/README.md` index for relevant entries
-3. Read matching ADR files and present the Context and Decision sections
-4. If no match is found, respond: "No ADR found for that decision. Would you like to record one now?"
+`proposed → accepted → deprecated | superseded by ADR-NNNN`
 
-### ADR Directory Structure
+- ADRs are immutable once accepted. A changed mind is a *new* ADR that
+  supersedes the old one; update the old one's status line to point at
+  its replacement, and the index to match. Never quietly edit history —
+  the trail of reversals is itself valuable information.
+- `deprecated` when the decision no longer applies (feature removed);
+  `superseded` when a newer decision replaces it. Always link forward.
 
-```
-docs/
-└── adr/
-    ├── README.md              ← index of all ADRs
-    ├── 0001-use-nextjs.md
-    ├── 0002-postgres-over-mongo.md
-    ├── 0003-rest-over-graphql.md
-    └── template.md            ← blank template for manual use
-```
+## Worked Micro-Example
 
-### ADR Index Format
+Weak: "ADR: Use Redis. Context: We need caching. Decision: Use Redis.
+Consequences: Faster." — no forces, no alternatives, no downsides; useless
+in six months.
 
-```markdown
-# Architecture Decision Records
+Strong: context names the load (session lookups at 3k rps, DB at 80% CPU),
+alternatives include in-process cache (rejected: multi-instance
+inconsistency) and Memcached (rejected: no persistence for session
+recovery), consequences admit a new operational dependency and a cache-
+invalidation burden. A future engineer can now tell whether the original
+forces still hold — which is the entire point.
 
-| ADR | Title | Status | Date |
-|-----|-------|--------|------|
-| [0001](0001-use-nextjs.md) | Use Next.js as frontend framework | accepted | 2026-01-15 |
-| [0002](0002-postgres-over-mongo.md) | PostgreSQL over MongoDB for primary datastore | accepted | 2026-01-20 |
-| [0003](0003-rest-over-graphql.md) | REST API over GraphQL | accepted | 2026-02-01 |
-```
+## Verification Gate
 
-## Decision Detection Signals
+An ADR is done when: the file follows the format with real alternatives
+and two-sided consequences; status/date/deciders are set; the index links
+it; any superseded ADR points forward; and the deciders have seen and
+approved the text. Count check: index rows = ADR files.
 
-Watch for these patterns in conversation that indicate an architectural decision:
+## Pitfalls
 
-**Explicit signals**
-- "Let's go with X"
-- "We should use X instead of Y"
-- "The trade-off is worth it because..."
-- "Record this as an ADR"
-
-**Implicit signals** (suggest recording an ADR — do not auto-create without user confirmation)
-- Comparing two frameworks or libraries and reaching a conclusion
-- Making a database schema design choice with stated rationale
-- Choosing between architectural patterns (monolith vs microservices, REST vs GraphQL)
-- Deciding on authentication/authorization strategy
-- Selecting deployment infrastructure after evaluating alternatives
-
-## What Makes a Good ADR
-
-### Do
-- **Be specific** — "Use Prisma ORM" not "use an ORM"
-- **Record the why** — the rationale matters more than the what
-- **Include rejected alternatives** — future developers need to know what was considered
-- **State consequences honestly** — every decision has trade-offs
-- **Keep it short** — an ADR should be readable in 2 minutes
-- **Use present tense** — "We use X" not "We will use X"
-
-### Don't
-- Record trivial decisions — variable naming or formatting choices don't need ADRs
-- Write essays — if the context section exceeds 10 lines, it's too long
-- Omit alternatives — "we just picked it" is not a valid rationale
-- Backfill without marking it — if recording a past decision, note the original date
-- Let ADRs go stale — superseded decisions should reference their replacement
-
-## ADR Lifecycle
-
-```
-proposed → accepted → [deprecated | superseded by ADR-NNNN]
-```
-
-- **proposed**: decision is under discussion, not yet committed
-- **accepted**: decision is in effect and being followed
-- **deprecated**: decision is no longer relevant (e.g., feature removed)
-- **superseded**: a newer ADR replaces this one (always link the replacement)
-
-## Categories of Decisions Worth Recording
-
-| Category | Examples |
-|----------|---------|
-| **Technology choices** | Framework, language, database, cloud provider |
-| **Architecture patterns** | Monolith vs microservices, event-driven, CQRS |
-| **API design** | REST vs GraphQL, versioning strategy, auth mechanism |
-| **Data modeling** | Schema design, normalization decisions, caching strategy |
-| **Infrastructure** | Deployment model, CI/CD pipeline, monitoring stack |
-| **Security** | Auth strategy, encryption approach, secret management |
-| **Testing** | Test framework, coverage targets, E2E vs integration balance |
-| **Process** | Branching strategy, review process, release cadence |
-
-## Integration with Other Skills
-
-- **Planner agent**: when the planner proposes architecture changes, suggest creating an ADR
-- **Code reviewer agent**: flag PRs that introduce architectural changes without a corresponding ADR
+- Recording every micro-choice until nobody reads any of them.
+- Essay-length context; the decision gets lost.
+- Omitting rejected alternatives or negative consequences.
+- Backfilling old decisions with invented rationale, unmarked.
+- Editing an accepted ADR instead of superseding it.
+- Letting the index drift from the files on disk.

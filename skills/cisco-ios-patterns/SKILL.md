@@ -1,39 +1,13 @@
 ---
 name: cisco-ios-patterns
-description: Cisco IOS and IOS-XE review patterns for show commands, config hierarchy, wildcard masks, ACL placement, interface hygiene, and safe change-window verification. Use when reading, writing, or reviewing Cisco IOS / IOS-XE configuration or planning a change window.
-metadata:
-  origin: community
+description: Review and plan Cisco IOS / IOS-XE work safely — configuration modes, read-only show-command evidence collection, wildcard-mask and ACL placement checks, interface hygiene, and change-window verification with rollback. Use when reading, writing, or reviewing IOS/IOS-XE config or preparing a network change.
 ---
 
-# Cisco IOS Patterns
+# Cisco IOS / IOS-XE Patterns
 
-Use this skill when reviewing Cisco IOS or IOS-XE snippets, building a
-change-window checklist, or explaining how to collect evidence from a router or
-switch without making the incident worse.
+Network changes fail loudly and lock you out quietly. The discipline here: capture state read-only, review the exact candidate config, protect management access, change the minimum, verify, and only then save.
 
-## When to Use
-
-- Reviewing IOS or IOS-XE configuration before a planned change.
-- Choosing read-only `show` commands for troubleshooting.
-- Checking ACL wildcard masks and interface direction.
-- Explaining global, interface, routing process, and line configuration modes.
-- Verifying that a change landed in running config and was saved intentionally.
-
-## Operating Rules
-
-Treat IOS examples as patterns, not paste-ready production changes. Confirm the
-platform, interface names, current config, rollback path, and out-of-band access
-before making changes on a real device.
-
-Prefer this workflow:
-
-1. Capture current state with read-only commands.
-2. Review the exact candidate config.
-3. Confirm management access cannot be locked out.
-4. Apply the smallest change in a maintenance window.
-5. Re-read state, compare to the baseline, then save only after validation.
-
-## Mode Reference
+## Modes and the two configs
 
 ```text
 Router> enable
@@ -42,81 +16,60 @@ Router# configure terminal
 Router(config)# interface GigabitEthernet0/1
 Router(config-if)# description UPLINK-TO-CORE
 Router(config-if)# no shutdown
-Router(config-if)# exit
 Router(config)# end
 Router# show running-config interface GigabitEthernet0/1
 ```
 
-`running-config` is active memory. `startup-config` is what survives reload.
-Do not save a change just because a command was accepted; validate behavior
-first, then use `copy running-config startup-config` if the change is approved.
+`running-config` is live memory; `startup-config` survives reload. A command being accepted proves nothing about behaviour — validate first, then `copy running-config startup-config` only for an approved, verified change. Examples in this skill are patterns, not paste-ready production config: confirm platform, interface names, and current state on the actual device.
 
-## Read-Only Collection
+## Collect evidence read-only
 
-```text
-show version
-show inventory
-show processes cpu sorted
-show memory statistics
-show logging
-show running-config | section line vty
-show running-config | section interface
-show running-config | section router bgp
-show ip interface brief
-show interfaces
-show interfaces status
-show vlan brief
-show mac address-table
-show spanning-tree
-show ip route
-show ip protocols
-show ip access-lists
-show route-map
-show ip prefix-list
-```
-
-Collect the specific section you need instead of dumping full config into a
-ticket when the config may contain secrets, customer names, or private topology.
-
-## Wildcard Masks
-
-IOS ACL and many routing statements use wildcard masks, not subnet masks.
+Prefer targeted sections over full dumps — configs contain secrets, customer names, and topology that don't belong in tickets or public tools.
 
 ```text
-Subnet mask       Wildcard mask
-255.255.255.255   0.0.0.0
-255.255.255.252   0.0.0.3
-255.255.255.0     0.0.0.255
-255.255.0.0       0.0.255.255
+show version · show inventory · show logging
+show running-config | section interface | line vty | router bgp
+show ip interface brief · show interfaces status
+show vlan brief · show mac address-table · show spanning-tree
+show ip route · show ip protocols · show ip access-lists
+show route-map · show ip prefix-list
+show processes cpu sorted · show memory statistics
 ```
 
-Review wildcard masks before deployment. A subnet mask accidentally used as a
-wildcard can match far more traffic than intended.
+Sanitise anything you share: credentials, SNMP communities, keys, public IPs, customer identifiers.
+
+## Wildcard masks: the classic footgun
+
+ACLs and many routing statements take **wildcard** masks (inverted subnet masks):
+
+```text
+255.255.255.255 → 0.0.0.0      255.255.255.252 → 0.0.0.3
+255.255.255.0   → 0.0.0.255    255.255.0.0     → 0.0.255.255
+```
+
+A subnet mask pasted where a wildcard belongs matches far more traffic than intended. Recompute every mask in a reviewed config by hand; don't eyeball it.
 
 ```text
 ip access-list extended WEB-IN
-  10 permit tcp 192.0.2.0 0.0.0.255 any eq 443
-  999 deny ip any any log
+ 10 permit tcp 192.0.2.0 0.0.0.255 any eq 443
+ 999 deny ip any any log
 ```
 
-Every ACL has an implicit deny at the end. Add an explicit logged deny when the
-operational goal includes observing misses, and confirm logging volume is safe.
+Every ACL ends in an implicit deny. An explicit logged deny helps observe misses — after confirming logging volume is safe for the device and the collector.
 
-## ACL Placement Review
+## ACL placement review
 
-Before applying an ACL to an interface, answer these questions:
+Before applying, answer in writing:
 
-- Which traffic direction is being filtered, `in` or `out`?
-- Is management traffic sourced from a known jump host or management subnet?
-- Is there an explicit permit for required routing, DNS, NTP, monitoring, or
-  application traffic?
-- Are hit counters available from a safe test source?
-- Is there a rollback command and an active console or out-of-band path?
+- Direction: `in` or `out`, on which interface, filtering whose traffic?
+- Is management access (jump host / management subnet) explicitly permitted *before* any deny that could catch it?
+- Are routing protocols, DNS, NTP, monitoring, and required application flows permitted?
+- Can hit counters be observed from a planned test source?
+- Rollback command ready, and console/out-of-band access confirmed working?
 
-Do not test reachability by removing firewall or ACL protections. Read counters,
-logs, and route state first.
+Never troubleshoot by removing ACLs, route policies, or authentication. Read counters, logs, and route state first.
 
-## Interface Hygiene
+## Interface hygiene
 
 ```text
 interface GigabitEthernet0/1
@@ -127,38 +80,24 @@ interface GigabitEthernet0/1
  no shutdown
 ```
 
-Use clear descriptions, explicit switchport mode, and documented native VLANs.
-On routed interfaces, confirm the mask, peer addressing, and routing process
-before assuming link state means forwarding is correct.
+Explicit mode, explicit allowed VLANs, documented native VLAN, meaningful description. On routed interfaces, verify mask, peer addressing, and routing-process participation — link-up is not forwarding-correct. Shut down unused ports and park them in a dead VLAN per local policy.
 
-## Change-Window Verification
+## Change-window sequence
 
-Use before/after checks that match the actual change.
+1. Capture before-state matched to the change (interface section, counters, neighbours, routes, ACL hits).
+2. Diff candidate config against current; review masks, direction, and management permits.
+3. Confirm rollback and out-of-band access.
+4. Apply the smallest change; watch logging for state changes.
+5. Re-run the same checks; compare against before-state. For ACLs, verify hit counters from the planned test source rather than generic ping. For routing, verify neighbour state and the specific prefixes.
+6. Save to startup only after verification passes; record what changed, evidence, and rollback in the change ticket.
 
-```text
-show running-config | section interface GigabitEthernet0/1
-show interfaces GigabitEthernet0/1
-show logging | include GigabitEthernet0/1|changed state|line protocol
-show ip route <prefix>
-show ip access-lists <name>
-```
+## Verification gate
 
-For routing changes, also capture neighbor state and route tables before and
-after the change. For ACL changes, compare hit counters from a planned test
-source rather than relying on a generic ping.
+- [ ] Before/after evidence pairs exist for everything touched
+- [ ] Wildcard masks recomputed; ACL direction and management permit checked
+- [ ] No protection disabled as a diagnostic shortcut
+- [ ] Running vs startup state intentional and recorded
 
-## Anti-Patterns
+## Pitfalls
 
-- Applying a generated config without a device-specific diff.
-- Saving configuration before post-change checks pass.
-- Using a subnet mask where IOS expects a wildcard mask.
-- Applying an ACL to the wrong interface direction.
-- Troubleshooting by disabling ACLs, route policies, or authentication.
-- Pasting full configs into public tools without sanitizing secrets and topology.
-
-## See Also
-
-- Agent: `network-config-reviewer`
-- Agent: `network-troubleshooter`
-- Skill: `network-config-validation`
-- Skill: `network-interface-health`
+Generated config applied without a device-specific diff; saving before validating; subnet mask in wildcard position; ACL on the wrong direction; full unsanitised configs pasted into external tools; assuming interface naming from another platform.

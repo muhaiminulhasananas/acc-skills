@@ -1,245 +1,71 @@
 ---
 name: click-path-audit
-description: "Trace every user-facing button/touchpoint through its full state change sequence to find bugs where functions individually work but cancel each other out, produce wrong final state, or leave the UI in an inconsistent state. Use when: systematic debugging found no bugs but users report broken buttons, or after any major refactor touching shared state stores."
-metadata:
-  origin: community
+description: Trace every interactive element through its full sequence of state changes to find bugs where handlers individually work but cancel each other, race, or leave the UI contradicting its label. Use when users report dead buttons despite clean static debugging, after refactors touching shared state stores, or before release on critical flows.
 ---
 
-# /click-path-audit — Behavioural Flow Audit
+# Click-Path Audit
 
-Find bugs that static code reading misses: state interaction side effects, race conditions between sequential calls, and handlers that silently undo each other.
+Static debugging asks: does the handler exist, does it crash, are types right? The bugs that survive it are interaction bugs — each call correct, the *sequence* wrong. This audit traces sequences.
 
-## The Problem This Solves
+## The canonical failure
 
-Traditional debugging checks:
-- Does the function exist? (missing wiring)
-- Does it crash? (runtime errors)
-- Does it return the right type? (data flow)
+A "New Email" button ran `setComposeMode(true)` then `selectThread(null)`. Both functions worked. But `selectThread` reset `composeMode: false` as a side effect, so the button visibly did nothing. No crash, no missing wiring — only a final state contradicting the label. That class of bug is the target.
 
-But it does NOT check:
-- **Does the final UI state match what the button label promises?**
-- **Does function B silently undo what function A just did?**
-- **Does shared state (Zustand/Redux/context) have side effects that cancel the intended action?**
+## Step 1 — Map the stores first
 
-Real example: A "New Email" button called `setComposeMode(true)` then `selectThread(null)`. Both worked individually. But `selectThread` had a side effect resetting `composeMode: false`. The button did nothing. 54 bugs were found by systematic debugging — this one was missed.
+Before auditing any button, build a side-effect map of every state store/context in scope. For each action record fields it sets **and fields it resets**, especially resets of state it doesn't conceptually own:
 
----
-
-## How It Works
-
-For EVERY interactive touchpoint in the target area:
-
-```
-1. IDENTIFY the handler (onClick, onSubmit, onChange, etc.)
-2. TRACE every function call in the handler, IN ORDER
-3. For EACH function call:
-   a. What state does it READ?
-   b. What state does it WRITE?
-   c. Does it have SIDE EFFECTS on shared state?
-   d. Does it reset/clear any state as a side effect?
-4. CHECK: Does any later call UNDO a state change from an earlier call?
-5. CHECK: Is the FINAL state what the user expects from the button label?
-6. CHECK: Are there race conditions (async calls that resolve in wrong order)?
+```text
+STORE mailStore
+  openCompose()      sets {composeMode:true, composeData}
+  selectThread(t)    sets {selectedThread, messages}  RESETS {composeMode:false, composeData:null}
+DANGEROUS RESETS: selectThread clears compose state owned by openCompose
 ```
 
----
+This map is shared context for the whole audit; in a multi-agent run, one agent produces it before others start.
 
-## Execution Steps
+## Step 2 — Trace each touchpoint in order
 
-### Step 1: Map State Stores
+For every button, toggle, submit, and change handler in scope:
 
-Before auditing any touchpoint, build a side-effect map of every state store action:
+1. List handler calls **in execution order**, including effects triggered by state changes.
+2. For each call, note reads, writes, resets, and async boundaries.
+3. Compute the final state. Compare it with what the label promises the user.
+4. Check ordering hazards: later calls undoing earlier ones, async completions racing, effects re-firing.
 
-```
-For each Zustand store / React context in scope:
-  For each action/setter:
-    - What fields does it set?
-    - Does it RESET other fields as a side effect?
-    - Document: actionName → {sets: [...], resets: [...]}
-```
+## Bug patterns to check explicitly
 
-This is the critical reference. The "New Email" bug was invisible without knowing that `selectThread` resets `composeMode`.
+- **Sequential undo** — call B resets what call A just set.
+- **Async race** — two promises write the same field; winner depends on network timing. Fix with sequencing, cancellation, or a single source of truth.
+- **Stale closure** — handler captures an old value; repeated updates collapse into one. Prefer functional updates.
+- **Missing transition** — "Save" validates but never persists; "Delete" sets a flag but never calls the API.
+- **Dead conditional** — guard state is always false at that point, so the real work never runs.
+- **Effect interference** — a `useEffect`/watcher observes the new state and resets it.
 
-**Output format:**
-```
-STORE: emailStore
-  setComposeMode(bool) → sets: {composeMode}
-  selectThread(thread|null) → sets: {selectedThread, selectedThreadId, messages, drafts, selectedDraft, summary} RESETS: {composeMode: false, composeData: null, redraftOpen: false}
-  setDraftGenerating(bool) → sets: {draftGenerating}
-  ...
+## Step 3 — Report with traces
 
-DANGEROUS RESETS (actions that clear state they don't own):
-  selectThread → resets composeMode (owned by setComposeMode)
-  reset → resets everything
-```
-
-### Step 2: Audit Each Touchpoint
-
-For each button/toggle/form submit in the target area:
-
-```
-TOUCHPOINT: [Button label] in [Component:line]
-  HANDLER: onClick → {
-    call 1: functionA() → sets {X: true}
-    call 2: functionB() → sets {Y: null} RESETS {X: false}  ← CONFLICT
-  }
-  EXPECTED: User sees [description of what button label promises]
-  ACTUAL: X is false because functionB reset it
-  VERDICT: BUG — [description]
+```text
+CLICK-001 · HIGH · "New Email" (ThreadList.tsx:88) · Sequential undo
+  1. setComposeMode(true)   → composeMode = true
+  2. selectThread(null)     → RESETS composeMode = false
+  Expected: compose view opens. Actual: nothing visibly happens.
+  Fix: select thread first, then open compose — or stop selectThread
+       resetting compose state it doesn't own.
 ```
 
-**Check each of these bug patterns:**
+Severity by user impact: broken primary action = critical/high; wrong-but-recoverable state = medium; cosmetic inconsistency = low. Every finding gets a regression test at the handler/store level before the fix is called done.
 
-#### Pattern 1: Sequential Undo
-```
-handler() {
-  setState_A(true)     // sets X = true
-  setState_B(null)     // side effect: resets X = false
-}
-// Result: X is false. First call was pointless.
-```
+## Scoping
 
-#### Pattern 2: Async Race
-```
-handler() {
-  fetchA().then(() => setState({ loading: false }))
-  fetchB().then(() => setState({ loading: true }))
-}
-// Result: final loading state depends on which resolves first
-```
+This audit is thorough and therefore expensive. Match scope to trigger: single page after a broken-button report; all consumers of a changed store action after store edits; full app (split by page, store map first) before launch or after major shared-state refactors. Skip it for API-shape bugs (use systematic debugging), styling issues (visual inspection), and performance (profiling).
 
-#### Pattern 3: Stale Closure
-```
-const [count, setCount] = useState(0)
-const handler = useCallback(() => {
-  setCount(count + 1)  // captures stale count
-  setCount(count + 1)  // same stale count — increments by 1, not 2
-}, [count])
-```
+## Verification gate
 
-#### Pattern 4: Missing State Transition
-```
-// Button says "Save" but handler only validates, never actually saves
-// Button says "Delete" but handler sets a flag without calling the API
-// Button says "Send" but the API endpoint is removed/broken
-```
+- [ ] Store map covers every action the audited handlers call
+- [ ] Each touchpoint's final state compared against its label promise
+- [ ] Async and effect paths traced, not just synchronous calls
+- [ ] Fixes verified by re-tracing the sequence and by a failing-then-passing test
 
-#### Pattern 5: Conditional Dead Path
-```
-handler() {
-  if (someState) {        // someState is ALWAYS false at this point
-    doTheActualThing()    // never reached
-  }
-}
-```
+## Pitfalls
 
-#### Pattern 6: useEffect Interference
-```
-// Button sets stateX = true
-// A useEffect watches stateX and resets it to false
-// User sees nothing happen
-```
-
-### Step 3: Report
-
-For each bug found:
-
-```
-CLICK-PATH-NNN: [severity: CRITICAL/HIGH/MEDIUM/LOW]
-  Touchpoint: [Button label] in [file:line]
-  Pattern: [Sequential Undo / Async Race / Stale Closure / Missing Transition / Dead Path / useEffect Interference]
-  Handler: [function name or inline]
-  Trace:
-    1. [call] → sets {field: value}
-    2. [call] → RESETS {field: value}  ← CONFLICT
-  Expected: [what user expects]
-  Actual: [what actually happens]
-  Fix: [specific fix]
-```
-
----
-
-## Scope Control
-
-This audit is expensive. Scope it appropriately:
-
-- **Full app audit:** Use when launching or after major refactor. Launch parallel agents per page.
-- **Single page audit:** Use after building a new page or after a user reports a broken button.
-- **Store-focused audit:** Use after modifying a Zustand store — audit all consumers of the changed actions.
-
-### Recommended agent split for full app:
-
-```
-Agent 1: Map ALL state stores (Step 1) — this is shared context for all other agents
-Agent 2: Dashboard (Tasks, Notes, Journal, Ideas)
-Agent 3: Chat (DanteChatColumn, JustChatPage)
-Agent 4: Emails (ThreadList, DraftArea, EmailsPage)
-Agent 5: Projects (ProjectsPage, ProjectOverviewTab, NewProjectWizard)
-Agent 6: CRM (all sub-tabs)
-Agent 7: Profile, Settings, Vault, Notifications
-Agent 8: Management Suite (all pages)
-```
-
-Agent 1 MUST complete first. Its output is input for all other agents.
-
----
-
-## When to Use
-
-- After systematic debugging finds "no bugs" but users report broken UI
-- After modifying any Zustand store action (check all callers)
-- After any refactor that touches shared state
-- Before release, on critical user flows
-- When a button "does nothing" — this is THE tool for that
-
-## When NOT to Use
-
-- For API-level bugs (wrong response shape, missing endpoint) — use systematic-debugging
-- For styling/layout issues — visual inspection
-- For performance issues — profiling tools
-
----
-
-## Integration with Other Skills
-
-- Run AFTER `/superpowers:systematic-debugging` (which finds the other 54 bug types)
-- Run BEFORE `/superpowers:verification-before-completion` (which verifies fixes work)
-- Feeds into `/superpowers:test-driven-development` — every bug found here should get a test
-
----
-
-## Example: The Bug That Inspired This Skill
-
-**ThreadList.tsx "New Email" button:**
-```
-onClick={() => {
-  useEmailStore.getState().setComposeMode(true)   // ✓ sets composeMode = true
-  useEmailStore.getState().selectThread(null)      // ✗ RESETS composeMode = false
-}}
-```
-
-Store definition:
-```
-selectThread: (thread) => set({
-  selectedThread: thread,
-  selectedThreadId: thread?.id ?? null,
-  messages: [],
-  drafts: [],
-  selectedDraft: null,
-  summary: null,
-  composeMode: false,     // ← THIS silent reset killed the button
-  composeData: null,
-  redraftOpen: false,
-})
-```
-
-**Systematic debugging missed it** because:
-- The button has an onClick handler (not dead)
-- Both functions exist (no missing wiring)
-- Neither function crashes (no runtime error)
-- The data types are correct (no type mismatch)
-
-**Click-path audit catches it** because:
-- Step 1 maps `selectThread` resets `composeMode`
-- Step 2 traces the handler: call 1 sets true, call 2 resets false
-- Verdict: Sequential Undo — final state contradicts button intent
+Auditing handlers without the store map (the bug is invisible); reading code top-to-bottom instead of execution order; ignoring effects/watchers; fixing call order when the real defect is an action resetting foreign state — prefer removing the dangerous reset so future callers are safe too.

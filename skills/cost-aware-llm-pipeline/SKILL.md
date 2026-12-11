@@ -1,188 +1,76 @@
 ---
 name: cost-aware-llm-pipeline
-description: Cost optimization patterns for LLM API usage — model routing by task complexity, budget tracking, retry logic, and prompt caching. Use when LLM spend needs to come down, or when routing tasks across model tiers and budgets.
-metadata:
-  origin: ECC
+description: Cut LLM API spend without cutting quality — route by task complexity, cache stable prompt prefixes, track budgets immutably, and retry narrowly. Use when building or optimizing an application that calls LLM APIs at volume.
 ---
 
 # Cost-Aware LLM Pipeline
 
-Patterns for controlling LLM API costs while maintaining quality. Combines model routing, budget tracking, retry logic, and prompt caching into a composable pipeline.
+Most LLM bills are dominated by easy calls sent to expensive models, repeated context re-billed every request, and retries that multiply both. This skill attacks those three, in that order, while protecting quality where it matters.
 
-## When to Activate
+## 1. Route by complexity
 
-- Building applications that call LLM APIs (Claude, GPT, etc.)
-- Processing batches of items with varying complexity
-- Need to stay within a budget for API spend
-- Optimizing cost without sacrificing quality on complex tasks
+Classify each task before choosing a model:
 
-## Core Concepts
+| Tier | Tasks | Model class |
+|---|---|---|
+| Trivial | classification, extraction, formatting, yes/no checks | smallest/cheapest |
+| Standard | summarization, drafting, routine Q&A, simple code | mid-tier |
+| Hard | multi-step reasoning, ambiguous judgment, high-stakes output | strongest |
 
-### 1. Model Routing by Task Complexity
+Rules that make routing work:
 
-Automatically select cheaper models for simple tasks, reserving expensive models for complex ones.
+- Route on **task type and input features** (length, ambiguity signals), not on hope. A cheap classifier or even deterministic rules (regex, length, keyword) often suffices to pick the tier.
+- **Escalate on failure**: if the cheap model's output fails validation (schema, confidence, sanity checks), retry once on the next tier. Escalation-on-evidence beats sending everything to the top tier "just in case".
+- Measure quality per tier on a sample before trusting the routing; re-measure when models or prompts change. Prices and model names change constantly — look up current pricing rather than hard-coding figures from memory.
 
-```python
-MODEL_SONNET = "claude-sonnet-5"
-MODEL_HAIKU = "claude-haiku-4-5-20251001"
+## 2. Cache the stable prefix
 
-_SONNET_TEXT_THRESHOLD = 10_000  # chars
-_SONNET_ITEM_THRESHOLD = 30     # items
+System prompts, instructions, tool definitions, and reference documents that repeat across calls are prime prompt-cache material:
 
-def select_model(
-    text_length: int,
-    item_count: int,
-    force_model: str | None = None,
-) -> str:
-    """Select model based on task complexity."""
-    if force_model is not None:
-        return force_model
-    if text_length >= _SONNET_TEXT_THRESHOLD or item_count >= _SONNET_ITEM_THRESHOLD:
-        return MODEL_SONNET  # Complex task
-    return MODEL_HAIKU  # Simple task (3-4x cheaper)
+- Order prompts **stable-first, variable-last**: instructions and documents up front, the per-request input at the end. Caches match on prefixes; a timestamp or user name at the top poisons everything after it.
+- Keep the stable block byte-identical across calls — no incidental whitespace or ordering changes.
+- For repeated identical *requests* (same input, deterministic settings), a result cache keyed by content hash (see `content-hash-cache-pattern`) can skip the call entirely.
+
+## 3. Track spend immutably
+
+- Log every call: model, input/output tokens, cached tokens, cost, task type, latency, success. Append-only; corrections are new records, not edits.
+- Aggregate by task type and tier to find where money actually goes — usually one unglamorous high-volume task, not the fancy reasoning calls.
+- Set **budgets with teeth**: per-run, per-day, or per-user caps that degrade gracefully (route down a tier, queue, or refuse with a clear message) instead of discovering the overrun on the invoice.
+- Alert on anomalies: a retry loop or a prompt change that doubles token counts should page someone the same day.
+
+## 4. Retry narrowly
+
+- Retry only transient failures (rate limits, 5xx, timeouts) with exponential backoff and jitter, capped attempts.
+- Never blind-retry validation failures on the same model/prompt — that buys the same wrong answer repeatedly. Escalate tier or fix the prompt instead.
+- Make calls idempotent where the provider supports it, so a retry can't double-charge or double-act.
+
+## 5. Shrink the tokens themselves
+
+- Trim context: retrieve only relevant chunks instead of stuffing whole documents; summarize conversation history rather than resending it forever.
+- Constrain output: ask for the format and length you need (JSON schema, bullet cap). Output tokens usually cost more than input.
+- Batch where latency allows: provider batch APIs are often substantially cheaper for offline work.
+
+## Composition sketch
+
+```
+request → classify tier → assemble stable-prefix prompt
+        → budget check → call (cache-aware) → validate output
+        → fail? escalate tier once : return
+        → log usage immutably (always, even on failure)
 ```
 
-### 2. Immutable Cost Tracking
+## Pitfalls
 
-Track cumulative spend with frozen dataclasses. Each API call returns a new tracker — never mutates state.
+- **Routing everything cheap** and paying in quality, rework, and user trust. The goal is right-sizing, not minimizing.
+- **Caching with variable data in the prefix** — cache hit rate near zero, savings imaginary. Verify hit rates in logs.
+- **No per-task attribution**: a single total bill tells you nothing about what to fix.
+- **Retries without caps** turning a provider outage into a self-inflicted invoice.
+- **Stale pricing assumptions**: re-check current model prices and cache discounts before optimizing around them.
 
-```python
-from dataclasses import dataclass
+## Verification gate
 
-@dataclass(frozen=True, slots=True)
-class CostRecord:
-    model: str
-    input_tokens: int
-    output_tokens: int
-    cost_usd: float
-
-@dataclass(frozen=True, slots=True)
-class CostTracker:
-    budget_limit: float = 1.00
-    records: tuple[CostRecord, ...] = ()
-
-    def add(self, record: CostRecord) -> "CostTracker":
-        """Return new tracker with added record (never mutates self)."""
-        return CostTracker(
-            budget_limit=self.budget_limit,
-            records=(*self.records, record),
-        )
-
-    @property
-    def total_cost(self) -> float:
-        return sum(r.cost_usd for r in self.records)
-
-    @property
-    def over_budget(self) -> bool:
-        return self.total_cost > self.budget_limit
-```
-
-### 3. Narrow Retry Logic
-
-Retry only on transient errors. Fail fast on authentication or bad request errors.
-
-```python
-from anthropic import (
-    APIConnectionError,
-    InternalServerError,
-    RateLimitError,
-)
-
-_RETRYABLE_ERRORS = (APIConnectionError, RateLimitError, InternalServerError)
-_MAX_RETRIES = 3
-
-def call_with_retry(func, *, max_retries: int = _MAX_RETRIES):
-    """Retry only on transient errors, fail fast on others."""
-    for attempt in range(max_retries):
-        try:
-            return func()
-        except _RETRYABLE_ERRORS:
-            if attempt == max_retries - 1:
-                raise
-            time.sleep(2 ** attempt)  # Exponential backoff
-    # AuthenticationError, BadRequestError etc. → raise immediately
-```
-
-### 4. Prompt Caching
-
-Cache long system prompts to avoid resending them on every request.
-
-```python
-messages = [
-    {
-        "role": "user",
-        "content": [
-            {
-                "type": "text",
-                "text": system_prompt,
-                "cache_control": {"type": "ephemeral"},  # Cache this
-            },
-            {
-                "type": "text",
-                "text": user_input,  # Variable part
-            },
-        ],
-    }
-]
-```
-
-## Composition
-
-Combine all four techniques in a single pipeline function:
-
-```python
-def process(text: str, config: Config, tracker: CostTracker) -> tuple[Result, CostTracker]:
-    # 1. Route model
-    model = select_model(len(text), estimated_items, config.force_model)
-
-    # 2. Check budget
-    if tracker.over_budget:
-        raise BudgetExceededError(tracker.total_cost, tracker.budget_limit)
-
-    # 3. Call with retry + caching
-    response = call_with_retry(lambda: client.messages.create(
-        model=model,
-        messages=build_cached_messages(system_prompt, text),
-    ))
-
-    # 4. Track cost (immutable)
-    record = CostRecord(model=model, input_tokens=..., output_tokens=..., cost_usd=...)
-    tracker = tracker.add(record)
-
-    return parse_result(response), tracker
-```
-
-## Pricing Reference (2026)
-
-| Model | Input ($/1M tokens) | Output ($/1M tokens) | Relative Cost |
-|-------|---------------------|----------------------|---------------|
-| Haiku 3.5 (legacy) | $0.80 | $4.00 | 0.8x |
-| Haiku 4.5 | $1.00 | $5.00 | 1x |
-| Sonnet 5 | $2.00 | $10.00 | 2x |
-| Sonnet 4.6 | $3.00 | $15.00 | 3x |
-| Opus 4.8 | $5.00 | $25.00 | 5x |
-| Fable 5 / Mythos 5 | $10.00 | $50.00 | 10x |
-| Opus 4.0 / 4.1 (legacy) | $15.00 | $75.00 | 15x |
-
-## Best Practices
-
-- **Start with the cheapest model** and only route to expensive models when complexity thresholds are met
-- **Set explicit budget limits** before processing batches — fail early rather than overspend
-- **Log model selection decisions** so you can tune thresholds based on real data
-- **Use prompt caching** for system prompts over 1024 tokens — saves both cost and latency
-- **Never retry on authentication or validation errors** — only transient failures (network, rate limit, server error)
-
-## Anti-Patterns to Avoid
-
-- Using the most expensive model for all requests regardless of complexity
-- Retrying on all errors (wastes budget on permanent failures)
-- Mutating cost tracking state (makes debugging and auditing difficult)
-- Hardcoding model names throughout the codebase (use constants or config)
-- Ignoring prompt caching for repetitive system prompts
-
-## When to Use
-
-- Any application calling Claude, OpenAI, or similar LLM APIs
-- Batch processing pipelines where cost adds up quickly
-- Multi-model architectures that need intelligent routing
-- Production systems that need budget guardrails
+- [ ] Spend is attributable by task type and tier from logs.
+- [ ] Routing quality measured on samples, escalation path tested.
+- [ ] Cache hit rate observed in production logs, not assumed.
+- [ ] Budget caps demonstrably trigger (tested, not just configured).
+- [ ] Retry policy distinguishes transient errors from bad output.

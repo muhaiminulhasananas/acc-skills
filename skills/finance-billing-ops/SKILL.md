@@ -1,128 +1,86 @@
 ---
 name: finance-billing-ops
-description: Evidence-first revenue, pricing, refunds, team-billing, and billing-model truth workflow for ECC. Use when the user wants a sales snapshot, pricing comparison, duplicate-charge diagnosis, or code-backed billing reality instead of generic payments advice.
-metadata:
-  origin: ECC
+description: Establish billing truth from evidence — revenue and subscription snapshots, refund and duplicate-charge diagnosis, per-seat/team-billing reality checks against the code, and pricing comparisons. Use when asked for sales/MRR figures, why a customer was charged twice, whether team billing really works as marketed, or how pricing compares. Separates revenue facts, customer impact, and product truth.
 ---
 
-# Finance Billing Ops
+# Finance & Billing Operations
 
-Use this when the user wants to understand money, pricing, refunds, team-seat logic, or whether the product actually behaves the way the website and sales copy imply.
+Billing questions fail in a predictable way: marketing copy, dashboard
+numbers, and code behaviour are treated as one truth when they are three.
+This workflow keeps them separate and says which source each claim came
+from.
 
-This is broader than `customer-billing-ops`. That skill is for customer remediation. This skill is for operator truth: revenue state, pricing decisions, team billing, and code-backed billing behavior.
+## The three ledgers
 
-## Skill Stack
+1. **Revenue fact** — what the billing system records: paid sales, active
+   subscriptions, failed/incomplete checkouts, refunds, disputes,
+   duplicates. Always with a timestamp; live data and a saved snapshot are
+   different evidence and must be labelled as such.
+2. **Customer impact** — who was affected, how, and what remediation fits.
+3. **Product truth** — what the code actually enforces: checkout quantity,
+   entitlement calculation, seat counting, quota stacking, self-serve
+   controls. Never infer this from the pricing page.
 
-Pull these ECC-native skills into the workflow when relevant:
-
-- `customer-billing-ops` for customer-specific remediation and follow-up
-- `research-ops` when competitor pricing or current market evidence matters
-- `market-research` when the answer should end in a pricing recommendation
-- `github-ops` when the billing truth depends on code, backlog, or release state in sibling repos
-- `verification-loop` when the answer depends on proving checkout, seat handling, or entitlement behavior
-
-## When to Use
-
-- user asks for Stripe sales, refunds, MRR, or recent customer activity
-- user asks whether team billing, per-seat billing, or quota stacking is real in code
-- user wants competitor pricing comparisons or pricing-model benchmarks
-- the question mixes revenue facts with product implementation truth
-
-## Guardrails
-
-- distinguish live data from saved snapshots
-- separate:
-  - revenue fact
-  - customer impact
-  - code-backed product truth
-  - recommendation
-- do not say "per seat" unless the actual entitlement path enforces it
-- do not assume duplicate subscriptions imply duplicate value
+A recommendation comes fourth, after the three ledgers, not instead of them.
 
 ## Workflow
 
-### 1. Start from the freshest billing evidence
+### 1. Snapshot first
+Pull the freshest billing data available and normalise it: gross vs net
+(after refunds/fees), active vs trialling vs past-due, new vs expansion.
+Failed payment attempts are not revenue; duplicate subscriptions are not
+automatically duplicate value. State the snapshot time in the report.
 
-Prefer live billing data. If the data is not live, state the snapshot timestamp explicitly.
+### 2. Classify the incident
+For a customer-specific question, classify before acting: duplicate
+checkout, genuine team intent (bought twice meaning two seats), broken
+self-serve controls (couldn't cancel/change plan), unmet value, or failed
+payment/incomplete setup. Each class has a different correct response —
+refund, convert to seats, fix the control, or no-op — and refunding first
+destroys the evidence needed to tell them apart.
 
-Normalize the picture:
+### 3. Verify product truth in code
+When the question is "does X really work", trace the path: pricing page →
+checkout session creation → webhook handling → entitlement grant → seat/quota
+enforcement at usage time. "Per seat" is only true if something counts seats
+and enforces the count. Check what happens on upgrade, downgrade, cancel,
+and payment failure, not just purchase.
 
-- paid sales
-- active subscriptions
-- failed or incomplete checkouts
-- refunds
-- disputes
-- duplicate subscriptions
+### 4. Compare pricing with current evidence
+Competitor pricing from memory is stale on arrival. Fetch current pages,
+note date and plan conditions (annual vs monthly, seat minimums, usage
+caps), and compare like-for-like total cost for a defined customer shape.
 
-### 2. Separate customer incidents from product truth
+### 5. Decide and name the gap
+End with: decision (refund / preserve / convert / no-op), customer
+communication needed, and the exact product gap to build or fix so the
+incident class stops recurring.
 
-If the question is customer-specific, classify first:
+## Example
 
-- duplicate checkout
-- real team intent
-- broken self-serve controls
-- unmet product value
-- failed payment or incomplete setup
+"Customer charged twice, refund?" → Snapshot shows two active subscriptions,
+same card, created 4 minutes apart; code review shows checkout has no
+idempotency guard and entitlement grants per subscription, so they received
+double quota. Classification: duplicate checkout. Decision: refund the
+second, keep one subscription, gap: idempotency key on checkout + duplicate
+warning. Revenue, impact, and truth each stated separately.
 
-Then separate that from the broader product question:
+## Guardrails
 
-- does team billing really exist?
-- are seats actually counted?
-- does checkout quantity change entitlement?
-- does the site overstate current behavior?
-
-### 3. Inspect code-backed billing behavior
-
-If the answer depends on implementation truth, inspect the code path:
-
-- checkout
-- pricing page
-- entitlement calculation
-- seat or quota handling
-- installation vs user usage logic
-- billing portal or self-serve management support
-
-### 4. End with a decision and product gap
-
-Report:
-
-- sales snapshot
-- issue diagnosis
-- product truth
-- recommended operator action
-- product or backlog gap
-
-## Output Format
-
-```text
-SNAPSHOT
-- timestamp
-- revenue / subscriptions / anomalies
-
-CUSTOMER IMPACT
-- who is affected
-- what happened
-
-PRODUCT TRUTH
-- what the code actually does
-- what the website or sales copy claims
-
-DECISION
-- refund / preserve / convert / no-op
-
-PRODUCT GAP
-- exact follow-up item to build or fix
-```
+- Do not issue refunds, cancel subscriptions, or change prices without the
+  operator's explicit instruction for that action; diagnosis is not consent.
+- Protect customer payment details: report amounts and states, never card
+  data or unnecessary personal information.
+- MRR/churn definitions vary; state the definition used with the number.
 
 ## Pitfalls
 
-- do not conflate failed attempts with net revenue
-- do not infer team billing from marketing language alone
-- do not compare competitor pricing from memory when current evidence is available
-- do not jump from diagnosis straight to refund without classifying the issue
+- Counting incomplete checkouts as sales, or gross as net.
+- Assuming the website's team-billing claim reflects enforcement.
+- Comparing a competitor's annual price to your monthly price.
 
-## Verification
+## Verification gate
 
-- the answer includes a live-data statement or snapshot timestamp
-- product-truth claims are code-backed
-- customer-impact and broader pricing/product conclusions are separated cleanly
+Report carries: snapshot timestamp and definitions, incident classification,
+code-backed product truth with file/path references, decision, and named
+product gap. Any claim without a source is labelled as an assumption.

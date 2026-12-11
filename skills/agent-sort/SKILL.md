@@ -1,216 +1,126 @@
 ---
 name: agent-sort
-description: Build an evidence-backed ECC install plan for a specific repo by sorting skills, commands, rules, hooks, and extras into DAILY vs LIBRARY buckets using parallel repo-aware review passes. Use when ECC should be trimmed to what a project actually needs instead of loading the full bundle.
-metadata:
-  origin: ECC
+description: Decide what an agent setup should actually load for a specific repository by sorting skills, commands, rules, hooks, and extras into an always-loaded DAILY set and a searchable LIBRARY set, every decision backed by evidence from the codebase. Use when a full bundle install is noisy, a repo drifted into the wrong stack's rules, or a team wants a repeatable, defensible trim instead of hand-curating.
 ---
 
-# Agent Sort
+# Agent Sort: Load What the Repo Earns
 
-Use this skill when a repo needs a project-specific ECC surface instead of the default full install.
+A full agent bundle loads guidance for every stack you *might* use. The
+cost is real: context spent on irrelevant rules, hooks firing for languages
+you don't write, advice that contradicts your actual framework. Sorting
+fixes that with evidence, not taste: the repository itself says what it
+needs.
 
-The goal is not to guess what "feels useful." The goal is to classify ECC components with evidence from the actual codebase.
+## The Two Buckets
 
-## When to Use
+- **DAILY** — loaded every session. Earned by clear evidence the repo uses
+  that stack/workflow constantly, or by being genuinely stack-agnostic
+  (e.g. careful-debugging guidance).
+- **LIBRARY** — kept, searchable, loadable on demand, but not in the
+  default context. LIBRARY is not deletion; it's a demotion from
+  "always" to "when relevant".
 
-- A project only needs a subset of ECC and full installs are too noisy
-- The repo stack is clear, but nobody wants to hand-curate skills one by one
-- A team wants a repeatable install decision backed by grep evidence instead of opinion
-- You need to separate always-loaded daily workflow surfaces from searchable library/reference surfaces
-- A repo has drifted into the wrong language, rule, or hook set and needs cleanup
+Two buckets only. A third "maybe" bucket is where decisions go to die —
+if it's not clearly daily, it's library until evidence changes.
 
-## Non-Negotiable Rules
+## Non-Negotiables
 
-- Use the current repository as the source of truth, not generic preferences
-- Every DAILY decision must cite concrete repo evidence
-- LIBRARY does not mean "delete"; it means "keep accessible without loading by default"
-- Do not install hooks, rules, or scripts that the current repo cannot use
-- Prefer ECC-native surfaces; do not introduce a second install system
+- The current repo is the source of truth — not the team's other projects,
+  not what the stack "usually" includes, not personal preference.
+- Every DAILY call cites concrete evidence (file counts, configs,
+  manifests). No evidence, no promotion.
+- Never install hooks/rules/scripts the repo cannot run (wrong OS, missing
+  runtime, absent tooling).
+- Work within the install system already in use; don't invent a second one.
 
-## Outputs
+## Step 1: Read the Repo Before Sorting Anything
 
-Produce these artifacts in order:
-
-1. DAILY inventory
-2. LIBRARY inventory
-3. install plan
-4. verification report
-5. optional `skill-library` router if the project wants one
-
-## Classification Model
-
-Use two buckets only:
-
-- `DAILY`
-  - should load every session for this repo
-  - strongly matched to the repo's language, framework, workflow, or operator surface
-- `LIBRARY`
-  - useful to retain, but not worth loading by default
-  - should remain reachable through search, router skill, or selective manual use
-
-## Evidence Sources
-
-Use repo-local evidence before making any classification:
-
-- file extensions
-- package managers and lockfiles
-- framework configs
-- CI and hook configs
-- build/test scripts
-- imports and dependency manifests
-- repo docs that explicitly describe the stack
-
-Useful commands include:
+Establish the real stack:
 
 ```bash
-rg --files
-rg -n "typescript|react|next|supabase|django|spring|flutter|swift"
-cat package.json
-cat pyproject.toml
-cat Cargo.toml
-cat pubspec.yaml
-cat go.mod
+rg --files | sed 's/.*\.//' | sort | uniq -c | sort -rn | head -30
+ls package.json pyproject.toml Cargo.toml go.mod pubspec.yaml 2>/dev/null
+rg -n "typescript|react|next|django|spring|flutter|swift|kotlin" \
+  --glob '*.{json,toml,yaml,yml}' | head -40
 ```
 
-## Parallel Review Passes
+Capture: languages by volume, frameworks, package manager + lockfile, test
+and lint/format stack, CI/hooks already configured, deployment surface,
+and any docs that explicitly describe the stack. Also note what's *absent*
+— zero Python files is evidence too.
 
-If parallel subagents are available, split the review into these passes:
+## Step 2: Review in Passes
 
-1. Agents
-   - classify `agents/*`
-2. Skills
-   - classify `skills/*`
-3. Commands
-   - classify `commands/*`
-4. Rules
-   - classify `rules/*`
-5. Hooks and scripts
-   - classify hook surfaces, MCP health checks, helper scripts, and OS compatibility
-6. Extras
-   - classify contexts, examples, MCP configs, templates, and guidance docs
+Sort each surface separately so nothing hides: agents, skills, commands,
+rules, hooks/scripts, extras (contexts, templates, MCP configs, examples).
+Run passes in parallel subagents if available; sequentially is fine.
+Each pass produces rows in one shared evidence table:
 
-If subagents are not available, run the same passes sequentially.
-
-## Core Workflow
-
-### 1. Read the repo
-
-Establish the real stack before classifying anything:
-
-- languages in use
-- frameworks in use
-- primary package manager
-- test stack
-- lint/format stack
-- deployment/runtime surface
-- operator integrations already present
-
-### 2. Build the evidence table
-
-For every candidate surface, record:
-
-- component path
-- component type
-- proposed bucket
-- repo evidence
-- short justification
-
-Use this format:
-
-```text
-skills/frontend-patterns | skill | DAILY | 84 .tsx files, next.config.ts present | core frontend stack
-skills/django-patterns   | skill | LIBRARY | no .py files, no pyproject.toml       | not active in this repo
-rules/typescript/*       | rules | DAILY | package.json + tsconfig.json            | active TS repo
-rules/python/*           | rules | LIBRARY | zero Python source files             | keep accessible only
+```
+component                    | type  | bucket  | evidence                              | why
+skills/frontend-patterns     | skill | DAILY   | 214 .tsx files, next.config.ts        | core stack
+skills/django-patterns       | skill | LIBRARY | no .py files, no pyproject.toml       | off-stack
+rules/typescript/*           | rules | DAILY   | tsconfig.json, package.json           | active TS repo
+hooks/python-format          | hook  | LIBRARY | no Python in repo; hook can't fire    | incompatible
+skills/debugging-discipline  | skill | DAILY   | stack-agnostic, used weekly           | general value
 ```
 
-### 3. Decide DAILY vs LIBRARY
+## Step 3: Apply the Promotion Test
 
-Promote to `DAILY` when:
+Promote to DAILY only if at least one holds:
 
-- the repo clearly uses the matching stack
-- the component is general enough to help every session
-- the repo already depends on the corresponding runtime or workflow
+- The repo demonstrably uses the matching language/framework/workflow.
+- The component is stack-agnostic and used in most sessions.
+- The repo already depends on the runtime/integration it supports.
 
-Demote to `LIBRARY` when:
+Demote to LIBRARY when it's off-stack, plausible-but-rare ("we might add
+mobile someday"), or context-expensive relative to its hit rate. When torn,
+demote: library items are one search away, while daily bloat taxes every
+single session. You can always promote later with fresh evidence.
 
-- the component is off-stack
-- the repo might need it later, but not every day
-- it adds context overhead without immediate relevance
+Watch for drift specifically: rules/hooks for a language the repo migrated
+away from are worse than useless — they actively mislead. Flag those for
+removal from the active set even if they stay in the library.
 
-### 4. Build the install plan
+## Step 4: Turn the Sort Into an Install Plan
 
-Translate the classification into action:
+- DAILY skills/rules → installed/kept in the project's agent config;
+  rules only for languages actually present.
+- DAILY commands → keep as explicit entry points only if still used.
+- DAILY hooks/scripts → only the compatible, runnable ones.
+- LIBRARY → reachable via search or a small router skill (below); not loaded.
+- If a selective-install plan already exists, update it in place.
 
-- DAILY skills -> install or keep in `.claude/skills/`
-- DAILY commands -> keep as explicit shims only if still useful
-- DAILY rules -> install only matching language sets
-- DAILY hooks/scripts -> keep only compatible ones
-- LIBRARY surfaces -> keep accessible through search or `skill-library`
+Optional **library router**: one small skill that explains DAILY vs LIBRARY,
+groups library items by trigger keywords, and says where they live. It must
+*point at* library content, never copy it — a router that duplicates every
+skill body recreates the bloat you just removed.
 
-If the repo already uses selective installs, update that plan instead of creating another system.
+## Step 5: Verify the Result
 
-### 5. Create the optional library router
+- Every DAILY item exists where the plan says it does.
+- No stale-language rules or incompatible hooks remain active.
+- A fresh session loads the daily set and nothing from the library.
+- Spot-check two or three evidence claims against the repo (counts drift).
 
-If the project wants a searchable library surface, create:
+## Report
 
-- `.claude/skills/skill-library/SKILL.md`
-
-That router should contain:
-
-- a short explanation of DAILY vs LIBRARY
-- grouped trigger keywords
-- where the library references live
-
-Do not duplicate every skill body inside the router.
-
-### 6. Verify the result
-
-After the plan is applied, verify:
-
-- every DAILY file exists where expected
-- stale language rules were not left active
-- incompatible hooks were not installed
-- the resulting install actually matches the repo stack
-
-Return a compact report with:
-
-- DAILY count
-- LIBRARY count
-- removed stale surfaces
-- open questions
-
-## Handoffs
-
-If the next step is interactive installation or repair, hand off to:
-
-- `configure-ecc`
-
-If the next step is overlap cleanup or catalog review, hand off to:
-
-- `skill-stocktake`
-
-If the next step is broader context trimming, hand off to:
-
-- `strategic-compact`
-
-## Output Format
-
-Return the result in this order:
-
-```text
-STACK
-- language/framework/runtime summary
-
-DAILY
-- always-loaded items with evidence
-
-LIBRARY
-- searchable/reference items with evidence
-
-INSTALL PLAN
-- what should be installed, removed, or routed
-
-VERIFICATION
-- checks run and remaining gaps
 ```
+STACK:      languages/frameworks/runtime in one or two lines
+DAILY:      count + items, each with its evidence
+LIBRARY:    count + items, each with its reason
+PLAN:       install / remove / route actions taken or proposed
+VERIFIED:   checks run, stale surfaces removed, open questions
+```
+
+## Pitfalls
+
+- Sorting by what feels useful instead of what the repo shows.
+- Treating LIBRARY as a trash can and deleting things people still need.
+- Promoting for a hypothetical future stack ("we'll add Rust eventually").
+- Sorting once and never again — re-sort after major stack changes.
+- A router skill that inlines the library it was meant to point to.
+
+Handoffs: interactive install/repair → your configure/install skill;
+overlap/catalog cleanup → a stocktake skill; broader context trimming →
+a compaction skill.

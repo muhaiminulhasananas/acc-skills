@@ -1,109 +1,63 @@
 ---
 name: dashboard-builder
-description: Build monitoring dashboards that answer real operator questions for Grafana, SigNoz, and similar platforms. Use when turning metrics into a working dashboard instead of a vanity board.
-metadata:
-  version: "1.0.0"
-  origin: ECC direct-port adaptation
+description: Build operational monitoring dashboards (Grafana, SigNoz, similar) that answer operator questions — health, bottleneck, change, action — instead of displaying every available metric. Use when turning metrics into a dashboard people run systems from.
 ---
 
 # Dashboard Builder
 
-Use this when the task is to build a dashboard people can operate from.
-
-The goal is not "show every metric." The goal is to answer:
-
-- is it healthy?
-- where is the bottleneck?
-- what changed?
-- what action should someone take?
-
-## When to Use
-
-- "Build a Kafka monitoring dashboard"
-- "Create a Grafana dashboard for Elasticsearch"
-- "Make a SigNoz dashboard for this service"
-- "Turn this metrics list into a real operational dashboard"
-
-## Guardrails
-
-- do not start from visual layout; start from operator questions
-- do not include every available metric just because it exists
-- do not mix health, throughput, and resource panels without structure
-- do not ship panels without titles, units, and sane thresholds
+A dashboard is an incident tool, not a metrics museum. Every panel must help an operator answer one of four questions fast: **Is it healthy? Where is the bottleneck? What changed? What should I do?** Panels that answer none get cut, however interesting the metric.
 
 ## Workflow
 
-### 1. Define the operating questions
+### 1. Start from operator questions
 
-Organize around:
+Interview the use case before touching the platform: Who watches this — on-call at 3 a.m., or a team in a weekly review? What decisions does it drive? What does "bad" look like, and what action follows? Write the top 3–5 questions down; they become the board's structure.
 
-- health / availability
-- latency / performance
-- throughput / volume
-- saturation / resources
-- service-specific risk
+### 2. Learn the platform and the data
 
-### 2. Study the target platform schema
-
-Inspect existing dashboards first:
-
-- JSON structure
-- query language
-- variables
-- threshold styling
-- section layout
+Check what's actually available: metric names, labels/tags, retention, scrape/ingest interval, query language (PromQL, platform SQL, etc.), and the dashboard schema format (Grafana JSON, SigNoz panels) if building as code. Verify key metrics exist and have data before designing around them — a beautiful panel on an unemitted metric is a lie. Note label cardinality traps: grouping by user/request ID will melt the metrics backend.
 
 ### 3. Build the minimum useful board
 
-Recommended structure:
+Structure top-to-bottom by urgency:
 
-1. overview
-2. performance
-3. resources
-4. service-specific section
+1. **Health row:** the few golden signals for this system — traffic, errors, latency, saturation (or domain equivalents) — as stat/gauge panels with thresholds colored by SLO, readable from across the room.
+2. **Diagnosis row:** breakdowns that localize problems — errors by endpoint/instance, latency percentiles (p50/p95/p99, never averages alone), queue depth, resource saturation.
+3. **Context row:** deploys/changes annotations, dependency health, capacity trends.
+
+Conventions that pay off: consistent time ranges and units, thresholds drawn on graphs (not just in heads), panel titles as questions or plain statements ("Error rate by endpoint"), links from panels to logs/traces/runbooks, template variables (environment, service, instance) instead of duplicated boards.
 
 ### 4. Cut vanity panels
 
-Every panel should answer a real question. If it does not, remove it.
+Remove panels nobody acts on: raw counters without rate context, averages hiding tails, duplicated views of the same signal, metrics included "because they exist". If a panel hasn't driven a decision in a month of incidents/reviews, it's decoration consuming attention.
 
-## Example Panel Sets
+## Example panel sets
 
-### Elasticsearch
+- **API service:** request rate, error rate (5xx %), p95 latency by endpoint, saturation (CPU/memory/connections), top erroring routes, deploy annotations.
+- **Kafka:** consumer lag by group/topic (the panel), throughput in/out, under-replicated partitions, broker disk, ISR shrink rate.
+- **Elasticsearch:** cluster health status, indexing/search latency, JVM heap and GC, shard count per node, rejected thread-pool tasks.
+- **Database:** connections vs. limit, query latency percentiles, replication lag, cache hit ratio, disk headroom trend.
 
-- cluster health
-- shard allocation
-- search latency
-- indexing rate
-- JVM heap / GC
+Adapt to the system; the pattern (health → localization → context) is the constant.
 
-### Kafka
+## Alerting tie-in
 
-- broker count
-- under-replicated partitions
-- messages in / out
-- consumer lag
-- disk and network pressure
+Dashboards show; alerts wake. For each health panel, note whether an alert exists on that signal with a threshold tied to user impact (SLO burn), and link the runbook. A red panel nobody is paged for is a tree falling silently.
 
-### API gateway / ingress
+## Quality checklist
 
-- request rate
-- p50 / p95 / p99 latency
-- error rate
-- upstream health
-- active connections
+- [ ] Top row answers "healthy?" in under five seconds.
+- [ ] Every panel maps to an operator question; vanity panels cut.
+- [ ] Percentiles for latency, rates for counters, thresholds visible.
+- [ ] Variables for environment/service; no hard-coded single-instance boards.
+- [ ] Annotations for deploys/changes; links to logs, traces, runbooks.
+- [ ] Verified against live data — panels render real values, empty states understood.
+- [ ] Dashboard defined as code / exported JSON where the platform supports it, so it's reviewable and reproducible.
 
-## Quality Checklist
+## Pitfalls
 
-- [ ] valid dashboard JSON
-- [ ] clear section grouping
-- [ ] titles and units are present
-- [ ] thresholds/status colors are meaningful
-- [ ] variables exist for common filters
-- [ ] default time range and refresh are sensible
-- [ ] no vanity panels with no operator value
-
-## Related Skills
-
-- `research-ops`
-- `backend-patterns`
-- `terminal-ops`
+- Starting from layout or from the metric list instead of questions.
+- Averages for latency; raw counts without denominators for errors.
+- Mixing health, throughput, and resource panels in one undifferentiated grid.
+- Thresholds invented without SLOs or historical baselines.
+- Building for the demo: looks great with synthetic data, useless during a real incident with partial data and weird labels.

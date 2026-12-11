@@ -1,160 +1,104 @@
 ---
 name: healthcare-emr-patterns
-description: EMR/EHR development patterns for healthcare applications. Clinical safety, encounter workflows, prescription generation, clinical decision support integration, and accessibility-first UI for medical data entry. Use when building EMR or EHR features such as encounter workflows, prescription generation, or clinical data entry UI.
-metadata:
-  version: "1.0.0"
-  origin: Health1 Super Speciality Hospitals — contributed by Dr. Keyur Patel
+description: Build EMR/EHR features with patient-safety-first patterns — encounter workflows, medication ordering with safety checks, locked records with addenda, lab display, audit trails, and accessible clinical UI. Use when designing or reviewing electronic medical record functionality.
 ---
 
-# Healthcare EMR Development Patterns
+# EMR/EHR Patterns
 
-Patterns for building Electronic Medical Record (EMR) and Electronic Health Record (EHR) systems. Prioritizes patient safety, clinical accuracy, and practitioner efficiency.
+Clinical software is used by tired people under time pressure, and its
+mistakes land on patients. Design for that reality: make the safe action
+the easy action, make abnormal values impossible to miss, and make every
+change attributable. This is engineering guidance, not medical advice;
+clinical content and workflow rules need qualified clinical review.
 
-## When to Use
+## Safety invariants
 
-- Building patient encounter workflows (complaint, exam, diagnosis, prescription)
-- Implementing clinical note-taking (structured + free text + voice-to-text)
-- Designing prescription/medication modules with drug interaction checking
-- Integrating Clinical Decision Support Systems (CDSS)
-- Building lab result displays with reference range highlighting
-- Implementing audit trails for clinical data
-- Designing healthcare-accessible UIs for clinical data entry
+- Medication orders pass interaction/allergy/dose checks before signing
+  (see `healthcare-cdss-patterns`); a failed check blocks or escalates,
+  never silently passes.
+- Abnormal results are visually flagged with text + icon + color, and
+  critical values trigger an acknowledgment workflow — not a toast that
+  fades while the clinician is with another patient.
+- No clinical record changes without an audit entry: who, when, what
+  changed, previous value. Audit data is append-only.
+- Patient context is always visible and unambiguous: name/identifier,
+  age, allergies banner on every clinical screen. Wrong-patient errors
+  thrive when context scrolls away or two charts look identical.
+- Nothing clinical lives in browser local storage or URLs (see
+  `healthcare-phi-compliance`).
 
-## How It Works
+## Encounter workflow
 
-### Patient Safety First
+Keep one encounter on one coherent surface — complaint, history, exam,
+assessment, plan, orders — in the order clinicians actually work, rather
+than scattering it across tabs that fragment context and lose state.
+Structured fields where data must be computable (vitals, diagnoses,
+medications with coded values); free text where narrative matters; both
+linked, neither forced. Templates and smart phrases speed documentation
+but must never pre-fill findings the clinician did not make — default
+"normal" exam text that nobody verified is a record-integrity hazard.
+Autosave drafts with a visible saved state; a crash must not eat a note.
 
-Every design decision must be evaluated against: "Could this harm a patient?"
+## Medication ordering
 
-- Drug interactions MUST alert, not silently pass
-- Abnormal lab values MUST be visually flagged
-- Critical vitals MUST trigger escalation workflows
-- No clinical data modification without audit trail
+Order entry shows, inline and before signing: allergy banner, current
+medication list, relevant labs/weight/renal function, and check results.
+Dose fields carry explicit units with constrained choices, not free text.
+Discontinuing or changing a medication records a reason. The signed order
+is immutable; corrections are new orders that supersede, preserving the
+chain.
 
-### Single-Page Encounter Flow
+## Signed records: lock and addendum
 
-Clinical encounters should flow vertically on a single page — no tab switching:
+Once an encounter note is signed, it locks. Corrections happen as
+addenda — separate, timestamped, attributed records linked to the
+original, displayed together in the timeline. Editing signed content in
+place destroys medico-legal trust in the whole record. The same rule
+applies to results, orders, and consent records: supersede, never rewrite.
 
-```
-Patient Header (sticky — always visible)
-├── Demographics, allergies, active medications
-│
-Encounter Flow (vertical scroll)
-├── 1. Chief Complaint (structured templates + free text)
-├── 2. History of Present Illness
-├── 3. Physical Examination (system-wise)
-├── 4. Vitals (auto-trigger clinical scoring)
-├── 5. Diagnosis (ICD-10/SNOMED search)
-├── 6. Medications (drug DB + interaction check)
-├── 7. Investigations (lab/radiology orders)
-├── 8. Plan & Follow-up
-└── 9. Sign / Lock / Print
-```
+## Results display
 
-### Smart Template System
+Show value, unit, reference range, flag, trend (prior values/sparkline),
+and specimen/collection time together. Reference ranges vary by age, sex,
+and lab — display the range that applied to *this* result, from the
+result itself, not a hard-coded table. Critical results require
+acknowledgment with read-back where policy demands; unacknowledged
+criticals escalate on a timer.
 
-```typescript
-interface ClinicalTemplate {
-  id: string;
-  name: string;             // e.g., "Chest Pain"
-  chips: string[];          // clickable symptom chips
-  requiredFields: string[]; // mandatory data points
-  redFlags: string[];       // triggers non-dismissable alert
-  icdSuggestions: string[]; // pre-mapped diagnosis codes
-}
-```
+## Accessibility for clinical reality
 
-Red flags in any template must trigger a visible, non-dismissable alert — NOT a toast notification.
+WCAG AA contrast minimum (4.5:1), touch targets at least 44×44px for
+gloved or hurried use, full keyboard navigation for rapid entry, screen
+reader labels on every field, and no color-only meaning anywhere.
+Dense data is fine; ambiguous data is not — align numbers, keep units
+attached to values, and avoid truncating clinically meaningful text.
 
-### Medication Safety Pattern
+## Workflow for a new EMR feature
 
-```
-User selects drug
-  → Check current medications for interactions
-  → Check encounter medications for interactions
-  → Check patient allergies
-  → Validate dose against weight/age/renal function
-  → If CRITICAL interaction: BLOCK prescribing entirely
-  → Clinician must document override reason to proceed past a block
-  → If MAJOR interaction: display warning, require acknowledgment
-  → Log all alerts and override reasons in audit trail
-```
+1. Map the clinical workflow with the people who do it; identify where
+   errors historically occur.
+2. Define data model with coded values and audit fields from the start.
+3. Build the single-surface flow with patient context pinned.
+4. Wire safety checks and acknowledgment/escalation paths.
+5. Implement lock/addendum semantics before anyone can sign anything.
+6. Test with realistic (synthetic) data, including failure modes: check
+   service down, duplicate patient match, interrupted session.
+7. Clinical review of wording, defaults, and alert behavior pre-release.
 
-Critical interactions **block prescribing by default**. The clinician must explicitly override with a documented reason stored in the audit trail. The system never silently allows a critical interaction.
+## Verification gate
 
-### Locked Encounter Pattern
+- [ ] Patient identity + allergy banner visible on every clinical screen
+- [ ] Orders cannot sign when safety checks fail to run
+- [ ] Signed records are immutable; addenda link and display with originals
+- [ ] Critical results require acknowledgment and escalate if ignored
+- [ ] Every create/update/sign action writes an audit entry
+- [ ] Keyboard-only completion of the core flow works; contrast AA or better
 
-Once a clinical encounter is signed:
-- No edits allowed — only an addendum (a separate linked record)
-- Both original and addendum appear in the patient timeline
-- Audit trail captures who signed, when, and any addendum records
+## Pitfalls
 
-### UI Patterns for Clinical Data
-
-**Vitals Display:** Current values with normal range highlighting (green/yellow/red), trend arrows vs previous, clinical scoring auto-calculated (NEWS2, qSOFA), escalation guidance inline.
-
-**Lab Results Display:** Normal range highlighting, previous value comparison, critical values with non-dismissable alert, collection/analysis timestamps, pending orders with expected turnaround.
-
-**Prescription PDF:** One-click generation with patient demographics, allergies, diagnosis, drug details (generic + brand, dose, route, frequency, duration), clinician signature block.
-
-### Accessibility for Healthcare
-
-Healthcare UIs have stricter requirements than typical web apps:
-- 4.5:1 minimum contrast (WCAG AA) — clinicians work in varied lighting
-- Large touch targets (44x44px minimum) — for gloved/rushed interaction
-- Keyboard navigation — for power users entering data rapidly
-- No color-only indicators — always pair color with text/icon (colorblind clinicians)
-- Screen reader labels on all form fields
-- No auto-dismissing toasts for clinical alerts — clinician must actively acknowledge
-
-### Anti-Patterns
-
-- Storing clinical data in browser localStorage
-- Silent failures in drug interaction checking
-- Dismissable toasts for critical clinical alerts
-- Tab-based encounter UIs that fragment the clinical workflow
-- Allowing edits to signed/locked encounters
-- Displaying clinical data without audit trail
-- Using `any` type for clinical data structures
-
-## Examples
-
-### Example 1: Patient Encounter Flow
-
-```
-Doctor opens encounter for Patient #4521
-  → Sticky header shows: "Rajesh M, 58M, Allergies: Penicillin, Active Meds: Metformin 500mg"
-  → Chief Complaint: selects "Chest Pain" template
-    → Clicks chips: "substernal", "radiating to left arm", "crushing"
-    → Red flag "crushing substernal chest pain" triggers non-dismissable alert
-  → Examination: CVS system — "S1 S2 normal, no murmur"
-  → Vitals: HR 110, BP 90/60, SpO2 94%
-    → NEWS2 auto-calculates: score 8, risk HIGH, escalation alert shown
-  → Diagnosis: searches "ACS" → selects ICD-10 I21.9
-  → Medications: selects Aspirin 300mg
-    → CDSS checks against Metformin: no interaction
-  → Signs encounter → locked, addendum-only from this point
-```
-
-### Example 2: Medication Safety Workflow
-
-```
-Doctor prescribes Warfarin for Patient #4521
-  → CDSS detects: Warfarin + Aspirin = CRITICAL interaction
-  → UI: red non-dismissable modal blocks prescribing
-  → Doctor clicks "Override with reason"
-  → Types: "Benefits outweigh risks — monitored INR protocol"
-  → Override reason + alert stored in audit trail
-  → Prescription proceeds with documented override
-```
-
-### Example 3: Locked Encounter + Addendum
-
-```
-Encounter #E-2024-0891 signed by Dr. Shah at 14:30
-  → All fields locked — no edit buttons visible
-  → "Add Addendum" button available
-  → Dr. Shah clicks addendum, adds: "Lab results received — Troponin elevated"
-  → New record E-2024-0891-A1 linked to original
-  → Timeline shows both: original encounter + addendum with timestamps
-```
+- Tab-fragmented encounters that hide allergies or current meds one click away.
+- Template defaults that fabricate normal findings.
+- `any`-typed clinical data and free-text dose/unit fields.
+- Silent save failures — if it did not persist, the UI must say so in place.
+- Optimistic UI on signing/orders: show confirmed state only after the
+  server confirms.

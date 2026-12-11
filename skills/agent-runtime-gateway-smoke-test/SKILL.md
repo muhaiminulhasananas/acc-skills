@@ -1,83 +1,110 @@
 ---
 name: agent-runtime-gateway-smoke-test
-description: Verify a local agent API, temporary gateway tunnel, and remote sandbox callback with a tool-free task, then restore the original app connection.
-metadata:
-  origin: ECC
+description: Prove the full path from a remote agent sandbox back to a local API through a gateway/tunnel — health checks, anonymous probe, one tool-free task with an exact expected answer, then verified restoration of the original app route. Use when a local agent API needs an end-to-end check, a dispatched task stalls, or a web app was temporarily pointed at a local backend for testing.
 ---
 
 # Agent Runtime Gateway Smoke Test
 
-Use this workflow when an agent task runs in a remote sandbox that calls back to a local API through a gateway. It verifies the whole path without relying on connected tools or private production data.
+Agent setups often span three machines that pretend to be one: a web app,
+a local API, and a remote sandbox that must call *back* through a tunnel or
+gateway to reach that API. Each piece can look healthy while the loop as a
+whole is broken. This smoke test proves the entire circuit with the
+smallest possible task — and, just as importantly, puts everything back.
 
-## When to Activate
+## What You Need Before Starting
 
-- A local agent API needs an end-to-end runtime check.
-- A task stalls after dispatch and the gateway or tunnel may be unreachable.
-- A web app is temporarily pointed at a local API for agent testing.
-- A previous test left the web app pointing at a stopped API.
+Gather these from the project; if any is missing, report the gap instead of
+guessing an endpoint or borrowing a real account:
 
-## Required Inputs
+- How to start the local API and the web app (repo instructions, not memory).
+- The gateway route path and the response an anonymous probe should get
+  (commonly `401` or `403`).
+- An isolated test agent and a **tool-free** prompt with an exact expected
+  answer (e.g. "Reply with exactly: gateway-ok").
+- A way to see task status and to confirm a callback hit the local API
+  (logs or an admin view).
+- Credentials via the project's normal secret store. Name providers in
+  reports if needed; never copy credential values into notes, URLs, or logs.
 
-- Repository-relative instructions for starting the API and web app.
-- The gateway route path and its expected anonymous response.
-- An isolated test agent, a tool-free prompt, and its exact expected answer.
-- A way to inspect task status and confirm a callback reached the local API.
-- Provider credentials, supplied through the project's normal secret store. Name the providers in shared documentation; never copy credential values into the skill or test report.
+## Authorization and Cleanup Come First
 
-If these inputs are unavailable, report the missing input instead of guessing an endpoint or using a real account.
+- Confirm you're allowed to expose this local API through the chosen tunnel,
+  dispatch a test task, and temporarily repoint the web app. Use an isolated
+  local app or test deployment — **never switch a shared production app** as
+  part of a smoke test.
+- Keep tunnel exposure scoped to the one authenticated route required.
+- **Install cleanup before changing anything.** Record the web app's current
+  API target. Arrange restoration to run on success, error, timeout, and
+  interruption alike. Track only the processes/resources this test creates.
+- If restoration fails, say so immediately and keep the evidence needed to
+  recover. A smoke test that leaves the app pointing at a dead local API
+  has failed, whatever else passed.
 
-## Authorization and Cleanup
+## The Test, Step by Step
 
-Confirm authorization to expose the local test API through the selected tunnel provider, dispatch the test task, and temporarily change the web app route. Use an isolated local web app or test deployment; do not switch a shared production app as part of this smoke test. Keep tunnel access scoped to the required authenticated route.
-
-Install cleanup before changing the route: on success, error, timeout, interruption, or cancellation, restore the recorded target and verify health before stopping the API and tunnel. Track only the process IDs or resources created by this test. If restoration fails, report it immediately and keep the evidence needed to recover; do not claim success.
-
-## Smoke Test
-
-1. **Record and check the original route.** Note the web app's current API target and verify it is healthy. Keep this value locally for restoration. Confirm the test agent and data are isolated from real users.
-2. **Start the local API and tunnel.** Use a process manager that will keep both alive for the full test. Verify API health. Probe the gateway route anonymously and confirm the documented authentication response, usually `401` or `403`. Confirm the probe appears in the local API log; an edge response alone does not prove the API was reached.
-3. **Switch the web app only after both checks pass.** Verify a request from the web app reaches the local API. Check the route again after any web server restart or configuration reload.
-4. **Run one tool-free task.** Use a short prompt with an exact expected answer. Confirm the remote sandbox called the local gateway, the task reached a terminal state, and the returned answer matches. A queued or running task is not a pass.
-5. **Restore the original route.** Set the web app back to its recorded API target, verify that target and a representative page load, then stop the test API and tunnel. If restoration fails, report the broken route immediately.
-
-Example checks, with values supplied by the project:
+1. **Record and verify the original route.** Note the current API target and
+   confirm it's healthy. This is your restoration target and your proof the
+   app worked before you touched it.
+2. **Start local API + tunnel.** Use a process manager that keeps both alive
+   for the whole test. Verify API health directly.
+3. **Probe the gateway anonymously.** Request the gateway route with no
+   credentials and confirm the documented auth response (`401`/`403`).
+   Then check the local API log shows the probe arrived. An edge/tunnel
+   response alone does not prove the request reached your API — that
+   distinction is the whole point of this step.
+4. **Switch the web app — only now.** Point it at the local API and confirm
+   a request from the app reaches the local API log. Re-check after any dev
+   server restart or config reload; those love to silently revert routes.
+5. **Run one tool-free task.** Dispatch the exact-answer prompt. Confirm all
+   three: the sandbox called back through the gateway, the task reached a
+   *terminal* state, and the answer matches exactly. Queued or running is
+   not a pass; "close enough" text is not a pass.
+6. **Restore and verify.** Set the app back to the recorded target, verify
+   that target's health and a representative page load, then stop the test
+   API and tunnel.
 
 ```sh
-curl --silent --show-error --output /dev/null --write-out '%{http_code}\n' "$LOCAL_API_HEALTH_URL"
-curl --silent --show-error --output /dev/null --write-out '%{http_code}\n' "$PUBLIC_GATEWAY_PROBE_URL"
+# Values come from the project; no credentials in URLs.
+curl -s -o /dev/null -w '%{http_code}\n' "$LOCAL_API_HEALTH_URL"      # expect healthy status
+curl -s -o /dev/null -w '%{http_code}\n' "$PUBLIC_GATEWAY_PROBE_URL"  # expect documented 401/403
+# …and the second request must appear in the local API log.
 ```
 
-The first command should return the project's healthy status. The second should return the documented anonymous authentication status **and** appear in the local API log. Do not put a credential in either URL.
+## Only Then: Connected Tools
 
-## Connected Tool Follow-up
+If the real question involves connected apps/tools, test that *separately*,
+after the tool-free circuit passes, with an explicit test connection and
+grants. Report "connection present" and "actions granted" as different
+facts — an empty action search does not prove nothing is connected. Never
+execute a write against a real account as a smoke test.
 
-Run a separate test only after the tool-free task passes. Use an explicit test connection and grants. Report connection presence and actions granted as different facts. Do not infer that an empty action search means no app is connected. Do not execute a write action against a real account as a smoke test.
+## Reading Failures
 
-## Failure Handling
+| Observation | Likely cause / next check |
+|---|---|
+| Page loads, API calls fail | App target ≠ listening process; compare config, restore original route |
+| Probe: connection error or 404 | Tunnel dead, wrong route path, or API down — fix before dispatching |
+| Probe: 401/403 but nothing in local log | Tunnel edge answered; callback path broken |
+| Task stuck queued/running | Another dispatcher claimed it, or sandbox can't reach gateway |
+| Task done, wrong answer | Capture status + redacted error; the test failed — don't round up |
 
-| Observation | Next check |
-| --- | --- |
-| Web page loads but API requests fail | Compare the configured API target with the listening process and restore the original route. |
-| Gateway probe gets a connection error or `404` | Check tunnel lifetime, route path, and local API health before dispatching a task. |
-| Gateway probe gets `401` or `403`, but no local log entry | The response may come from the tunnel edge; verify the callback path. |
-| Task stays queued or running | Check whether another dispatcher claimed it and whether the sandbox reached the local gateway. |
-| Task finishes with the wrong answer | Capture the task status and redacted error; do not call the smoke test successful. |
+## Report
 
-## Output Contract
+Keep it short and factual; keep account details, credential values, tunnel
+URLs, personal paths, and raw private logs out of it:
 
-Return a short report with:
+```
+Local API healthy:            yes/no
+Gateway probe:                <status>, seen in local log: yes/no
+Remote callback observed:     yes/no
+Tool-free task:               <terminal status>, exact answer matched: yes/no
+Original route restored:      yes/no, healthy: yes/no
+Blocker / next action:        <one item, or none>
+```
 
-- Local API healthy: yes or no
-- Gateway probe status and local log confirmation
-- Remote callback observed: yes or no
-- Tool-free task terminal status and whether the exact answer matched
-- Original web API route restored and healthy: yes or no
-- One unresolved blocker or next action, if any
+## Pitfalls
 
-Keep account details, credential values, personal paths, public tunnel URLs, and raw private logs out of the report. Keep the source operator notes local.
-
-## Related Skills
-
-- `hermes-imports` for sanitizing a local workflow before sharing it.
-- `agent-introspection-debugging` when an agent run fails repeatedly.
-- `verification-loop` after changing runtime code.
+- Declaring success from the tunnel's response without local-log proof.
+- Testing with connected tools first, so a failure could be anywhere.
+- Forgetting the route switch survives your session and breaks the app later.
+- Using production data/accounts because setting up isolation felt slow.

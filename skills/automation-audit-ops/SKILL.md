@@ -1,143 +1,118 @@
 ---
 name: automation-audit-ops
-description: Evidence-first automation inventory and overlap audit workflow for ECC. Use when the user wants to know which jobs, hooks, connectors, MCP servers, or wrappers are live, broken, redundant, or missing before fixing anything.
-metadata:
-  origin: ECC
+description: Audit what automations actually exist and work — cron jobs, CI workflows, hooks, connectors, MCP servers, wrappers, webhooks — classifying each as configured, authenticated, verified, stale/broken, or missing, then recommending keep/merge/cut/fix-next. Use when asked what's live, what's broken, where overlap exists, or before fixing/rebuilding automation.
 ---
 
 # Automation Audit Ops
 
-Use this when the user asks what automations are live, which jobs are broken, where overlap exists, or what tooling and connectors are actually doing useful work right now.
+Automation accumulates. Jobs get created in three systems, hooks outlive
+the workflows they served, connectors stay "connected" long after their
+auth died, and two tools quietly do the same job. Before fixing or
+rebuilding anything, get an evidence-backed inventory: what exists, what
+actually runs, and what deserves to survive.
 
-This is an audit-first operator skill. The job is to produce an evidence-backed inventory and a keep / merge / cut / fix-next recommendation set before rewriting anything.
-
-## Skill Stack
-
-Pull these ECC-native skills into the workflow when relevant:
-
-- `workspace-surface-audit` for connector, MCP, hook, and app inventory
-- `knowledge-ops` when the audit needs to reconcile live repo truth with durable context
-- `github-ops` when the answer depends on CI, scheduled workflows, issues, or PR automation
-- `ecc-tools-cost-audit` when the real problem is webhook fanout, queued jobs, or billing burn in the sibling app repo
-- `research-ops` when local inventory must be compared against current platform support or public docs
-- `verification-loop` for proving post-fix state instead of relying on assumed recovery
-
-## When to Use
-
-- user asks "what automations do I have", "what is live", "what is broken", or "what overlaps"
-- the task spans cron jobs, GitHub Actions, local hooks, MCP servers, connectors, wrappers, or app integrations
-- the user wants to know what was ported from another agent system and what still needs to be rebuilt inside ECC
-- the workspace has accumulated multiple ways to do the same thing and the user wants one canonical lane
+This is an audit-first skill: read-only until the evidence table exists
+and the user chooses what to change.
 
 ## Guardrails
 
-- start read-only unless the user explicitly asked for fixes
-- separate:
-  - configured
-  - authenticated
-  - recently verified
-  - stale or broken
-  - missing entirely
-- do not claim a tool is live just because a skill or config references it
-- do not merge or delete overlapping surfaces until the evidence table exists
+- **Start read-only.** Inventory and recommendations first; fixes only on
+  explicit request.
+- **Configured ≠ working.** A config entry, a skill mentioning a tool, or
+  a job definition proves intent, not life. Every claim needs a proof path.
+- **Separate the states** (below) instead of collapsing everything into
+  "exists".
+- **Don't merge or delete** overlapping surfaces before the evidence table
+  shows what each one actually does and who depends on it.
 
-## Workflow
+## Step 1: Inventory the Real Surface
 
-### 1. Inventory the real surface
+Read the live systems, not memory or docs about them:
 
-Read the current live surface before theorizing:
+- Scheduled jobs: cron, OS timers, platform schedulers, CI schedules.
+- CI/automation workflows: definitions *and* recent run history.
+- Hooks: repo hooks, agent hooks, webhook receivers, wrapper scripts.
+- Connectors/integrations: MCP servers, app connections, API integrations
+  and their auth state.
+- Entry points people actually invoke: commands, aliases, dashboards.
 
-- repo hooks and local hook scripts
-- GitHub Actions and scheduled workflows
-- MCP configs and enabled servers
-- connector- or app-backed integrations
-- wrapper scripts and repo-specific automation entrypoints
+Group by surface so overlap becomes visible: local runtime · repo CI ·
+connected external systems · messaging/notifications · billing/customer
+ops · research/monitoring. Pull in adjacent skills when the audit needs
+them (workspace/connector inventory, CI history, cost/billing analysis,
+platform-docs research) — but the inventory discipline stays the same.
 
-Group them by surface:
+## Step 2: Classify Every Item Twice
 
-- local runtime
-- repo CI / automation
-- connected external systems
-- messaging / notifications
-- billing / customer operations
-- research / monitoring
+**Live state** — exactly one per item:
 
-### 2. Classify each item by live state
+| State | Meaning | Proof |
+|---|---|---|
+| Verified | Ran successfully recently | run log / timestamp / output |
+| Configured | Defined, but no recent successful run found | config entry |
+| Authenticated | Connected with valid credentials (may still be unused) | auth check |
+| Stale/broken | Failing, auth-expired, or pointing at dead targets | error signature |
+| Missing | Expected/needed capability with no implementation | gap vs requirements |
 
-For every surfaced automation, mark:
+**Problem type** (if any): active breakage · auth outage · stale status
+(someone believes it works; it doesn't) · overlap/redundancy · missing
+capability. Stale status is the most dangerous — it suppresses fixes.
 
-- configured
-- authenticated
-- recently verified
-- stale or broken
-- missing
+## Step 3: Trace the Proof Path
 
-Then classify the problem type:
+Every important claim cites its source: file path, workflow run ID, hook
+log, config entry, recent command output, exact failure signature. Where
+state is genuinely ambiguous (no logs retained, no access), say "couldn't
+verify" rather than rounding up to "probably fine". An audit that hides
+its uncertainty is worse than no audit.
 
-- active breakage
-- auth outage
-- stale status
-- overlap or redundancy
-- missing capability
+Pay attention to fan-out and cost: one event triggering five webhooks,
+queued jobs billing while idle, duplicate notifications. Overlap isn't
+only untidy — it costs money and creates conflicting actions.
 
-### 3. Trace the proof path
+## Step 4: Decide — Keep / Merge / Cut / Fix Next
 
-Back every important claim with a concrete source:
+One call per overlapping or suspect surface:
 
-- file path
-- workflow run
-- hook log
-- config entry
-- recent command output
-- exact failure signature
+- **Keep** — verified, used, canonical lane for its job.
+- **Merge** — two surfaces do one job; name the survivor and what migrates.
+- **Cut** — dead, duplicated, or cost without value; note anything that
+  must be preserved first (logs, data, dependents).
+- **Fix next** — broken but valuable; name the exact failure and first step.
 
-If the current state is ambiguous, say so directly instead of pretending the audit is complete.
+Sequence by value: fix the broken high-signal path before tidying
+low-value redundancy. The goal is one canonical lane per job, not
+preserving every historical path.
 
-### 4. End with keep / merge / cut / fix-next
+## Report Shape
 
-For each overlapping or suspect surface, return one call:
-
-- keep
-- merge
-- cut
-- fix next
-
-The value is in collapsing noisy automation into one canonical ECC lane, not in preserving every historical path.
-
-## Output Format
-
-```text
+```
 CURRENT SURFACE
-- automation
-- source
-- live state
-- proof
+- <automation> · <surface> · <live state> · proof: <source>
 
 FINDINGS
-- active breakage
-- overlap
-- stale status
-- missing capability
+- breakage / overlap / stale status / missing capability, with evidence
 
-RECOMMENDATION
-- keep
-- merge
-- cut
-- fix next
+RECOMMENDATIONS
+- keep / merge / cut / fix-next, one line each with reason
 
-NEXT ECC MOVE
-- exact skill / hook / workflow / app lane to strengthen
+NEXT MOVE
+- the single highest-value action, and what it unblocks
 ```
+
+## Verification Gate
+
+The audit is complete when: every surfaced automation has a live-state
+label with proof; overlaps are named with a survivor recommendation;
+broken-but-believed-working items are called out explicitly; and
+unverifiable items are listed as such. No fixes were made during the
+audit unless the user asked for them.
 
 ## Pitfalls
 
-- do not answer from memory when the live inventory can be read
-- do not treat "present in config" as "working"
-- do not fix lower-value redundancy before naming the broken high-signal path
-- do not widen the task into a repo rewrite if the user asked for inventory first
-
-## Verification
-
-- important claims cite a live proof path
-- each surfaced automation is labeled with a clear live-state category
-- the final recommendation distinguishes keep / merge / cut / fix-next
+- Answering from memory when the live inventory can be read.
+- Treating "present in config" as "working".
+- Fixing cosmetic redundancy while the main pipeline is silently dead.
+- Widening an inventory request into an unrequested rebuild.
+- Deleting the "duplicate" that turns out to be the only one with
+  working auth.
