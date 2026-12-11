@@ -1,0 +1,1 @@
+{"databases":[{"database":"app_prod","description":"Main app database - users, orders, transactions","host":"db.example.com","name":"myapp","password":"REPLACE-ME-NEVER-PASTE-REAL-PASSWORD-IN-CHAT","port":5432,"sslmode":"require","user":"readonly_user"}]}

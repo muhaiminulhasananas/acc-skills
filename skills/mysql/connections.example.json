@@ -1,0 +1,34 @@
+{
+  "databases": [
+    {
+      "database": "app_prod",
+      "description": "Main production database - users, orders, transactions, accounts",
+      "host": "prod-db.example.com",
+      "name": "production",
+      "password": "YOUR_PASSWORD_HERE",
+      "port": 3306,
+      "ssl_disabled": false,
+      "user": "readonly_user"
+    },
+    {
+      "database": "analytics",
+      "description": "Analytics warehouse - aggregated metrics, reports, historical data",
+      "host": "analytics-db.example.com",
+      "name": "analytics",
+      "password": "YOUR_PASSWORD_HERE",
+      "port": 3306,
+      "ssl_ca": "/path/to/ca-cert.pem",
+      "user": "analyst"
+    },
+    {
+      "database": "app_staging",
+      "description": "Staging environment - mirrors production for testing",
+      "host": "localhost",
+      "name": "staging",
+      "password": "YOUR_PASSWORD_HERE",
+      "port": 3306,
+      "ssl_disabled": true,
+      "user": "dev"
+    }
+  ]
+}
