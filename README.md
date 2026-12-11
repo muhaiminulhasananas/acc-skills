@@ -13,13 +13,13 @@ Install all 183 skills on **macOS**, **Linux** or **Windows** — pick your oper
 **Option 1 — one command** (requires [Node.js](https://nodejs.org)):
 
 ```bash
-npx skills add muhaiminulhasananas-cloud/awesome-claude-code-skills
+npx skills add muhaiminulhasananas/awesome-claude-code-skills
 ```
 
 **Option 2 — clone and install:**
 
 ```bash
-git clone https://github.com/muhaiminulhasananas-cloud/awesome-claude-code-skills.git
+git clone https://github.com/muhaiminulhasananas/awesome-claude-code-skills.git
 cd awesome-claude-code-skills
 ./install.sh
 ```
@@ -36,13 +36,13 @@ cp -r skills/* ~/.claude/skills/
 **Option 1 — one command** (requires [Node.js](https://nodejs.org)):
 
 ```bash
-npx skills add muhaiminulhasananas-cloud/awesome-claude-code-skills
+npx skills add muhaiminulhasananas/awesome-claude-code-skills
 ```
 
 **Option 2 — clone and install:**
 
 ```bash
-git clone https://github.com/muhaiminulhasananas-cloud/awesome-claude-code-skills.git
+git clone https://github.com/muhaiminulhasananas/awesome-claude-code-skills.git
 cd awesome-claude-code-skills
 ./install.sh
 ```
@@ -59,13 +59,13 @@ cp -r skills/* ~/.claude/skills/
 **Option 1 — one command** (requires [Node.js](https://nodejs.org); run in PowerShell or Command Prompt):
 
 ```powershell
-npx skills add muhaiminulhasananas-cloud/awesome-claude-code-skills
+npx skills add muhaiminulhasananas/awesome-claude-code-skills
 ```
 
 **Option 2 — clone and copy** (PowerShell):
 
 ```powershell
-git clone https://github.com/muhaiminulhasananas-cloud/awesome-claude-code-skills.git
+git clone https://github.com/muhaiminulhasananas/awesome-claude-code-skills.git
 cd awesome-claude-code-skills
 New-Item -ItemType Directory -Force $HOME\.claude\skills
 Copy-Item -Recurse skills\* $HOME\.claude\skills\
