@@ -2,7 +2,7 @@
   <img src="assets/banner.svg" alt="SkillForge" width="100%">
 </p>
 
-# SkillForge — 512 Free AI Agent Skills (SKILL.md) for Claude Code & AI Coding Agents
+# SkillForge (ACC Skills) — 512 Free AI Agent Skills (SKILL.md) for Claude Code & AI Coding Agents
 
 > **Install 512 production-ready AI agent skills with one command.** A free, open-source library of `SKILL.md` skills for Claude Code, Claude AI, Cursor, Codex, Gemini CLI and other AI coding agents — coding, debugging, code review, deep research, prompt engineering, video editing, YouTube automation, SEO, marketing, documents, data analysis, business, design and exam preparation.
 
@@ -638,7 +638,7 @@ Agent Skills are reusable instruction packs (`SKILL.md` files) that teach an AI 
 
 ## Keywords
 
-Claude skills, Claude Code skills, AI agent skills, SKILL.md, agent skills library, install Claude skills, awesome Claude skills, AI coding agent, prompt engineering skills, deep research skill, code review skill, debugging skill, YouTube automation skill, SEO skills, video editing skills, free AI skills, open source agent skills, ECC skills.
+ACC Skills, Awesome Claude Code Skills, SkillForge, Claude skills, Claude Code skills, AI agent skills, SKILL.md, agent skills library, install Claude skills, awesome Claude skills, AI coding agent, prompt engineering skills, deep research skill, code review skill, debugging skill, YouTube automation skill, SEO skills, video editing skills, free AI skills, open source agent skills, ECC skills.
 
 ## Attribution
 
