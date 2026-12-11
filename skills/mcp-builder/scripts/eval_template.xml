@@ -1,0 +1,14 @@
+<evaluation>
+   <!-- Starter template: replace BOTH pairs with questions about the real
+        server's data. Every question must be answerable only through this
+        server's read-only tools, with one single verifiable answer. -->
+   <qa_pair>
+      <question>Find the project created in Q2 2024 with the highest number of completed tasks. What is the project name?</question>
+      <answer>Website Redesign</answer>
+   </qa_pair>
+   <qa_pair>
+      <question>Search for issues labeled as "bug" that were closed in March 2024. Which user closed the most issues? Provide their username.</question>
+      <answer>sarah_dev</answer>
+   </qa_pair>
+   <!-- Add 8 more qa_pair elements to reach 10, all hand-verified. -->
+</evaluation>
