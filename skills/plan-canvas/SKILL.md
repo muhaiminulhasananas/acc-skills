@@ -149,7 +149,7 @@ ecc-plan-canvas await <file> --reply "Reworked the risk table."
 - Pasting the whole plan into chat *and* opening a canvas.
 - Parsing the canvas chat from state files instead of `await`.
 
-Design notes and origin: [docs/design/plan-canvas.md](../../docs/design/plan-canvas.md).
+
 
 ## Verification gate
 

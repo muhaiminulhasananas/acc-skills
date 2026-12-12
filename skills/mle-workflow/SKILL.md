@@ -1,6 +1,6 @@
 ---
 name: mle-workflow
-description: Run production machine learning as engineering — prediction and data contracts, leakage control, reproducible training, promotion gates, serving parity, monitoring, and rollback. Use when building, reviewing, or hardening ML systems beyond notebooks: ranking, recommendations, classifiers, forecasting, embeddings, or LLM pipelines.
+description: "Run production machine learning as engineering — prediction and data contracts, leakage control, reproducible training, promotion gates, serving parity, monitoring, and rollback. Use when building, reviewing, or hardening ML systems beyond notebooks: ranking, recommendations, classifiers, forecasting, embeddings, or LLM pipelines."
 ---
 
 # ML Engineering Workflow

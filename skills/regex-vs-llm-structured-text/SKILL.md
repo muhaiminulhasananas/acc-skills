@@ -1,6 +1,6 @@
 ---
 name: regex-vs-llm-structured-text
-description: Parse structured text — invoices, receipts, forms, quizzes, tables, logs — with a regex-first hybrid pipeline: deterministic extraction for the regular majority, confidence scoring to flag doubtful items, and an LLM only for flagged edge cases. Use when choosing between regex and LLM extraction or cutting parsing cost while holding accuracy.
+description: "Parse structured text — invoices, receipts, forms, quizzes, tables, logs — with a regex-first hybrid pipeline: deterministic extraction for the regular majority, confidence scoring to flag doubtful items, and an LLM only for flagged edge cases. Use when choosing between regex and LLM extraction or cutting parsing cost while holding accuracy."
 ---
 
 # Regex vs LLM for Structured Text

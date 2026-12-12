@@ -1,6 +1,6 @@
 ---
 name: ecc-tools-cost-audit
-description: Audit an automated tool or GitHub App that is spending too much — runaway pull requests, quota bypass, free users reaching premium models, duplicate jobs, retry burn. Evidence-first: trace ingress to worker to side effects before theorising, then fix in burn order. Use when automation cost spikes, an app creates too many PRs or branches, usage limits are exceeded, or a customer reports being billed for work that produced nothing usable.
+description: "Audit an automated tool or GitHub App that is spending too much — runaway pull requests, quota bypass, free users reaching premium models, duplicate jobs, retry burn. Evidence-first: trace ingress to worker to side effects before theorising, then fix in burn order. Use when automation cost spikes, an app creates too many PRs or branches, usage limits are exceeded, or a customer reports being billed for work that produced nothing usable."
 ---
 
 # Tool Cost Audit
