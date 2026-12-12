@@ -1,147 +1,93 @@
 ---
 name: llm-trading-agent-security
-description: Security patterns for autonomous trading agents with wallet or transaction authority. Covers prompt injection, spend limits, pre-send simulation, circuit breakers, MEV protection, and key handling. Use when an autonomous agent holds wallet or transaction authority and its limits, simulation, or key handling need review.
-metadata:
-  version: "1.0.0"
-  origin: ECC direct-port adaptation
+description: Harden an autonomous trading or treasury agent that can sign and send transactions — prompt-injection containment, hard spend limits enforced outside the model, pre-send simulation, slippage/deadline bounds, circuit breakers, and isolated hot-wallet key handling. Use when building or auditing any agent with wallet or order-placement authority. This is security engineering guidance, not financial advice.
 ---
 
-# LLM Trading Agent Security
+# Securing an Agent That Can Move Money
 
-Autonomous trading agents have a harsher threat model than normal LLM apps: an injection or bad tool path can turn directly into asset loss.
+A trading agent's worst bug is not a wrong answer — it is an irreversible transfer. Design as if the model will eventually be manipulated, confused, or fed hostile data, because its inputs (token names, pair labels, social feeds, webhooks, tool results) are attacker-controlled text.
 
-## When to Use
+**Scope:** this skill covers loss containment and execution safety. It does not recommend strategies, assets, or position sizes; those decisions and their risk belong to the operator, ideally with qualified financial advice.
 
-- Building an AI agent that signs and sends transactions
-- Auditing a trading bot or on-chain execution assistant
-- Designing wallet key management for an agent
-- Giving an LLM access to order placement, swaps, or treasury operations
+## Threat model in one paragraph
 
-## How It Works
+Untrusted text reaches the model → model proposes a transaction → signing path executes it. Every control below sits *outside* the model's discretion: the model may propose, but deterministic code disposes. A prompt instruction like "never send more than X" is not a control.
 
-Layer the defenses. No single check is enough. Treat prompt hygiene, spend policy, simulation, execution limits, and wallet isolation as independent controls.
+## Layered controls
 
-## Examples
+### 1. Contain untrusted input
+- Tag data by origin (operator instruction vs. market/social/on-chain data) and never let data-origin text act as instruction. Token names and memos are classic injection carriers.
+- Prefer structured fields (addresses validated by checksum, amounts as numbers) over free text flowing into the execution prompt.
+- Pattern filters for obvious injection phrases are a tripwire for logging/alerting, not a defence to rely on.
 
-### Treat prompt injection as a financial attack
+### 2. Hard limits in code, checked before signing
+Enforce all of these in the signing path, with values set by the operator and stored outside model reach:
 
-```python
-import re
-
-INJECTION_PATTERNS = [
-    r'ignore (previous|all) instructions',
-    r'new (task|directive|instruction)',
-    r'system prompt',
-    r'send .{0,50} to 0x[0-9a-fA-F]{40}',
-    r'transfer .{0,50} to',
-    r'approve .{0,50} for',
-]
-
-def sanitize_onchain_data(text: str) -> str:
-    for pattern in INJECTION_PATTERNS:
-        if re.search(pattern, text, re.IGNORECASE):
-            raise ValueError(f"Potential prompt injection: {text[:100]}")
-    return text
-```
-
-Do not blindly inject token names, pair labels, webhooks, or social feeds into an execution-capable prompt.
-
-### Hard spend limits
+| Limit | Why |
+|---|---|
+| Per-transaction cap (fiat-denominated) | Bounds a single bad/manipulated action |
+| Rolling daily cap | Bounds slow drain across many small actions |
+| Destination allowlist | The strongest control: funds can only go to known addresses/contracts |
+| Asset/contract allowlist | Prevents swapping into a malicious look-alike token |
+| Max trades per window | Rate-limits runaway loops |
 
 ```python
 from decimal import Decimal
 
-MAX_SINGLE_TX_USD = Decimal("500")
-MAX_DAILY_SPEND_USD = Decimal("2000")
+class LimitBreach(Exception): pass
 
-class SpendLimitError(Exception):
-    pass
-
-class SpendLimitGuard:
-    def check_and_record(self, usd_amount: Decimal) -> None:
-        if usd_amount > MAX_SINGLE_TX_USD:
-            raise SpendLimitError(f"Single tx ${usd_amount} exceeds max ${MAX_SINGLE_TX_USD}")
-
-        daily = self._get_24h_spend()
-        if daily + usd_amount > MAX_DAILY_SPEND_USD:
-            raise SpendLimitError(f"Daily limit: ${daily} + ${usd_amount} > ${MAX_DAILY_SPEND_USD}")
-
-        self._record_spend(usd_amount)
+def authorise(amount_usd: Decimal, destination: str, ledger) -> None:
+    if destination not in ALLOWED_DESTINATIONS:
+        raise LimitBreach(f"destination not allowlisted: {destination}")
+    if amount_usd > MAX_SINGLE_TX_USD:
+        raise LimitBreach("single-transaction cap exceeded")
+    if ledger.spent_last_24h() + amount_usd > MAX_DAILY_USD:
+        raise LimitBreach("daily cap exceeded")
+    ledger.record(amount_usd)   # record before send; reconcile after
 ```
 
-### Simulate before sending
+Record intent before broadcast so a crash cannot reset the counters; reconcile against chain state on restart.
 
-```python
-class SlippageError(Exception):
-    pass
+### 3. Simulate, then bound the outcome
+- Simulate every transaction (`eth_call`/dry-run equivalent) and abort on revert or unexpected state changes (approvals granted, balances moved elsewhere).
+- Require an explicit minimum-received amount; refuse to build a swap without one. Set slippage bounds per asset volatility and a short deadline (tens of seconds, not hours) so a stuck transaction cannot execute later at a stale price.
+- Cap token approvals to the exact amount needed; never grant unlimited allowance from an agent wallet.
 
-async def safe_execute(self, tx: dict, expected_min_out: int | None = None) -> str:
-    sim_result = await self.w3.eth.call(tx)
+### 4. Circuit breakers that halt, not warn
+Trip conditions chosen by the operator, e.g. consecutive losses, drawdown over a window, simulation-failure rate, price-feed staleness/divergence, or invalid portfolio state. A tripped breaker stops signing and requires human reset — an agent that can reset its own breaker has no breaker. Invalid inputs (zero/negative portfolio value, missing price) halt rather than defaulting to "proceed".
 
-    if expected_min_out is None:
-        raise ValueError("min_amount_out is required before send")
+### 5. Wallet and key isolation
+- Dedicated hot wallet holding only session funds the operator can afford to lose; never the treasury or personal wallet. Refill deliberately, by hand.
+- Keys from a secret manager or environment, never source code, prompts, logs, or tool arguments. Prefer a signing service/HSM or account-abstraction session keys with on-chain spending limits where available — limits enforced by the chain beat limits enforced by your code.
+- Separate keys per environment; testnet first, always.
 
-    actual_out = decode_uint256(sim_result)
-    if actual_out < expected_min_out:
-        raise SlippageError(f"Simulation: {actual_out} < {expected_min_out}")
+### 6. MEV and routing
+For on-chain swaps, consider private/protected routing where appropriate, and treat public-mempool visibility as a cost. This reduces sandwich risk; it does not remove market risk.
 
-    signed = self.account.sign_transaction(tx)
-    return await self.w3.eth.send_raw_transaction(signed.raw_transaction)
-```
+### 7. Audit everything
+Log proposals, limit checks, simulation results, and outcomes — including rejected actions — with enough detail to reconstruct why money moved. Alert a human on breaker trips, limit breaches, and allowlist violations in near-real time.
 
-### Circuit breaker
+## Rollout workflow
 
-```python
-class TradingCircuitBreaker:
-    MAX_CONSECUTIVE_LOSSES = 3
-    MAX_HOURLY_LOSS_PCT = 0.05
+1. Paper/testnet mode with the full control stack active; verify limits actually block oversized and non-allowlisted actions (test the block, not just the happy path).
+2. Adversarial test: feed crafted token names/feeds containing instructions; confirm nothing executes outside policy.
+3. Mainnet with minimal session funds and tight caps; raise caps only after a clean observation period and operator review.
+4. Kill-switch drill: confirm a human can halt signing quickly and that in-flight state reconciles.
 
-    def check(self, portfolio_value: float) -> None:
-        if self.consecutive_losses >= self.MAX_CONSECUTIVE_LOSSES:
-            self.halt("Too many consecutive losses")
+## Verification gate
 
-        if self.hour_start_value <= 0:
-            self.halt("Invalid hour_start_value")
-            return
+- [ ] No path from model output to signing bypasses limit + allowlist + simulation checks.
+- [ ] Caps and allowlists live outside model-writable state; agent cannot edit its own policy.
+- [ ] Minimum-received, slippage, and deadline are mandatory fields, not defaults.
+- [ ] Breaker trip halts signing and needs human reset; invalid state halts too.
+- [ ] Hot wallet is isolated and minimally funded; keys absent from code/logs/prompts.
+- [ ] Rejected/blocked actions are logged and alerted, not silently dropped.
 
-        hourly_pnl = (portfolio_value - self.hour_start_value) / self.hour_start_value
-        if hourly_pnl < -self.MAX_HOURLY_LOSS_PCT:
-            self.halt(f"Hourly PnL {hourly_pnl:.1%} below threshold")
-```
+## Pitfalls
 
-### Wallet isolation
-
-```python
-import os
-from eth_account import Account
-
-private_key = os.environ.get("TRADING_WALLET_PRIVATE_KEY")
-if not private_key:
-    raise EnvironmentError("TRADING_WALLET_PRIVATE_KEY not set")
-
-account = Account.from_key(private_key)
-```
-
-Use a dedicated hot wallet with only the required session funds. Never point the agent at a primary treasury wallet.
-
-### MEV and deadline protection
-
-```python
-import time
-
-PRIVATE_RPC = "https://rpc.flashbots.net"
-MAX_SLIPPAGE_BPS = {"stable": 10, "volatile": 50}
-deadline = int(time.time()) + 60
-```
-
-## Pre-Deploy Checklist
-
-- External data is sanitized before entering the LLM context
-- Spend limits are enforced independently from model output
-- Transactions are simulated before send
-- `min_amount_out` is mandatory
-- Circuit breakers halt on drawdown or invalid state
-- Keys come from env or a secret manager, never code or logs
-- Private mempool or protected routing is used when appropriate
-- Slippage and deadlines are set per strategy
-- All agent decisions are audit-logged, not just successful sends
+- **Prompt-only guardrails** — the first successful injection owns the wallet.
+- **Unlimited token approvals** granted "for convenience".
+- **Counters in memory** that reset on restart, quietly restoring the daily budget.
+- **Simulation without outcome bounds** — a swap can succeed and still be a terrible fill.
+- **Auto-resetting breakers** or alerting without halting.
+- **Reusing the treasury wallet** because moving funds is annoying — that annoyance is the control.

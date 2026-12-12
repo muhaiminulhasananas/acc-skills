@@ -1,57 +1,68 @@
 ---
 name: ml-adoption-playbook
-description: End-to-end methodology for AI agents and software engineers to add machine learning algorithms to existing non-ML codebases. Covers problem framing, data readiness, architectural decoupling, and baseline model integration. Use when adding a machine learning capability to a codebase that has none, from problem framing through a baseline model.
-origin: ECC
+description: Add a first machine-learning capability to a non-ML codebase — problem framing, heuristic baseline, data contract, decoupled inference with fallback and feature flag, reproducible baseline model, and handoff to production ML operations. Use when a team asks to "add ML/AI" for recommendations, classification, forecasting, or ranking where none exists yet.
 ---
 
 # ML Adoption Playbook
 
-This skill provides an adaptive methodology for implementing machine learning models into existing software engineering projects. It bridges the gap between traditional SWE and MLOps by structuring how ML should be researched, decoupled, trained, and integrated.
+The first model in a codebase is an architecture decision disguised as an algorithm choice. This playbook sequences it so the team learns whether ML helps before paying for ML infrastructure.
 
-## When to Activate
+## Phase 1 — Frame the problem, challenge the premise
 
-- A user asks to "add ML" or "add an algorithm" to their existing codebase.
-- Planning the integration of a new model (e.g., recommendation, classification, forecasting) into a non-ML application.
-- Structuring a workflow for an agent to build, train, and deploy an ML component adaptively.
+- **Heuristic first:** could rules, regex, sorting, or a lookup solve 80% of this? If yes, ship that and instrument it — it becomes the baseline any model must beat, and often it is simply the answer.
+- **Decision and metric:** what action changes based on the prediction, and which business metric proves improvement (conversion, time saved, error rate)? "Add recommendations" is not a metric.
+- **Mistake budget:** what does a wrong prediction cost, who sees it, and what should the system do when unsure — abstain, fall back, or ask a human?
 
-## Phase 1: Problem Framing & Feasibility
+Do not proceed to architecture until these have answers the requester agrees with.
 
-Before writing model code, establish the "why" and "how".
-- **Heuristic Check:** Ask the user if a simple heuristic (e.g., regex, rule-based sorting) could solve the problem faster. If yes, start there.
-- **Metric Definition:** Define what business metric the ML model is trying to improve (e.g., click-through rate, reduced latency).
-- **Mistake Budget:** Define what a "bad" prediction looks like and how the system should handle it.
+## Phase 2 — Data readiness
 
-## Phase 2: Data Readiness
+- **Audit sources:** where training data lives, how labels are generated, how much history exists, and whether the label means what you think (clicks ≠ satisfaction).
+- **Data contract:** required features, types, allowed missing values, freshness. Decide missing-feature behaviour now (impute, default, abstain), not in production.
+- **Leakage check:** every feature must be available at prediction time. Split train/test by time for anything temporal; random splits on time-ordered data flatter the model and lie to you.
+- **Rights and sensitivity:** confirm the data may be used for training; keep personal/sensitive fields out unless essential and approved.
 
-ML is useless without clean, accessible data.
-- **Audit Data Sources:** Identify where the training data lives. Is it a live database, a static CSV, or an API?
-- **Data Contract:** Establish a schema for the input data. What features are required? What happens if a feature is missing?
-- **Leakage Prevention:** Ensure the user's proposed data split does not accidentally leak future information into the training set (e.g., chronological splitting for time-series data).
+Deliverable: a written data contract the user approves before model code.
 
-## Phase 3: Architectural Integration & Decoupling
+## Phase 3 — Decouple before you train
 
-Do not tightly couple model inference to core business logic.
-- **API Boundary:** Suggest placing the model behind an API endpoint (e.g., using `fastapi-patterns` or `django-patterns`) or a dedicated service class.
-- **Fallback Mechanisms:** Design a default state. If the model takes too long to respond or throws an error, the system must gracefully fall back to a hardcoded rule.
-- **Feature Flags:** Wrap the new ML inference call in a feature flag so it can be rolled out (or rolled back) safely.
+- Put inference behind a narrow interface (service class or API endpoint) so the model can change without touching business logic.
+- **Fallback is mandatory:** timeout, error, or low confidence → the Phase 1 heuristic. The product must never depend on the model being up.
+- **Feature flag** the ML path for gradual rollout and instant rollback.
+- Log inputs, prediction, model version, and eventual outcome from day one — this log is your future training data and your debugging evidence. Exclude sensitive fields from logs.
 
-## Phase 4: Model Implementation & Training
+Write this interface *before* the training loop; it defines what the model must produce.
 
-Structure the code for reproducibility and iteration.
-- **Start Simple:** Build a baseline model first (e.g., a simple scikit-learn Logistic Regression or a barebones PyTorch linear layer).
-- **Reproducibility:** Apply `pytorch-patterns` or similar best practices: fix random seeds, make code device-agnostic, and explicitly document tensor/array shapes.
-- **Automated Evidence:** Require tests for the data transforms and inference schema. Do not accept a model without an evaluation script comparing it against the baseline.
+## Phase 4 — Baseline model, reproducibly
 
-## Phase 5: Handoff to MLOps
+- Start with the simplest model that could work (logistic regression, gradient-boosted trees, a small embedding lookup) — complexity must be earned by error analysis, not assumed.
+- Fixed seeds, pinned dependencies, scripted training that another engineer can rerun to the same artifact. Document input/output shapes explicitly.
+- Evaluation script comparing model vs. heuristic baseline on a held-out, time-respecting split, with slice breakdowns for important cohorts. No evaluation, no integration.
+- Tests for data transforms and the inference schema (missing fields, wrong types, empty input).
 
-Once the baseline model is integrated, shift focus to continuous operations.
-- **Refer to `mle-workflow`:** Guide the user toward setting up experiment tracking, model registries, and drift detection.
-- **CI/CD:** Add the model evaluation step to the existing CI pipeline to ensure future commits do not degrade model performance.
+## Phase 5 — Roll out and hand off
 
-## Iterative Agent Workflow
+- Shadow mode first (predict, log, don't act), compare against the heuristic on live traffic; then flag-gated rollout watching the Phase 1 metric and guardrails (latency, error rate, fallback rate).
+- Add the evaluation step to CI so future changes can't silently degrade the model.
+- Hand off to production ML operations (experiment tracking, model registry, drift monitoring, retraining criteria) once the baseline proves value — that is the `mle-workflow` territory, not this playbook's.
 
-When assisting a user via this playbook, agents should:
-1. **Ask clarifying questions** to complete Phase 1 before proposing architectures.
-2. **Draft a data contract** in Phase 2 for user approval.
-3. **Write the decoupling interface** (API/Service) in Phase 3 *before* writing the training loop.
-4. **Deliver a reproducible script** in Phase 4 that trains the model and saves the artifact.
+## Worked example
+
+"Add ML product recommendations." Phase 1: heuristic = bestsellers in the viewed category; metric = click-through to product page; mistake cost low, fallback trivial. Phase 2: 8 months of order history, labels = purchases, features available at view time only (no "eventually bought" leakage). Phase 3: `recommend(product_id) -> list` interface behind a flag, heuristic fallback, prediction logging. Phase 4: item co-occurrence baseline beats bestsellers by 12% CTR offline on a time split. Phase 5: shadow a week, roll to 10%, watch CTR and latency.
+
+## Verification gate
+
+- [ ] Heuristic baseline exists and the model is measured against it.
+- [ ] Metric, mistake budget, and fallback behaviour agreed in writing.
+- [ ] Data contract approved; leakage and split policy checked.
+- [ ] Inference decoupled, flagged, with working non-ML fallback.
+- [ ] Training reproducible from script + seed + data snapshot.
+- [ ] Prediction/outcome logging live before rollout.
+
+## Pitfalls
+
+- Buying MLOps platform before proving a model beats a heuristic.
+- Training on data that won't exist at prediction time (leakage) — the classic first-model failure.
+- Coupling model code into request handlers with no timeout or fallback.
+- Optimising offline accuracy while the business metric doesn't move.
+- No logging, so the second model has no better data than the first.

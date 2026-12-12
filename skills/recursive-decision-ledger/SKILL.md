@@ -1,81 +1,50 @@
 ---
 name: recursive-decision-ledger
-description: Run repeated rollouts ("Prime Gauss" style recursive prompting) while keeping an append-only decision ledger of trials, marks, coherence checks, and promotion gates, so recursive confidence never auto-approves live trading, deploy, or destructive actions. Use when the user asks for repeated rollouts, marked decision processes, high-dimensional search, stochastic optimization, local-optima exploration, ensemble comparison, or recursive reasoning with a visible evidence trail.
-license: MIT
-metadata:
-  origin: ECC
-tools: Read, Write, Edit, Bash, Grep, Glob
+description: Run repeated reasoning rollouts or stochastic searches while keeping an append-only ledger of trials, coherence marks, and promotion gates, so accumulated confidence never by itself authorizes trading, deploys, or destructive actions. Use for repeated rollouts, ensemble comparison, local-optima exploration, or recursive reasoning that needs a visible evidence trail.
 ---
 
 # Recursive Decision Ledger
 
-Use this skill when the user is trying to force deeper computation through
-repeated rollouts or "Prime Gauss" style recursive prompting. Preserve the useful
-part: repeated trials, prior memory, fresh information, and explicit marks.
-Remove the unsafe part: pretending the loop proves certainty.
+## Purpose
+Repeated sampling feels like growing certainty; often it is the same bias echoed back. This skill makes each rollout a recorded trial with explicit marks, and separates "the ledger looks convincing" from "a human approved action."
 
-## Ledger Contract
+## Ledger contract
+Keep one append-only file (Markdown table or JSONL). Never edit or delete past rows; corrections are new rows referencing the old trial id. Each trial records:
+- trial id, timestamp, exact prompt/parameters/seed or temperature, model or method version
+- the candidate answer/decision and its key assumptions
+- evidence consulted (links, data, calculations) — or "none"
+- coherence mark (below) with a one-line justification
+- cost (time/tokens/money) so total spend is visible
 
-Every rollout should record:
+## Rollout loop
+1. State the decision, the options, and what evidence would change the answer — before sampling.
+2. Vary something real between trials: framing, starting assumption, data slice, or method. Identical reruns measure phrasing luck, not robustness.
+3. Record each trial immediately; do not batch-write from memory at the end.
+4. Periodically summarize: distribution of answers, where trials disagree, which assumptions drive the disagreement.
+5. Stop at a pre-set budget (trials, time, or cost) or when new trials stop changing the distribution — whichever comes first. State which stopped you.
 
-- rollout id and timestamp;
-- prior accepted winner and prior watchlist;
-- fresh information ingested;
-- search space size;
-- model families or heuristics used;
-- trial count and effective trial count;
-- top candidates;
-- decision marks;
-- coherence marks against the prior ledger;
-- promotion gate result.
+## Coherence marks
+Mark each trial one of:
+- **Consistent** — agrees with prior trials and with checked evidence.
+- **Divergent** — different conclusion; note the assumption that flipped it.
+- **Incoherent** — internally contradictory, ignores stated constraints, or cites evidence that does not support it.
+- **Unverifiable** — plausible but no checkable evidence was consulted.
+A pile of Consistent marks from the same method is weak evidence; one Divergent trial with better evidence outweighs it.
 
-Prefer JSONL for append-only ledgers and Markdown for human summaries.
+## Promotion gates (non-negotiable)
+- Ledger consensus never auto-approves: live trading, production deploys, spending, deletion, or any irreversible/destructive action requires explicit human confirmation naming the action, regardless of trial count or marks.
+- Promotion requires at least one check outside the rollout loop: real data, a test run, a second independent method, or domain-expert review.
+- If trials converge only because they share an unverified assumption, the summary must say so in its first lines.
 
-## Rollout Loop
+## Summary shape
+Decision and options; trials run and budget used; answer distribution; decisive assumptions and disagreements; external checks performed; recommendation with confidence stated as a range and its basis; what would change the recommendation; explicit "awaiting human approval for: …" if action is proposed.
 
-1. Load the prior ledger.
-2. Capture new information at time-step zero.
-3. Run the bounded search.
-4. Mark each candidate: accept, watch, reject, decay watch, or needs replay.
-5. Compare winners against prior winners and latest marked rollout.
-6. Downgrade candidates when drift, tail risk, stale data, or failed replay
-   invalidates the previous mark.
-7. Append artifacts before summarizing.
+## Pitfalls
+- Counting reruns as independent votes.
+- Quietly dropping embarrassing trials — the ledger is append-only precisely to prevent this.
+- Letting the loop run until it agrees with the desired answer (optional stopping).
 
-## Coherence Mark
-
-Include a compact coherence mark:
-
-```text
-Ensemble matches prior winner: true
-Recursive matches prior winner: false
-Latest rollout match: true
-Live promotion allowed: false
-Reason: replay and freshness gates not satisfied
-```
-
-## Promotion Rules
-
-For trading, capital allocation, production deploys, migrations, or destructive
-ops, recursive confidence is not approval.
-
-Default to paper, dry-run, read-only, preview, or staged mode unless the user
-explicitly approves the live action and the repo/service gate supports it.
-
-Promote only when:
-
-- the candidate beats the prior accepted winner on the chosen metric;
-- correctness and replay checks pass;
-- risk limits are explicit;
-- the evidence is durable;
-- the user has approved the live step when needed.
-
-## Summary Shape
-
-Lead with the decision, not the drama:
-
-```text
-Rollout 15 complete. The prior winner still holds, but edge deteriorated 17%.
-Status: watch, not live. Next gate: 20 replay fills with fresh orderbook age
-below threshold.
-```
+## Verification gate
+- Ledger rows count equals trials actually run; every summary claim traces to trial ids.
+- At least one external check is recorded, or its absence is flagged as blocking promotion.
+- No irreversible action was taken on ledger authority alone.

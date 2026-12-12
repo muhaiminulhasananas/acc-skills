@@ -1,207 +1,86 @@
 ---
 name: production-audit
-description: Local-evidence production readiness audit for shipped apps, pre-launch reviews, post-merge checks, and "what breaks in prod?" questions without sending repo data to an external audit service. Use when auditing production readiness before launch, after a merge, or when asked what breaks in prod.
-metadata:
-  origin: community
+description: Evidence-based production-readiness audit from local repo, CI, and deployment signals — auth, data integrity, payments/webhooks, operations, and launch-critical UX — ending in a scored ship/block call with named blockers. Use when asked "is this ready to ship", "what breaks in prod", before a launch, or after a merge. Not a formal compliance certification.
 ---
 
 # Production Audit
 
-Use this skill when the user asks whether an application is ready to ship, what
-could break in production, or what must be fixed before a launch. This is a
-maintainer-safe rewrite of the stale community production-audit idea: it keeps
-the useful production-readiness lens and removes unpinned external execution and
-third-party data sharing.
+Green CI proves tests pass; it says nothing about webhooks replaying,
+migrations locking, or secrets sitting in a client bundle. This audit
+builds a ship/block judgement from evidence you can inspect locally —
+repo, CI, config, and (if provided) the deployed URL. Do not upload source
+or customer data to external scanners, and don't run unpinned remote code,
+unless the user explicitly approves that tool and data flow.
 
-## When to Use
+## Workflow
 
-- The user asks "is this production-ready", "what would break in prod", "what
-  did we miss", "audit this repo", or "ready to ship?"
-- A feature was merged and needs a pre-deploy or post-merge risk pass.
-- A public launch, demo, customer rollout, or investor walkthrough is close.
-- CI is green but the user wants production risk, not only test status.
-- A deployed URL, release branch, PR, or current checkout is available for
-  evidence gathering.
+1. **Fix the release surface**: branch, diff vs main, recent commits,
+   what's actually deploying and to whom.
+2. **Inventory the boundaries that exist** — only audit what's real:
+   API routes, auth middleware, webhooks, workers/cron, migrations,
+   payment flows, AI/agent surfaces, file uploads.
+3. **Check the operational basics**: package scripts, CI workflows,
+   deploy/rollback path, env-var documentation and fail-fast validation,
+   health checks, logging/error reporting, seed/backfill instructions.
+4. **Walk the risk lenses** (below), recording evidence per finding:
+   file, command output, CI run — not impressions.
+5. **Score and decide**, then name the single next action.
 
-## When Not to Use
+## Risk lenses
 
-- During active implementation when the right lens is line-level secure coding;
-  use `security-review` first.
-- For pure libraries, templates, docs-only repos, or scaffolds unless the user
-  wants packaging/release readiness rather than application readiness.
-- When the user asks for a formal compliance audit. This skill is engineering
-  triage, not legal, financial, medical, or regulatory certification.
-- When the only available evidence is a product idea with no repo, deployment,
-  CI, or runtime surface.
+- **Security/auth**: public vs admin routes separated; authorization
+  enforced server-side (not just hidden UI); secrets absent from client
+  bundles, logs, and history; rate limits, CSRF, CORS, upload validation
+  where relevant; agent/AI surfaces resist prompt injection crossing into
+  privileged tools.
+- **Data integrity**: migrations run forward cleanly with a rollback or
+  forward-fix plan; destructive/backfill steps staged; tenancy policies
+  match the data model; retries idempotent for writes, jobs, webhooks.
+- **Payments/webhooks**: signatures verified before trusting payload
+  fields; handlers idempotent under duplicate, replayed, and out-of-order
+  delivery; test/live credentials separated.
+- **Operations**: clean-checkout startup works from documented commands;
+  required env vars validated at boot; health check proves dependencies
+  reachable, not just process alive; incident owner and rollback documented;
+  logs useful without leaking secrets or personal data.
+- **Launch UX**: critical paths work on mobile and desktop; loading,
+  empty, error, and permission-denied states explain themselves; a support
+  or recovery path exists when a critical operation fails.
 
-## How It Works
+## Scoring (prioritization aid, not mathematics)
 
-Build the audit from local and user-authorized evidence. Do not run unpinned
-remote code, upload repository contents to third-party services, or call
-external scanners unless the user explicitly approves that specific tool and
-data flow.
+0–49 blocked · 50–69 risky (small/internal rollout only) · 70–84
+launchable with caveats · 85–100 strong. Hard caps regardless of other
+strengths: cap at 69 if authz is missing on sensitive data, payment
+webhooks aren't idempotent, migrations can't run safely, secrets are
+exposed, or there's no rollback for a high-impact release. Cap at 84 if CI
+isn't green or the launch-critical path was never tested end to end.
 
-Use this order:
+## Output
 
-1. Establish the release surface.
-2. Read recent changes and current branch state.
-3. Inspect runtime, auth, data, payment, background-job, AI, and deployment
-   boundaries that actually exist in the repo.
-4. Check CI, tests, migrations, environment documentation, and rollback path.
-5. Produce a short ship/block recommendation with specific fixes.
+Lead with one sentence: score, band, and the top risks. Then Blockers
+(must-fix before deploy), High-value fixes, Evidence checked, Evidence
+missing (what would change confidence), and one concrete Next action.
+Keep strengths brief — the user asked about remaining risk.
 
-## Evidence Checklist
+Example: "68/100, risky — webhook signatures verify but fulfillment isn't
+idempotent, and the pending migration has no rollback note. Blockers:
+dedupe `checkout.session.completed` before fulfilling; write and test the
+migration rollback."
 
-Start with cheap, local signals:
+## Pitfalls
 
-```text
-git status --short --branch
-git log --oneline --decorate -20
-git diff --stat origin/main...HEAD
-```
+- Scoring without naming evidence; treating green CI as readiness.
+- Auditing hypothetical surfaces the app doesn't have.
+- Credentialed poking at a deployed URL without a supplied test account.
+- Presenting engineering triage as legal/compliance certification.
 
-Then inspect the project-specific surface:
+## Verification gate
 
-- Package scripts, CI workflows, release scripts, Docker files, and deployment
-  manifests.
-- API routes, webhooks, auth middleware, background workers, cron jobs, and
-  database migrations.
-- Environment variable documentation and startup checks.
-- Observability hooks, error reporting, logs, health checks, and dashboards.
-- Rollback, seed, migration, and backfill instructions.
-- E2E coverage for the user paths that matter most.
+- [ ] Every blocker cites inspected evidence; caps applied honestly.
+- [ ] Evidence-missing list states what would raise/lower confidence.
+- [ ] Ends with one next action, not a menu.
 
-If a deployed URL is in scope, use browser or HTTP checks only against that URL
-and avoid credentialed actions unless the user supplies a safe test account.
+## Deep reference
 
-## Risk Lenses
-
-### Security And Auth
-
-- Are public routes, API routes, and admin routes clearly separated?
-- Are auth and authorization enforced server-side?
-- Are secrets kept out of client bundles, logs, example output, and checked-in
-  files?
-- Are rate limits, CSRF protections, CORS policy, and upload validation present
-  where the app needs them?
-- Does the AI or agent surface defend against prompt injection, tool abuse, and
-  untrusted content crossing into privileged actions?
-
-### Data Integrity
-
-- Do migrations run forward cleanly and have a rollback or recovery plan?
-- Are destructive migrations, backfills, and data imports staged safely?
-- Do database policies, grants, and service-role boundaries match the app's
-  tenancy model?
-- Are retries idempotent for writes, jobs, and webhook handlers?
-
-### Payments And Webhooks
-
-- Are webhook signatures verified before parsing trusted payload fields?
-- Is each payment, subscription, or fulfillment webhook idempotent?
-- Are replay, duplicate delivery, and out-of-order delivery handled?
-- Are test-mode and live-mode credentials separated?
-
-### Operations
-
-- Can the app start from a clean checkout using documented commands?
-- Are required environment variables named, validated, and fail-fast?
-- Is there a health check that proves dependencies are reachable?
-- Are deploy, rollback, and incident-owner paths documented?
-- Are logs useful without leaking secrets or personal data?
-
-### User Experience
-
-- Are the launch-critical paths covered on desktop and mobile?
-- Are forms usable on mobile without input zoom, layout overlap, or blocked
-  submission states?
-- Do loading, empty, error, and permission-denied states tell the user what
-  happened?
-- Is there a support or recovery path when a critical operation fails?
-
-## Scoring
-
-Use scores to force prioritization, not to imply mathematical certainty.
-
-| Band | Score | Meaning |
-| --- | --- | --- |
-| Blocked | 0-49 | Do not ship until the top risks are fixed |
-| Risky | 50-69 | Ship only behind a small rollout or internal beta |
-| Launchable With Caveats | 70-84 | Ship if owners accept the listed risks |
-| Strong | 85-100 | No obvious launch blockers from available evidence |
-
-Cap the score at `69` if any of these are true:
-
-- Authentication or authorization is missing on sensitive data.
-- Payment or fulfillment webhooks are not idempotent.
-- Required migrations cannot be run safely.
-- Secrets are exposed in client bundles, logs, or committed files.
-- There is no rollback path for a high-impact release.
-
-Cap the score at `84` if CI is not green or the launch-critical path was not
-tested end to end.
-
-## Output Format
-
-Lead with one sentence:
-
-```text
-Production audit: 76/100, launchable with caveats, with webhook idempotency and rollback docs as the two risks to fix before public launch.
-```
-
-Then list:
-
-- `Blockers`: must-fix items before deploy.
-- `High-value fixes`: next fixes if the user wants to improve the score.
-- `Evidence checked`: files, commands, CI, deployed URL, or PRs inspected.
-- `Evidence missing`: what would change confidence if provided.
-- `Next action`: one concrete fix or verification step.
-
-Keep strengths short. The user asked for readiness, so the useful answer is the
-remaining risk and the next action.
-
-## Example
-
-User:
-
-```text
-is this ready to ship?
-```
-
-Response:
-
-```text
-Production audit: 68/100, risky, because Stripe webhooks are verified but not idempotent and there is no rollback note for the pending migration.
-
-Blockers:
-- Add idempotency for `checkout.session.completed` before fulfilling orders.
-- Write and test the rollback path for `20260511_add_billing_state.sql`.
-
-High-value fixes:
-- Add a health check that verifies database and payment-provider reachability.
-- Add one E2E path for upgrade, webhook fulfillment, and billing-page refresh.
-
-Evidence checked:
-- `api/stripe/webhook.ts`
-- `db/migrations/20260511_add_billing_state.sql`
-- GitHub Actions run for the release branch
-
-Next action: Want me to patch webhook idempotency first?
-```
-
-## Anti-Patterns
-
-- Running `npx <package>@latest` or a remote scanner as the default audit path.
-- Uploading source, secrets, customer data, or private topology to an external
-  audit service without explicit approval.
-- Producing a score without naming the evidence checked.
-- Treating green CI as production readiness.
-- Ending with a generic "let me know what you want to do."
-
-## See Also
-
-- Skill: `security-review`
-- Skill: `deployment-patterns`
-- Skill: `e2e-testing`
-- Skill: `tdd-workflow`
-- Skill: `verification-loop`
+See `references/deep-reference.md` for worked examples, decision tables, edge cases, and verification procedures that expand this skill.

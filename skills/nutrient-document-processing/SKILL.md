@@ -1,168 +1,113 @@
 ---
 name: nutrient-document-processing
-description: Process, convert, OCR, extract, redact, sign, and fill documents using the Nutrient DWS API. Works with PDFs, DOCX, XLSX, PPTX, HTML, and images. Use when converting, OCRing, extracting from, redacting, signing, or filling documents via the Nutrient DWS API.
-metadata:
-  origin: ECC
+description: Process documents with the Nutrient DWS Processor API — convert between PDF/Office/HTML/image formats, extract text and tables, OCR scans, redact PII, watermark, sign, and fill PDF forms via multipart instructions, or through its MCP server. Use when a task calls for Nutrient specifically or needs these document operations at API scale.
 ---
 
-# Nutrient Document Processing
+# Document processing with the Nutrient DWS API
 
-> **Note:** This skill integrates with the Nutrient commercial API. Review their terms before use.
+Nutrient's Processor API is a commercial service: one endpoint,
+`https://api.nutrient.io/build`, takes a multipart POST containing the input
+file(s) plus an `instructions` JSON field describing parts, actions, and the
+desired output. Review their terms and pricing before building on it, and
+check current docs — action names and options evolve.
 
-Process documents with the [Nutrient DWS Processor API](https://www.nutrient.io/api/). Convert formats, extract text and tables, OCR scanned documents, redact PII, add watermarks, digitally sign, and fill PDF forms.
+## Before you send anything
 
-## Setup
+- **Key handling:** read the API key from an environment variable
+  (`NUTRIENT_API_KEY`) or secret store; never hardcode it, commit it, or put
+  it in a URL. Rotate it if it ever appears in a log.
+- **Data sensitivity:** uploading a document sends it to a third party. For
+  contracts, IDs, medical or financial records, confirm that is authorized
+  for this data class; prefer local tooling when it is not. Redaction, in
+  particular, means the *unredacted* original left your machine — sometimes
+  that defeats the purpose.
+- **Idempotence and cost:** conversions are billable operations. Cache results
+  keyed by input hash + instructions instead of re-converting on every retry,
+  and make retries safe by writing output to a temp file and renaming only on
+  success (a failed call can leave an error body where your PDF should be —
+  check HTTP status and content type before trusting the file).
 
-Get a free API key at **[nutrient.io](https://dashboard.nutrient.io/sign_up/?product=processor)**
-
-```bash
-export NUTRIENT_API_KEY="pdf_live_..."
-```
-
-All requests go to `https://api.nutrient.io/build` as multipart POST with an `instructions` JSON field.
-
-## Operations
-
-### Convert Documents
-
-```bash
-# DOCX to PDF
-curl -X POST https://api.nutrient.io/build \
-  -H "Authorization: Bearer $NUTRIENT_API_KEY" \
-  -F "document.docx=@document.docx" \
-  -F 'instructions={"parts":[{"file":"document.docx"}]}' \
-  -o output.pdf
-
-# PDF to DOCX
-curl -X POST https://api.nutrient.io/build \
-  -H "Authorization: Bearer $NUTRIENT_API_KEY" \
-  -F "document.pdf=@document.pdf" \
-  -F 'instructions={"parts":[{"file":"document.pdf"}],"output":{"type":"docx"}}' \
-  -o output.docx
-
-# HTML to PDF
-curl -X POST https://api.nutrient.io/build \
-  -H "Authorization: Bearer $NUTRIENT_API_KEY" \
-  -F "index.html=@index.html" \
-  -F 'instructions={"parts":[{"html":"index.html"}]}' \
-  -o output.pdf
-```
-
-Supported inputs: PDF, DOCX, XLSX, PPTX, DOC, XLS, PPT, PPS, PPSX, ODT, RTF, HTML, JPG, PNG, TIFF, HEIC, GIF, WebP, SVG, TGA, EPS.
-
-### Extract Text and Data
-
-```bash
-# Extract plain text
-curl -X POST https://api.nutrient.io/build \
-  -H "Authorization: Bearer $NUTRIENT_API_KEY" \
-  -F "document.pdf=@document.pdf" \
-  -F 'instructions={"parts":[{"file":"document.pdf"}],"output":{"type":"text"}}' \
-  -o output.txt
-
-# Extract tables as Excel
-curl -X POST https://api.nutrient.io/build \
-  -H "Authorization: Bearer $NUTRIENT_API_KEY" \
-  -F "document.pdf=@document.pdf" \
-  -F 'instructions={"parts":[{"file":"document.pdf"}],"output":{"type":"xlsx"}}' \
-  -o tables.xlsx
-```
-
-### OCR Scanned Documents
-
-```bash
-# OCR to searchable PDF (supports 100+ languages)
-curl -X POST https://api.nutrient.io/build \
-  -H "Authorization: Bearer $NUTRIENT_API_KEY" \
-  -F "scanned.pdf=@scanned.pdf" \
-  -F 'instructions={"parts":[{"file":"scanned.pdf"}],"actions":[{"type":"ocr","language":"english"}]}' \
-  -o searchable.pdf
-```
-
-Languages: Supports 100+ languages via ISO 639-2 codes (e.g., `eng`, `deu`, `fra`, `spa`, `jpn`, `kor`, `chi_sim`, `chi_tra`, `ara`, `hin`, `rus`). Full language names like `english` or `german` also work. See the [complete OCR language table](https://www.nutrient.io/guides/document-engine/ocr/language-support/) for all supported codes.
-
-### Redact Sensitive Information
-
-```bash
-# Pattern-based (SSN, email)
-curl -X POST https://api.nutrient.io/build \
-  -H "Authorization: Bearer $NUTRIENT_API_KEY" \
-  -F "document.pdf=@document.pdf" \
-  -F 'instructions={"parts":[{"file":"document.pdf"}],"actions":[{"type":"redaction","strategy":"preset","strategyOptions":{"preset":"social-security-number"}},{"type":"redaction","strategy":"preset","strategyOptions":{"preset":"email-address"}}]}' \
-  -o redacted.pdf
-
-# Regex-based
-curl -X POST https://api.nutrient.io/build \
-  -H "Authorization: Bearer $NUTRIENT_API_KEY" \
-  -F "document.pdf=@document.pdf" \
-  -F 'instructions={"parts":[{"file":"document.pdf"}],"actions":[{"type":"redaction","strategy":"regex","strategyOptions":{"regex":"\\b[A-Z]{2}\\d{6}\\b"}}]}' \
-  -o redacted.pdf
-```
-
-Presets: `social-security-number`, `email-address`, `credit-card-number`, `international-phone-number`, `north-american-phone-number`, `date`, `time`, `url`, `ipv4`, `ipv6`, `mac-address`, `us-zip-code`, `vin`.
-
-### Add Watermarks
+## The instructions shape
 
 ```bash
 curl -X POST https://api.nutrient.io/build \
   -H "Authorization: Bearer $NUTRIENT_API_KEY" \
-  -F "document.pdf=@document.pdf" \
-  -F 'instructions={"parts":[{"file":"document.pdf"}],"actions":[{"type":"watermark","text":"CONFIDENTIAL","fontSize":72,"opacity":0.3,"rotation":-45}]}' \
-  -o watermarked.pdf
+  -F "report.docx=@report.docx" \
+  -F 'instructions={"parts":[{"file":"report.docx"}]}' \
+  -o report.pdf
 ```
 
-### Digital Signatures
+- `parts`: inputs in order — `{"file": "name"}` for uploads, `{"html": "page.html"}`
+  for HTML-to-PDF. Multiple parts merge into one output.
+- `output.type`: omit for PDF; use `docx`, `xlsx`, `text`, etc. for other
+  results (e.g. PDF tables → `xlsx`, PDF → plain `text`).
+- `actions`: transformations applied along the way (below).
 
-```bash
-# Self-signed CMS signature
-curl -X POST https://api.nutrient.io/build \
-  -H "Authorization: Bearer $NUTRIENT_API_KEY" \
-  -F "document.pdf=@document.pdf" \
-  -F 'instructions={"parts":[{"file":"document.pdf"}],"actions":[{"type":"sign","signatureType":"cms"}]}' \
-  -o signed.pdf
-```
+Supported inputs span PDF, the Office formats (DOCX/XLSX/PPTX and legacy),
+ODT/RTF, HTML, and common images — confirm the exact list in current docs
+before promising a format.
 
-### Fill PDF Forms
+## Operations worth knowing
 
-```bash
-curl -X POST https://api.nutrient.io/build \
-  -H "Authorization: Bearer $NUTRIENT_API_KEY" \
-  -F "form.pdf=@form.pdf" \
-  -F 'instructions={"parts":[{"file":"form.pdf"}],"actions":[{"type":"fillForm","formFields":{"name":"Jane Smith","email":"jane@example.com","date":"2026-02-06"}}]}' \
-  -o filled.pdf
-```
-
-## MCP Server (Alternative)
-
-For native tool integration, use the MCP server instead of curl:
+**OCR** a scan into a searchable PDF. Specify the language (ISO 639-2 codes
+like `eng`, `deu`, `jpn`, or full names) — wrong language is the top cause of
+garbage OCR:
 
 ```json
-{
-  "mcpServers": {
-    "nutrient-dws": {
-      "command": "npx",
-      "args": ["-y", "@nutrient-sdk/dws-mcp-server"],
-      "env": {
-        "NUTRIENT_DWS_API_KEY": "YOUR_API_KEY",
-        "SANDBOX_PATH": "/path/to/working/directory"
-      }
-    }
-  }
-}
+{"parts":[{"file":"scan.pdf"}],
+ "actions":[{"type":"ocr","language":"eng"}]}
 ```
 
-## When to Use
+**Redact** by preset (`social-security-number`, `email-address`,
+`credit-card-number`, phone, date, url, IP/MAC, zip, VIN…) or by regex for
+your own identifier formats. Verify redaction by extracting text from the
+result and searching for the sensitive strings — a black box drawn over
+still-present text is not redaction, and only the extraction check proves
+which one you got.
 
-- Converting documents between formats (PDF, DOCX, XLSX, PPTX, HTML, images)
-- Extracting text, tables, or key-value pairs from PDFs
-- OCR on scanned documents or images
-- Redacting PII before sharing documents
-- Adding watermarks to drafts or confidential documents
-- Digitally signing contracts or agreements
-- Filling PDF forms programmatically
+**Watermark** with text, size, opacity, rotation — for drafts and
+confidentiality marking, not as a security control.
 
-## Links
+**Sign** (`{"type":"sign","signatureType":"cms"}` for a self-signed CMS
+signature). A self-signed signature proves integrity, not identity; if the
+workflow needs legally meaningful signing, that is a certificate/identity
+question to settle before choosing options.
 
-- [API Playground](https://dashboard.nutrient.io/processor-api/playground/)
-- [Full API Docs](https://www.nutrient.io/guides/dws-processor/)
-- [npm MCP Server](https://www.npmjs.com/package/@nutrient-sdk/dws-mcp-server)
+**Fill forms** by field name:
+`{"type":"fillForm","formFields":{"name":"…","date":"2026-02-06"}}`.
+Inspect the form's actual field names first; silently unmatched fields are a
+common failure, so verify the filled output contains the values.
+
+## MCP alternative
+
+For agent tool integration there is an MCP server
+(`@nutrient-sdk/dws-mcp-server`, configured with the API key and a sandbox
+path via environment). The same data-sensitivity and key-handling rules
+apply; the sandbox path should be a dedicated working directory, not a home
+directory.
+
+## Workflow
+
+1. Classify the document (sensitivity, format, size) and confirm API use is
+   authorized for it.
+2. Build instructions; test on a small representative file first.
+3. Check status, then verify the output semantically: page count, extracted
+   text spot-check, table shape, form values present, redactions actually
+   gone.
+4. Store output with a name that records the transformation; keep the
+   original untouched.
+
+## Pitfalls
+
+- Trusting the output file because curl exited 0 — error JSON saved as
+  `.pdf` is the classic.
+- OCR without a language, or with the wrong one.
+- Assuming visual redaction removed the underlying text.
+- Re-uploading the same document in a retry loop, paying each time.
+- Putting the API key in shell history, scripts, or CI logs via `set -x`.
+
+## Verification gate
+
+Output opens in its target format, content checks pass (text/tables/fields/
+redaction as applicable), original preserved, key nowhere in artifacts or
+logs, and the transformation is reproducible from the recorded instructions.

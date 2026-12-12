@@ -1,675 +1,134 @@
 ---
 name: laravel-tdd
-description: Laravel testing strategies with PHPUnit, Pest, model factories, HTTP tests, Sanctum authentication testing, mocking, and coverage. Use when writing Laravel tests with PHPUnit or Pest, or driving a Laravel feature test-first.
-metadata:
-  origin: ECC
+description: Test-driven Laravel development with PHPUnit or Pest — factories, feature/HTTP and JSON API tests, Sanctum auth testing, fakes for mail/queue/storage/events, authorization tests, and coverage. Use when writing Laravel tests or driving a feature test-first.
 ---
 
-# Laravel Testing with TDD
+# Laravel Testing / TDD
 
-Test-driven development for Laravel applications using PHPUnit, Pest, Laravel factories, and testing helpers.
+Write the test that describes the behaviour, watch it fail for the right
+reason, make it pass with the smallest change, refactor. PHPUnit and Pest
+share the same Laravel testing layer — pick one style per project and stay
+consistent. Worked tests: [references/examples.md](references/examples.md);
+fakes/coverage/commands: [references/fakes-and-coverage.md](references/fakes-and-coverage.md).
 
-## When to Activate
+## When to use
+New Laravel features/endpoints (incl. Sanctum/Passport APIs), Eloquent
+models/relationships/scopes/accessors, HTTP controllers and form requests,
+mocking queues/mail/notifications/HTTP, setting up test infrastructure.
 
-- Writing new Laravel applications or features
-- Implementing API endpoints with Sanctum or Passport authentication
-- Testing Eloquent models, relationships, scopes, and accessors
-- Setting up testing infrastructure for Laravel projects
-- Writing feature tests for HTTP controllers and form requests
-- Mocking external services (queues, mail, notifications, HTTP)
-
-## TDD Workflow for Laravel
-
-### Red-Green-Refactor Cycle
-
-```php
-// Step 1: RED — Write a failing test
-public function test_a_product_can_be_created(): void
-{
-    $product = Product::factory()->create(['name' => 'Test Product']);
-    $this->assertDatabaseHas('products', ['name' => 'Test Product']);
-}
-
-// Step 2: GREEN — Write the migration, model, and factory
-// Step 3: REFACTOR — Improve while keeping tests green
-```
+## Red–green–refactor in Laravel terms
+1. **Red**: feature test first for user-visible behaviour
+   (`test_guests_cannot_create_products`), run it, confirm the failure is
+   the missing behaviour — not a typo, missing factory, or DB error.
+2. **Green**: route + controller + validation + model change, minimum to pass.
+3. **Refactor**: extract action/service, tighten validation, rename — suite
+   green throughout. Add unit tests for extracted logic with edge cases.
+Bug fix = regression test reproducing the bug first, then fix.
 
 ## Setup
-
-### PHPUnit Configuration
-
-```xml
-<?xml version="1.0" encoding="UTF-8"?>
-<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-         xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
-         bootstrap="vendor/autoload.php"
-         colors="true">
-    <testsuites>
-        <testsuite name="Unit">
-            <directory suffix="Test.php">tests/Unit</directory>
-        </testsuite>
-        <testsuite name="Feature">
-            <directory suffix="Test.php">tests/Feature</directory>
-        </testsuite>
-    </testsuites>
-    <php>
-        <env name="APP_ENV" value="testing"/>
-        <env name="BCRYPT_ROUNDS" value="4"/>
-        <env name="CACHE_STORE" value="array"/>
-        <env name="DB_CONNECTION" value="sqlite"/>
-        <env name="DB_DATABASE" value=":memory:"/>
-        <env name="MAIL_MAILER" value="array"/>
-        <env name="QUEUE_CONNECTION" value="sync"/>
-        <env name="SESSION_DRIVER" value="array"/>
-    </php>
-</phpunit>
-```
-
-### Base TestCase Setup
-
-```php
-namespace Tests;
-
-use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
-
-abstract class TestCase extends BaseTestCase
-{
-    protected function setUp(): void
-    {
-        parent::setUp();
-        // Call $this->withoutExceptionHandling() only in tests that
-        // test non-HTTP exceptions; it suppresses assertStatus() etc.
-    }
-
-    // Helper: Authenticate and return user
-    protected function actingAsUser(): mixed
-    {
-        $user = \App\Models\User::factory()->create();
-        $this->actingAs($user);
-        return $user;
-    }
-
-    protected function actingAsAdmin(): mixed
-    {
-        $admin = \App\Models\User::factory()->admin()->create();
-        $this->actingAs($admin);
-        return $admin;
-    }
-}
-```
-
-## Model Factories
-
-```php
-// database/factories/UserFactory.php
-class UserFactory extends Factory
-{
-    protected static ?string $password = null;
-
-    public function definition(): array
-    {
-        return [
-            'name' => fake()->name(),
-            'email' => fake()->unique()->safeEmail(),
-            'email_verified_at' => now(),
-            'password' => static::$password ??= Hash::make('password'),
-            'remember_token' => Str::random(10),
-            'role' => 'user',
-        ];
-    }
-
-    public function admin(): static
-    {
-        return $this->state(fn (array $attributes) => ['role' => 'admin']);
-    }
-
-    public function unverified(): static
-    {
-        return $this->state(fn (array $attributes) => ['email_verified_at' => null]);
-    }
-}
-
-// database/factories/ProductFactory.php
-class ProductFactory extends Factory
-{
-    public function definition(): array
-    {
-        return [
-            'name' => fake()->unique()->words(3, true),
-            'slug' => fn (array $attrs) => Str::slug($attrs['name']),
-            'description' => fake()->paragraph(),
-            'price' => fake()->numberBetween(100, 100000),
-            'stock' => fake()->numberBetween(0, 100),
-            'is_active' => true,
-            'user_id' => UserFactory::new(),
-        ];
-    }
-
-    public function outOfStock(): static
-    {
-        return $this->state(fn (array $attributes) => ['stock' => 0]);
-    }
-}
-```
-
-### Using Factories
-
-```php
-$user = User::factory()->create();
-$admin = User::factory()->admin()->create();
-$product = Product::factory()->create(['user_id' => $user->id]);
-$products = Product::factory()->count(10)->create();
-$draft = Product::factory()->make(); // Not persisted
-
-// With relationships
-$user = User::factory()->has(Product::factory()->count(3))->create();
-
-// Sequences
-User::factory()->count(3)->sequence(
-    ['role' => 'admin'], ['role' => 'editor'], ['role' => 'user'],
-)->create();
-```
-
-## Model Testing
-
-```php
-namespace Tests\Unit\Models;
-
-use App\Models\User;
-use App\Models\Product;
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use Tests\TestCase;
-
-class UserTest extends TestCase
-{
-    use RefreshDatabase;
-
-    public function test_it_hides_sensitive_attributes(): void
-    {
-        $user = User::factory()->create();
-        $this->assertArrayNotHasKey('password', $user->toArray());
-    }
-
-    public function test_admin_scope_returns_only_admins(): void
-    {
-        User::factory()->admin()->create();
-        User::factory()->count(3)->create();
-
-        $this->assertCount(1, User::admin()->get());
-    }
-}
-
-class ProductTest extends TestCase
-{
-    use RefreshDatabase;
-
-    public function test_active_scope_filters_correctly(): void
-    {
-        Product::factory()->count(3)->create(['is_active' => true]);
-        Product::factory()->count(2)->create(['is_active' => false]);
-
-        $this->assertCount(3, Product::active()->get());
-    }
-
-    public function test_it_belongs_to_a_user(): void
-    {
-        $user = User::factory()->create();
-        $product = Product::factory()->create(['user_id' => $user->id]);
-
-        $this->assertTrue($product->user->is($user));
-    }
-}
-```
-
-## Feature / HTTP Testing
-
-```php
-namespace Tests\Feature\Http\Controllers;
-
-use App\Models\Product;
-use App\Models\User;
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use Tests\TestCase;
-
-class ProductControllerTest extends TestCase
-{
-    use RefreshDatabase;
-
-    public function test_guests_are_redirected_to_login(): void
-    {
-        $this->get(route('products.create'))->assertRedirect(route('login'));
-    }
-
-    public function test_it_stores_a_new_product(): void
-    {
-        $user = User::factory()->create();
-        $this->actingAs($user);
-
-        $response = $this->post(route('products.store'), [
-            'name' => 'New Product',
-            'description' => 'Description',
-            'price' => 2999,
-            'stock' => 10,
-        ]);
-
-        $response->assertRedirect(route('products.index'));
-        $this->assertDatabaseHas('products', [
-            'name' => 'New Product',
-            'user_id' => $user->id,
-        ]);
-    }
-
-    public function test_it_validates_required_fields(): void
-    {
-        $this->actingAs(User::factory()->create());
-        $this->post(route('products.store'), [])
-            ->assertSessionHasErrors(['name', 'price']);
-    }
-
-    public function test_users_cannot_modify_others_products(): void
-    {
-        $owner = User::factory()->create();
-        $attacker = User::factory()->create();
-        $product = Product::factory()->create(['user_id' => $owner->id]);
-
-        $this->actingAs($attacker)
-            ->delete(route('products.destroy', $product))
-            ->assertForbidden();
-    }
-}
-```
-
-## JSON API Testing
-
-```php
-namespace Tests\Feature\Http\Controllers\Api;
-
-use App\Models\Product;
-use App\Models\User;
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use Tests\TestCase;
-
-class ProductApiTest extends TestCase
-{
-    use RefreshDatabase;
-
-    public function test_unauthenticated_requests_are_rejected(): void
-    {
-        $this->getJson('/api/products')->assertUnauthorized();
-    }
-
-    public function test_it_lists_paginated_products(): void
-    {
-        $user = User::factory()->create();
-        Product::factory()->count(5)->create(['user_id' => $user->id]);
-
-        $response = $this->actingAs($user)->getJson('/api/products');
-
-        $response->assertOk();
-        $response->assertJsonCount(5, 'data');
-        $response->assertJsonStructure([
-            'data' => [['id', 'name', 'price']],
-            'meta' => ['current_page', 'last_page', 'total'],
-        ]);
-    }
-
-    public function test_it_creates_a_product(): void
-    {
-        $user = User::factory()->create();
-
-        $response = $this->actingAs($user)->postJson('/api/products', [
-            'name' => 'API Product',
-            'price' => 4999,
-        ]);
-
-        $response->assertCreated();
-        $response->assertJsonPath('data.name', 'API Product');
-    }
-
-    public function test_users_cannot_delete_others_products(): void
-    {
-        $owner = User::factory()->create();
-        $attacker = User::factory()->create();
-        $product = Product::factory()->create(['user_id' => $owner->id]);
-
-        $this->actingAs($attacker)
-            ->deleteJson("/api/products/{$product->id}")
-            ->assertForbidden();
-    }
-}
-```
-
-## Sanctum API Auth Testing
-
-```php
-namespace Tests\Feature\Http\Controllers\Api;
-
-use App\Models\User;
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Hash;
-use Tests\TestCase;
-
-class AuthControllerTest extends TestCase
-{
-    use RefreshDatabase;
-
-    public function test_users_can_register(): void
-    {
-        $response = $this->postJson('/api/register', [
-            'name' => 'Test User',
-            'email' => 'test@example.com',
-            'password' => 'Password123!',
-            'password_confirmation' => 'Password123!',
-        ]);
-
-        $response->assertCreated();
-        $response->assertJsonStructure(['data' => ['user', 'token']]);
-    }
-
-    public function test_users_can_login(): void
-    {
-        User::factory()->create([
-            'email' => 'test@example.com',
-            'password' => Hash::make('Password123!'),
-        ]);
-
-        $response = $this->postJson('/api/login', [
-            'email' => 'test@example.com',
-            'password' => 'Password123!',
-        ]);
-
-        $response->assertOk();
-        $response->assertJsonStructure(['data' => ['token']]);
-    }
-
-    public function test_users_cannot_login_with_wrong_password(): void
-    {
-        User::factory()->create(['email' => 'test@example.com']);
-
-        $this->postJson('/api/login', [
-            'email' => 'test@example.com',
-            'password' => 'wrong',
-        ])->assertUnprocessable();
-    }
-
-    public function test_token_bearer_authenticates_requests(): void
-    {
-        $user = User::factory()->create();
-        $token = $user->createToken('test')->plainTextToken;
-
-        $this->withToken($token)
-            ->getJson('/api/user')
-            ->assertOk()
-            ->assertJsonPath('data.email', $user->email);
-    }
-}
-```
-
-## Mocking and Fakes
-
-### HTTP Fake
-
-```php
-use Illuminate\Support\Facades\Http;
-
-public function test_it_handles_successful_payment(): void
-{
-    Http::fake([
-        'api.stripe.com/*' => Http::response(['id' => 'pi_123', 'status' => 'succeeded'], 200),
-    ]);
-
-    $result = (new PaymentService())->charge(2999);
-    $this->assertTrue($result->success);
-}
-
-public function test_it_handles_gateway_failure(): void
-{
-    Http::fake([
-        'api.stripe.com/*' => Http::response(['error' => 'card_declined'], 402),
-    ]);
-
-    $this->expectException(PaymentFailedException::class);
-    (new PaymentService())->charge(2999);
-}
-
-public function test_it_retries_on_timeout(): void
-{
-    Http::fake([
-        'api.stripe.com/*' => Http::sequence()
-            ->pushStatus(408)
-            ->pushStatus(200),
-    ]);
-
-    $this->assertTrue((new PaymentService())->charge(2999)->success);
-}
-```
-
-### Mail Fake
-
-```php
-Mail::fake();
-
-$order->sendConfirmation();
-
-Mail::assertSent(OrderConfirmation::class, function ($mail) use ($order) {
-    return $mail->hasTo($order->user->email);
-});
-```
-
-### Notification Fake
-
-```php
-Notification::fake();
-
-$user->notify(new WelcomeUser());
-
-Notification::assertSentTo($user, WelcomeUser::class);
-```
-
-### Queue Fake
-
-```php
-Queue::fake();
-
-ProcessImage::dispatch($product);
-
-Queue::assertPushed(ProcessImage::class, function ($job) use ($product) {
-    return $job->product->id === $product->id;
-});
-```
-
-### Storage Fake
-
-```php
-Storage::fake('public');
-
-$file = UploadedFile::fake()->image('photo.jpg', 200, 200);
-
-$response = $this->actingAs($user)->post('/avatar', [
-    'avatar' => $file,
-]);
-
-$response->assertSessionHasNoErrors();
-Storage::disk('public')->assertExists('avatars/' . $file->hashName());
-```
-
-### Event Fake
-
-```php
-Event::fake();
-
-$order->markAsShipped();
-
-Event::assertDispatched(OrderShipped::class, function ($event) use ($order) {
-    return $event->order->id === $order->id;
-});
-```
-
-## Artisan Command Tests
-
-```php
-public function test_it_sends_newsletters(): void
-{
-    Mail::fake();
-    User::factory()->count(5)->create(['subscribed' => true]);
-
-    $this->artisan('newsletter:send')
-        ->expectsOutput('Sending newsletter to 5 subscribers...')
-        ->assertExitCode(0);
-
-    Mail::assertSent(NewsletterMail::class, 5);
-}
-
-public function test_it_handles_no_subscribers(): void
-{
-    $this->artisan('newsletter:send')
-        ->expectsOutput('No subscribers found.')
-        ->assertExitCode(0);
-}
-```
-
-## Authorization Tests
-
-```php
-public function test_users_can_update_own_posts(): void
-{
-    $user = User::factory()->create();
-    $post = Post::factory()->create(['user_id' => $user->id]);
-
-    $this->actingAs($user)
-        ->put(route('posts.update', $post), ['title' => 'Updated'])
-        ->assertRedirect();
-}
-
-public function test_users_cannot_update_others_posts(): void
-{
-    $post = Post::factory()->create();
-    $this->actingAs(User::factory()->create())
-        ->put(route('posts.update', $post), ['title' => 'Hacked'])
-        ->assertForbidden();
-}
-
-public function test_gate_before_grants_super_admin_full_access(): void
-{
-    $super = User::factory()->create(['role' => 'super-admin']);
-    $post = Post::factory()->create();
-
-    $this->actingAs($super)
-        ->delete(route('posts.destroy', $post))
-        ->assertRedirect();
-
-    $this->assertSoftDeleted($post);
-}
-```
-
-## Pest Feature Tests
-
-```php
-<?php
-
-use App\Models\Product;
-use App\Models\User;
-
-uses(\Illuminate\Foundation\Testing\RefreshDatabase::class);
-
-beforeEach(function () {
-    $this->user = User::factory()->create();
-    $this->actingAs($this->user);
-});
-
-it('lists products', function () {
-    Product::factory()->count(3)->create(['user_id' => $this->user->id]);
-
-    $this->get(route('products.index'))
-        ->assertOk()
-        ->assertViewHas('products');
-});
-
-it('creates a product with valid data', function () {
-    $this->post(route('products.store'), [
-        'name' => 'Test Product', 'price' => 1999,
-    ])->assertRedirect();
-
-    $this->assertDatabaseHas('products', ['name' => 'Test Product']);
-});
-
-it('fails validation without required fields', function () {
-    $this->post(route('products.store'), [])
-        ->assertSessionHasErrors(['name', 'price']);
-});
-
-it('authorizes updates', function () {
-    $other = User::factory()->create();
-    $product = Product::factory()->create(['user_id' => $other->id]);
-
-    $this->put(route('products.update', $product), ['name' => 'Hacked'])
-        ->assertForbidden();
-});
-```
-
-## Coverage
-
-```bash
-# PHPUnit (use clover output for CI threshold checks)
-vendor/bin/phpunit --coverage-html coverage --coverage-clover clover.xml
-
-# Pest (built-in threshold support)
-vendor/bin/pest --coverage --min=80
-```
-
-### Coverage Goals
-
-| Component | Target |
-|-----------|--------|
-| Models | 95%+ |
-| Actions/Services | 90%+ |
-| Form Requests | 90%+ |
-| Controllers | 85%+ |
-| Policies | 95%+ |
-| Overall | 80%+ |
-
-## Testing Best Practices
-
-### DO
-
-- Use factories over manual `create()` calls
-- One logical assertion per test
-- Descriptive names: `test_guests_cannot_create_products`
-- Test edge cases and authorization boundaries
-- Mock external services with `Http::fake()`, `Mail::fake()`
-- Use `RefreshDatabase` for clean state
-
-### DON'T
-
-- Don't test Laravel internals (trust the framework)
-- Don't make tests dependent on each other
-- Don't over-mock — mock only service boundaries
-- Don't test private methods — test through the public interface
-- Don't couple tests to HTML structure
-
-## Quick Reference
-
+- `phpunit.xml`: `Unit` and `Feature` suites (`tests/Unit`, `tests/Feature`),
+  testing env (`APP_ENV=testing`), in-memory/SQLite or dedicated test DB,
+  array drivers for cache/session/mail, sync queue unless queue behaviour
+  itself is under test. Never run tests against a development/production DB.
+- Base `TestCase` uses `RefreshDatabase` (migrate + wrap/refresh per test)
+  for feature tests; helpers like `actingAsUser()` / `actingAsAdmin()`
+  built on factories; `withoutExceptionHandling()` temporarily while
+  debugging a 500 to see the real stack trace — remove before committing.
+- Speed: SQLite `:memory:` is fastest but differs from MySQL/Postgres
+  (JSON, full-text, strict types); use the production engine in CI at
+  least. Parallel testing (`php artisan test --parallel`) once the suite
+  grows; each process needs its own test database.
+
+## Factories over manual creation
+Define factories with realistic defaults (`fake()->name()`,
+`fake()->unique()->safeEmail()`), states (`unverified()`, `outOfStock()`,
+`admin()`), and relationships. In tests:
+`User::factory()->create()`, `Product::factory()->count(5)->create()`,
+`->make()` when persistence is not needed, `->for($user)` /
+`->has(Post::factory()->count(3))` for relations, `sequence()` for varied
+attributes. Factories keep tests readable and resilient to schema additions
+— a new non-nullable column is fixed in one factory, not forty tests.
+
+## What to test, per layer
+- **Models**: relationships (`belongsTo`, `hasMany` — assert type and
+  linkage), scopes (`active()`, `admin()` include/exclude correctly),
+  accessors/casts, hidden attributes not in `toArray()`/JSON, soft deletes.
+- **Feature/HTTP**: guest redirects to login, authorised happy path,
+  validation errors (`assertSessionHasErrors`), forbidden for other users'
+  resources (`assertForbidden`), redirects and flash/session state.
+- **JSON API**: status (`assertOk`, `assertCreated`, `assertUnprocessable`,
+  `assertUnauthorized`), structure (`assertJsonStructure`), fragment
+  (`assertJsonFragment`), pagination meta, error shape consistency.
+- **Sanctum auth**: register/login happy paths, wrong password → 422,
+  bearer token authenticates (`withToken($token)`), revoked/expired token
+  rejected, abilities/scopes enforced where used. `actingAs($user,
+  'sanctum')` for session-style tests vs real token issuance tests — test
+  real issuance at least once end to end.
+- **Artisan commands**: `$this->artisan('newsletter:send')
+  ->expectsOutput(...)->assertExitCode(0)`; empty-state case (no
+  subscribers) and failure exit codes.
+- **Authorization**: policies/gates per role — owner can, other user
+  cannot, admin/super-admin via `Gate::before` can; test both allow and
+  deny, on every sensitive action (view/update/delete).
+
+## Fakes over mocks for framework services
+`Http::fake()`, `Mail::fake()`, `Notification::fake()`, `Queue::fake()`,
+`Storage::fake('public')`, `Event::fake()` — assert with
+`Mail::assertSent`, `Queue::assertPushed`, `Storage::assertExists`,
+`Event::assertDispatched`, plus `assertNothingSent`/`assertNotPushed` on
+error paths. Fake at the boundary you own; mock your own service classes
+(Mockery) only where a fake does not exist, and assert behaviour, not
+internal call choreography. Details and HTTP fake sequences (success,
+gateway failure, retry-on-timeout): reference file.
+
+## Pest feature tests
+Same capabilities, functional syntax: `it('stores a product', function () {
+... })`, `beforeEach` for setup, datasets for input matrices, expectations
+(`expect($response->status())->toBe(201)`), architecture tests
+(`arch()->expect('App\Http\Controllers')->not->toUse(...)`) where useful.
+Do not mix Pest and PHPUnit styles in one file; shared helpers live in
+`tests/Pest.php`.
+
+## Coverage goals (floor, not target)
+Models 95%+, actions/services 90%+, form requests 90%+, policies 95%+,
+controllers 85%+, overall 80%+. Generate with Xdebug/PCOV:
+`vendor/bin/phpunit --coverage-clover=coverage.xml` for CI thresholds, or
+`vendor/bin/pest --coverage --min=80`. Review uncovered lines for missing
+behaviour tests; do not write assertion-free tests to move the number,
+and exclude genuinely untestable glue explicitly rather than silently.
+
+## Do / don't
+Do: factories over `create()` arrays; one logical assertion focus per test;
+descriptive names (`test_users_cannot_modify_others_products`); edge cases
+and authorization boundaries; fakes for external services;
+`RefreshDatabase` clean state; `assertDatabaseHas` / `assertSoftDeleted`
+for persistence claims.
+Don't: test Laravel internals or third-party code; make tests depend on
+each other or execution order; over-mock (boundaries only); test private
+methods (go through the public interface); couple tests to HTML structure
+(assert text/data, not markup); leave `withoutExceptionHandling()` or
+`dd()` in committed tests.
+
+## Quick reference
 | Pattern | Usage |
-|---------|-------|
-| `RefreshDatabase` | Reset database between tests |
-| `$this->actingAs($user)` | Authenticate as user |
-| `$this->withToken($token)` | Bearer token auth for APIs |
-| `Model::factory()->create()` | Create model with factory |
-| `Model::factory()->count(5)->create()` | Create multiple records |
-| `Http::fake([...])` | Mock HTTP calls |
-| `Mail::fake()` | Trap sent mail |
-| `Notification::fake()` | Trap sent notifications |
-| `Queue::fake()` | Trap queued jobs |
-| `Event::fake()` | Trap dispatched events |
-| `Storage::fake('public')` | Trap file operations |
-| `assertDatabaseHas` | Assert DB row exists |
-| `assertSoftDeleted` | Assert soft-delete |
-| `assertSessionHasErrors` | Assert validation errors |
-| `assertForbidden` | Assert 403 status |
+|---|---|
+| `RefreshDatabase` | reset DB between tests |
+| `$this->actingAs($user)` | authenticate (web guard) |
+| `$this->withToken($token)` | Sanctum bearer auth |
+| `Model::factory()->count(5)->create()` | bulk fixtures |
+| `Http::fake([...])` / `Mail::fake()` / `Queue::fake()` | trap externals |
+| `Event::fake()` / `Storage::fake('public')` / `Notification::fake()` | trap effects |
+| `assertDatabaseHas`, `assertSoftDeleted` | persistence assertions |
+| `assertSessionHasErrors`, `assertForbidden`, `assertUnauthorized` | HTTP outcomes |
 
-## Related Skills
+## Pitfalls
+Tests passing only because of leftover DB state; asserting status but not
+side effects (mail queued, row written); validation tested only for
+missing fields, not wrong types/boundaries; time-dependent tests without
+`travel()`/`Carbon::setTestNow`; file-upload tests writing to the real disk.
 
-- `laravel-patterns` — Laravel architecture, Eloquent, routing, and API patterns
-- `laravel-security` — Laravel authentication, authorization, and secure coding
-- `tdd-workflow` — The repo-wide RED -> GREEN -> REFACTOR loop
-- `backend-patterns` — General backend API and database patterns
+## Verification gate
+- [ ] New test failed for the right reason before the change
+- [ ] Allow **and** deny paths tested (guest, owner, other, admin)
+- [ ] Side effects asserted via fakes/database, not just status codes
+- [ ] Suite passes from a clean checkout; coverage thresholds met

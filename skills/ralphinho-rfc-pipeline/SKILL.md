@@ -1,68 +1,99 @@
 ---
 name: ralphinho-rfc-pipeline
-description: Split an RFC into a multi-agent execution DAG — decompose into work units with dependencies and acceptance tests, run research, plan, implement, test, and review per unit, then merge through a queue with re-based branches and final system verification. Use when a feature is too large for a single agent pass, orchestrating RFC-driven multi-agent execution, or managing merge queues across agent-built units.
-metadata:
-  origin: ECC
+description: Execute a large RFC as a DAG of independently verifiable work units across multiple agents — decompose with dependencies and acceptance tests, run research/plan/implement/test/review per unit, merge through a rebased queue with integration checks, and verify the whole system at the end. Use when a feature is too large for one agent pass or merge coordination across agent-built units is the bottleneck.
 ---
 
 # Ralphinho RFC Pipeline
 
-Inspired by [humanplane](https://github.com/humanplane) style RFC decomposition patterns and multi-unit orchestration workflows.
+One agent, one giant RFC, one enormous diff: unreviewable and
+unrecoverable when it stalls. This pipeline splits the RFC into units
+that can be built, tested, reviewed, and merged independently, with the
+dependency graph — not optimism — deciding what runs in parallel.
 
-Use this skill when a feature is too large for a single agent pass and must be split into independently verifiable work units.
+## Stage 1 — Intake
 
-## Pipeline Stages
+Read the RFC end to end. Extract: goals/non-goals, constraints,
+interfaces other units must respect, migration/compatibility needs, and
+open questions. Open questions that block decomposition go back to the
+author now; discovering them mid-merge is the expensive version.
 
-1. RFC intake
-2. DAG decomposition
-3. Unit assignment
-4. Unit implementation
-5. Unit validation
-6. Merge queue and integration
-7. Final system verification
+## Stage 2 — Decompose into a DAG
 
-## Unit Spec Template
+Each unit is a contract:
 
-Each work unit should include:
-- `id`
-- `depends_on`
-- `scope`
-- `acceptance_tests`
-- `risk_level`
-- `rollback_plan`
+```yaml
+id: U3
+depends_on: [U1]
+scope: "files/modules this unit may touch"
+deliverable: "observable behaviour or artifact"
+acceptance_tests: ["command or scenario that proves it"]
+risk: low | medium | high        # schema/auth/perf/security => high
+rollback: "how to undo this unit alone"
+```
 
-## Complexity Tiers
+Rules: a unit should be reviewable in one sitting and testable without
+its dependents. Shared-file hotspots force sequencing or an interface
+unit first. Tier the risk: isolated edits with deterministic tests (low),
+multi-file behaviour change (medium), schema/auth/performance/security
+(high — extra review, smaller units). Draw the graph; cycles mean the
+decomposition is wrong, not that agents should "coordinate".
 
-- Tier 1: isolated file edits, deterministic tests
-- Tier 2: multi-file behavior changes, moderate integration risk
-- Tier 3: schema/auth/perf/security changes
+## Stage 3 — Per-unit quality loop
 
-## Quality Pipeline per Unit
+For each unit, in dependency order (parallel only across independent
+branches): research the relevant code → short implementation plan →
+implement within scope → run acceptance tests plus the affected test
+suites → independent review pass (different agent/context than the
+author where possible) → merge-ready report: what changed, tests run
+with results, risks, rollback. A unit that grows beyond its scope gets
+split, not stretched.
 
-1. research
-2. implementation plan
-3. implementation
-4. tests
-5. review
-6. merge-ready report
+## Stage 4 — Merge queue
 
-## Merge Queue Rules
+- Merge in dependency order onto the integration branch; rebase each unit
+  branch on the latest integration state before merging.
+- Re-run integration tests after every queued merge — unit-green plus
+  unit-green does not imply combined-green.
+- Never merge a unit with failing dependencies, failing acceptance tests,
+  or unresolved review blockers. Conflicts are resolved by the unit owner
+  with the graph in view, not by whichever agent arrives first.
+- High-risk units merge one at a time with a human checkpoint if the
+  project requires it.
 
-- Never merge a unit with unresolved dependency failures.
-- Always rebase unit branches on latest integration branch.
-- Re-run integration tests after each queued merge.
+## Stage 5 — Final system verification
+
+Whole-RFC acceptance: end-to-end scenarios from the RFC, migration/
+rollback rehearsal where relevant, performance/security checks the RFC
+promised, docs updated. Produce the execution log: units, order, test
+evidence, integration risks remaining, and anything descoped with reason.
 
 ## Recovery
 
-If a unit stalls:
-- evict from active queue
-- snapshot findings
-- regenerate narrowed unit scope
-- retry with updated constraints
+A stalled unit (no progress, repeated test failures, scope explosion):
+evict it from the active queue so dependents re-plan, snapshot findings
+so the next attempt starts from knowledge, regenerate a narrower unit,
+retry with updated constraints. Two stalls on the same unit means the
+decomposition or the RFC assumption is wrong — escalate that insight
+instead of retrying harder.
 
-## Outputs
+## Example
 
-- RFC execution log
-- unit scorecards
-- dependency graph snapshot
-- integration risk summary
+RFC "add team billing": U1 schema+migration (high, no deps) → U2 billing
+service behind interface (deps U1) and U3 admin UI against a stub (deps
+U1) in parallel → U4 wire UI to service + e2e (deps U2, U3) → U5 backfill
+job with dry-run (deps U2). Each merges with integration tests; U1 and U5
+carry explicit rollback plans.
+
+## Pitfalls
+
+- Units defined by file lists instead of deliverables with tests.
+- Parallel units editing the same hotspot "carefully".
+- Acceptance tests that are vibes ("works correctly") instead of commands.
+- Merging everything at the end in one integration big-bang.
+
+## Verification gate
+
+- [ ] DAG acyclic; every unit has scope, acceptance tests, risk, rollback.
+- [ ] Per-unit reports show tests actually run, review completed.
+- [ ] Integration tests green after each merge; final RFC-level
+      verification done and logged.

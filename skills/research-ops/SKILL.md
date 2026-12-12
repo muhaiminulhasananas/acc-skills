@@ -1,113 +1,46 @@
 ---
 name: research-ops
-description: Evidence-first current-state research workflow for ECC. Use when the user wants fresh facts, comparisons, enrichment, or a recommendation built from current public evidence and any supplied local context.
-metadata:
-  origin: ECC
+description: Evidence-first research for current-state questions — fresh facts, comparisons, vendor/product enrichment, and recommendations grounded in up-to-date public sources plus supplied local context, with explicit evidence boundaries. Use when the answer depends on how things are now, not on training data.
 ---
 
 # Research Ops
 
-Use this when the user asks to research something current, compare options, enrich people or companies, or turn repeated lookups into a monitored workflow.
+## Start from what is already known
+Read supplied files, links, and prior context before searching. Restate the decision the research must support; research without a decision becomes a pile of facts. Note what is already established so effort goes to the gaps.
 
-This is the operator wrapper around the repo's research stack. It is not a replacement for `deep-research`, `exa-search`, or `market-research`; it tells you when and how to use them together.
+## Classify the ask
+- **Fact lookup** — one verifiable current fact (price, version, date, availability).
+- **Comparison** — options against criteria the user cares about; elicit or state criteria before gathering.
+- **Enrichment** — fill known fields for known entities.
+- **Recommendation** — comparison plus a defended choice and its conditions.
+The class sets the evidence bar: a recommendation needs primary sources for load-bearing claims; a lookup needs one authoritative source, checked for date.
 
-## Skill Stack
+## Evidence path (lightest first, escalate only as needed)
+1. Primary/official sources: vendor docs, pricing pages, filings, standards, release notes.
+2. Reputable secondary: established publications, analyst or benchmark reports with methodology.
+3. Community signals (forums, issues, reviews) for lived experience — labeled as such, never as fact.
+Check publication/update dates on everything; a two-year-old pricing page is a historical document. Prefer sources you can cite with a URL and access date.
 
-Pull these ECC-native skills into the workflow when relevant:
+## Working rules
+- Separate **found**, **inferred**, and **unknown** in notes and in the report. Never launder an inference into a fact by repetition.
+- When sources conflict, report the conflict and which source is more authoritative/recent — do not average them silently.
+- Numbers need units, dates, and conditions (plan tier, region, currency). "Starts at $X" without conditions is marketing, not evidence.
+- Do not fabricate citations, quotes, or statistics; if a claim cannot be sourced, say so and downgrade it.
+- Respect access boundaries: no paywall circumvention, no scraping against terms, no personal data aggregation about private individuals.
 
-- `exa-search` for fast current-web discovery
-- `deep-research` for multi-source synthesis with citations
-- `market-research` when the end result should be a recommendation or ranked decision
-- `lead-intelligence` when the task is people/company targeting instead of generic research
-- `knowledge-ops` when the result should be stored in durable context afterward
+## Report shape
+Answer first (the fact / the comparison table / the recommendation with conditions). Then evidence: key claims with citations and dates. Then boundaries: what was not checked, what is stale, what would change the conclusion. Keep the trail reproducible — queries or source list sufficient for someone else to re-walk it.
 
-## When to Use
-
-- user says "research", "look up", "compare", "who should I talk to", or "what's the latest"
-- the answer depends on current public information
-- the user already supplied evidence and wants it factored into a fresh recommendation
-- the task may be recurring enough that it should become a monitor instead of a one-off lookup
-
-## Guardrails
-
-- do not answer current questions from stale memory when fresh search is cheap
-- separate:
-  - sourced fact
-  - user-provided evidence
-  - inference
-  - recommendation
-- do not spin up a heavyweight research pass if the answer is already in local code or docs
-
-## Workflow
-
-### 1. Start from what the user already gave you
-
-Normalize any supplied material into:
-
-- already-evidenced facts
-- needs verification
-- open questions
-
-Do not restart the analysis from zero if the user already built part of the model.
-
-### 2. Classify the ask
-
-Choose the right lane before searching:
-
-- quick factual answer
-- comparison or decision memo
-- lead/enrichment pass
-- recurring monitoring candidate
-
-### 3. Take the lightest useful evidence path first
-
-- use `exa-search` for fast discovery
-- escalate to `deep-research` when synthesis or multiple sources matter
-- use `market-research` when the outcome should end in a recommendation
-- hand off to `lead-intelligence` when the real ask is target ranking or warm-path discovery
-
-### 4. Report with explicit evidence boundaries
-
-For important claims, say whether they are:
-
-- sourced facts
-- user-supplied context
-- inference
-- recommendation
-
-Freshness-sensitive answers should include concrete dates.
-
-### 5. Decide whether the task should stay manual
-
-If the user is likely to ask the same research question repeatedly, say so explicitly and recommend a monitoring or workflow layer instead of repeating the same manual search forever.
-
-## Output Format
-
-```text
-QUESTION TYPE
-- factual / comparison / enrichment / monitoring
-
-EVIDENCE
-- sourced facts
-- user-provided context
-
-INFERENCE
-- what follows from the evidence
-
-RECOMMENDATION
-- answer or next move
-- whether this should become a monitor
-```
+## Decide whether to systematize
+One-off question → answer it. Recurring need (weekly competitor check, price watch) → propose a repeatable checklist or scheduled run with fixed sources and diff reporting, and get approval before automating.
 
 ## Pitfalls
+- Answering a current-state question from memory because it "sounds right."
+- Citing a search snippet instead of opening the source.
+- Cherry-picking sources that support the expected answer.
+- Burying uncertainty in footnotes while the headline sounds certain.
 
-- do not mix inference into sourced facts without labeling it
-- do not ignore user-provided evidence
-- do not use a heavy research lane for a question local repo context can answer
-- do not give freshness-sensitive answers without dates
-
-## Verification
-
-- important claims are labeled by evidence type
-- freshness-sensitive outputs include dates
-- the final recommendation matches the actual research mode used
+## Verification gate
+- Every load-bearing claim has a dated, opened source behind it.
+- Conflicts and unknowns are visible in the report, not smoothed over.
+- A reader can reproduce the search from the recorded sources/queries.

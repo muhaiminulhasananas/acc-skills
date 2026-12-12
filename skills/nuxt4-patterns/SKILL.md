@@ -1,101 +1,119 @@
 ---
 name: nuxt4-patterns
-description: Nuxt 4 app patterns for hydration safety, performance, route rules, lazy loading, and SSR-safe data fetching with useFetch and useAsyncData. Use when building or reviewing a Nuxt 4 app, or debugging hydration mismatches and SSR-safe data fetching.
-metadata:
-  origin: ECC
+description: Build and debug Nuxt 4 apps — hydration-safe first renders, SSR-correct data fetching with useFetch/useAsyncData versus $fetch, per-route rendering and caching via routeRules, lazy loading and lazy hydration, and payload trimming. Use when a Nuxt app has hydration mismatches, double-fetching, wrong rendering mode per route, or heavy payloads.
 ---
 
-# Nuxt 4 Patterns
+# Nuxt 4: render deterministically, fetch once, cache per route
 
-Use when building or debugging Nuxt 4 apps with SSR, hybrid rendering, route rules, or page-level data fetching.
+Most Nuxt bugs are really SSR-boundary bugs: something differed between the
+server render and the client's first render, or data was fetched in a way
+that bypassed the payload and fetched twice. Keep those two boundaries clean
+and the rest is tuning.
 
-## When to Activate
+## Hydration: the first client render must match the server's
 
-- Hydration mismatches between server HTML and client state
-- Route-level rendering decisions such as prerender, SWR, ISR, or client-only sections
-- Performance work around lazy loading, lazy hydration, or payload size
-- Page or component data fetching with `useFetch`, `useAsyncData`, or `$fetch`
-- Nuxt routing issues tied to route params, middleware, or SSR/client differences
+Anything non-deterministic or browser-only in SSR-rendered markup breaks this:
+`Date.now()`, `Math.random()`, `window`/`localStorage` reads, locale-dependent
+formatting that differs server vs client, and markup driven by the URL
+fragment (`route.fullPath` — fragments never reach the server). Fixes, in
+order of preference:
 
-## Hydration Safety
+1. Make it deterministic (compute on the server, pass via payload/state).
+2. Defer it to `onMounted()` and render a stable placeholder first.
+3. Isolate it in `<ClientOnly>` or a `.client.vue` component.
+4. `ssr: false` for a route only when the whole route is genuinely
+   browser-only (dashboards behind auth are the usual case) — never as a
+   blanket cure for a mismatch you have not located, since it trades away
+   SEO and first paint.
 
-- Keep the first render deterministic. Do not put `Date.now()`, `Math.random()`, browser-only APIs, or storage reads directly into SSR-rendered template state.
-- Move browser-only logic behind `onMounted()`, `import.meta.client`, `ClientOnly`, or a `.client.vue` component when the server cannot produce the same markup.
-- Use Nuxt's `useRoute()` composable, not the one from `vue-router`.
-- Do not use `route.fullPath` to drive SSR-rendered markup. URL fragments are client-only, which can create hydration mismatches.
-- Treat `ssr: false` as an escape hatch for truly browser-only areas, not a default fix for mismatches.
+Use Nuxt's `useRoute()` composable, not vue-router's, so server and client
+agree on route state.
 
-## Data Fetching
+## Data fetching: pick by who triggers it
 
-- Prefer `await useFetch()` for SSR-safe API reads in pages and components. It forwards server-fetched data into the Nuxt payload and avoids a second fetch on hydration.
-- Use `useAsyncData()` when the fetcher is not a simple `$fetch()` call, when you need a custom key, or when you are composing multiple async sources.
-- Give `useAsyncData()` a stable key for cache reuse and predictable refresh behavior.
-- Keep `useAsyncData()` handlers side-effect free. They can run during SSR and hydration.
-- Use `$fetch()` for user-triggered writes or client-only actions, not top-level page data that should be hydrated from SSR.
-- Use `lazy: true`, `useLazyFetch()`, or `useLazyAsyncData()` for non-critical data that should not block navigation. Handle `status === 'pending'` in the UI.
-- Use `server: false` only for data that is not needed for SEO or the first paint.
-- Trim payload size with `pick` and prefer shallower payloads when deep reactivity is unnecessary.
+- **Page/component data needed for first paint:** `await useFetch(url)` —
+  runs on the server, serializes into the payload, and hydrates without a
+  second request. Use `pick` to trim fields you do not render; payload size
+  is page weight.
+- **Composed or non-`$fetch` sources:** `useAsyncData(key, handler)` with a
+  stable, meaningful key (derived from route params) so caching and refresh
+  behave predictably. Handlers must be side-effect free — they may run on
+  server and again on client.
+- **User-triggered actions and writes:** `$fetch` in the event handler. Using
+  top-level `$fetch` for page data is the classic double-fetch / empty-first-
+  paint bug.
+- **Non-critical data:** `lazy: true` / `useLazyFetch`, with real pending UI
+  (`status === 'pending'`), so navigation is not blocked. `server: false`
+  only for data irrelevant to SEO and first paint.
 
 ```ts
 const route = useRoute()
-
-const { data: article, status, error, refresh } = await useAsyncData(
+const { data: article, status, error } = await useAsyncData(
   () => `article:${route.params.slug}`,
   () => $fetch(`/api/articles/${route.params.slug}`),
 )
-
-const { data: comments } = await useFetch(`/api/articles/${route.params.slug}/comments`, {
-  lazy: true,
-  server: false,
-})
+const { data: comments } = await useFetch(
+  () => `/api/articles/${route.params.slug}/comments`,
+  { lazy: true, server: false },
+)
 ```
 
-## Route Rules
+Always render the `error` state deliberately; an unhandled fetch error that
+leaves a blank section is worse than an honest message with a retry
+(`refresh()`).
 
-Prefer `routeRules` in `nuxt.config.ts` for rendering and caching strategy:
+## Route rules: strategy per route group
+
+Rendering/caching is not one global choice. In `nuxt.config.ts`:
 
 ```ts
 export default defineNuxtConfig({
   routeRules: {
-    '/': { prerender: true },
-    '/products/**': { swr: 3600 },
-    '/blog/**': { isr: true },
-    '/admin/**': { ssr: false },
-    '/api/**': { cache: { maxAge: 60 * 60 } },
+    '/': { prerender: true },          // marketing: static at build
+    '/products/**': { swr: 3600 },     // catalog: cached, revalidate behind
+    '/blog/**': { isr: true },         // content: regenerate incrementally
+    '/admin/**': { ssr: false },       // app shell: client-rendered
+    '/api/**': { cache: { maxAge: 3600 } },
   },
 })
 ```
 
-- `prerender`: static HTML at build time
-- `swr`: serve cached content and revalidate in the background
-- `isr`: incremental static regeneration on supported platforms
-- `ssr: false`: client-rendered route
-- `cache` or `redirect`: Nitro-level response behavior
+Match the rule to freshness and personalization: anything per-user must not
+sit behind a shared cache rule, and SWR/ISR semantics depend on the hosting
+platform — verify behavior on the actual deployment target, not just locally.
 
-Pick route rules per route group, not globally. Marketing pages, catalogs, dashboards, and APIs usually need different strategies.
+## Performance: split at route boundaries first
 
-## Lazy Loading and Performance
+Nuxt already code-splits by route; keep routes meaningful before micro-
+splitting components. Then: `Lazy`-prefixed components for heavy below-the-
+fold UI, gated with `v-if` so the chunk loads only when needed; lazy
+hydration (`hydrate-on-visible` / idle strategies) for interactive islands
+that are not immediately used — noting that passing new props to a lazily
+hydrated component triggers hydration immediately, and lazy hydration applies
+to single-file components. Use `NuxtLink` for internal navigation so prefetch
+of route chunks and payloads works.
 
-- Nuxt already code-splits pages by route. Keep route boundaries meaningful before micro-optimizing component splits.
-- Use the `Lazy` prefix to dynamically import non-critical components.
-- Conditionally render lazy components with `v-if` so the chunk is not loaded until the UI actually needs it.
-- Use lazy hydration for below-the-fold or non-critical interactive UI.
+## Debugging a hydration mismatch
 
-```vue
-<template>
-  <LazyRecommendations v-if="showRecommendations" />
-  <LazyProductGallery hydrate-on-visible />
-</template>
-```
+Reproduce with the exact route and data, read the console warning's component
+path, and diff server HTML against first client render around that node.
+Usual culprits: dates/times, random ids, browser APIs, fragment-driven state,
+invalid HTML nesting that the browser "repairs" differently than the server
+emitted (e.g. `<div>` inside `<p>`). Fix the cause at that node; do not paper
+over with `ssr: false` on the page.
 
-- For custom strategies, use `defineLazyHydrationComponent()` with a visibility or idle strategy.
-- Nuxt lazy hydration works on single-file components. Passing new props to a lazily hydrated component will trigger hydration immediately.
-- Use `NuxtLink` for internal navigation so Nuxt can prefetch route components and generated payloads.
+## Verification gate
 
-## Review Checklist
+Hard-refresh the route: no hydration warnings, one network fetch for page
+data (not two), payload contains only rendered fields, route rule behavior
+confirmed (cache headers / prerendered output) on the target platform, and
+lazy sections show pending UI rather than layout collapse.
 
-- First SSR render and hydrated client render produce the same markup
-- Page data uses `useFetch` or `useAsyncData`, not top-level `$fetch`
-- Non-critical data is lazy and has explicit loading UI
-- Route rules match the page's SEO and freshness requirements
-- Heavy interactive islands are lazy-loaded or lazily hydrated
+## Pitfalls
+
+- Top-level `$fetch` for SSR data.
+- Unstable `useAsyncData` keys causing refetch storms or stale cross-page data.
+- Shared-cache route rules over personalized content.
+- `ClientOnly` wrapped around half the page to silence one mismatch.
+- Formatting dates with the runtime's locale on both sides and expecting
+  identical strings.

@@ -1,226 +1,190 @@
 #!/usr/bin/env node
+// Build a DRAFT master agreement from a template + JSON spec.
+// Usage: node build-agreement.js <template.md> <spec.json> <out_dir>
+//          [--markdown-only | --require-docx]
+// Default requires pandoc to produce a nonempty DOCX (exit 1 if it cannot).
+// --markdown-only explicitly skips DOCX. Unknown/duplicate/conflicting
+// flags exit 2. Output is always a DRAFT.
+// Dependency-free; Node >= 18. Output is always labelled DRAFT.
 'use strict';
-
-/**
- * Build a counterparty master agreement from a template and a JSON spec.
- *
- * Usage: node build-agreement.js <template.md> <spec.json> <out_dir> [--require-docx | --markdown-only]
- *
- * Writes draft Markdown and requires matching DOCX unless --markdown-only is explicit.
- * No Node dependencies. DOCX conversion requires installed pandoc. Node >= 18.
- */
-
 const fs = require('fs');
-const path = require('path');
 const { spawnSync } = require('child_process');
-
-const DRAFT_NOTICE = '**DRAFT: For review only. Not an execution copy or authorization to send.**';
-const CONVERTER_OPTIONS = { encoding: 'utf8', timeout: 10000, maxBuffer: 1024 * 1024 };
+const path = require('path');
 
 const BLANK = '______________________________';
-const EMPTY_SCHEDULE_ROW = '| | | *(no entries at signing)* | | | |';
-
-const ROLE_CLAUSES = {
+// Illustrative placeholder wording only — replace with counsel-approved clauses.
+const ROLES = {
   buyer: {
-    title: 'REFERRAL FEE',
-    role: '{cp} appoints Us on a non-exclusive basis to source and introduce counterparties for {cp}\'s requirements, and {cp} pays Us the fee in Section 3 on each Transaction with a Protected Counterparty.',
-    fee: '{cp} pays Us a referral fee on each Transaction between {cp} (or its affiliates) and a Protected Counterparty introduced by Us.',
+    FEE_TITLE: 'REFERRAL FEE',
+    ROLE_CLAUSE: '{{CP_SHORT}} appoints Us, non-exclusively, to introduce counterparties; {{CP_SHORT}} pays the fee in Section 3 on Transactions with Protected Counterparties.',
+    FEE_CLAUSE: '{{CP_SHORT}} pays Us a referral fee on each Transaction with a Protected Counterparty introduced by Us.',
   },
   supplier: {
-    title: 'SOURCING FEE',
-    role: '{cp} offers capacity to Us and to buyers We introduce, and pays Us the fee in Section 3 on each Transaction with a Protected Counterparty; where We elect to buy as principal for an entry, We contract directly with {cp} on the terms stated on Schedule A.',
-    fee: '{cp} pays Us a sourcing fee on each Transaction between {cp} (or its affiliates) and a Protected Counterparty introduced by Us.',
+    FEE_TITLE: 'SOURCING FEE',
+    ROLE_CLAUSE: '{{CP_SHORT}} offers capacity to Us and to buyers We introduce, and pays the fee in Section 3 on Transactions with Protected Counterparties.',
+    FEE_CLAUSE: '{{CP_SHORT}} pays Us a sourcing fee on each Transaction with a Protected Counterparty introduced by Us.',
   },
   mutual: {
-    title: 'REFERRAL AND SOURCING FEE',
-    role: 'Each Party may introduce the other to counterparties. The Party that closes a Transaction with a Protected Counterparty introduced by the other pays the fee in Section 3; where We supply {cp} as principal, Our economics are in Our price and no fee is payable on that entry.',
-    fee: 'The Party that closes a Transaction with a Protected Counterparty first introduced by the other Party pays the introducing Party the fee below.',
+    FEE_TITLE: 'REFERRAL AND SOURCING FEE',
+    ROLE_CLAUSE: 'Each Party may introduce the other to counterparties; the Party that closes a Transaction with the other\'s Protected Counterparty pays the fee in Section 3.',
+    FEE_CLAUSE: 'The closing Party pays the introducing Party the fee below on each Transaction with a Protected Counterparty.',
   },
 };
 
-function defaultDate(now = new Date()) {
-  return now.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+function fail(msg) { console.error('error: ' + msg); process.exit(1); }
+
+function escapeCell(value) {
+  return String(value)
+    .replace(/\r\n|\r|\n/g, ' ')
+    .replace(/\\/g, '\\\\')
+    .replace(/\|/g, '\\|')
+    .replace(/`/g, '\\`')
+    .replace(/</g, '&lt;');
 }
 
-function encodeScheduleCell(cell) {
-  const entity = character => `&#${character.codePointAt(0)};`;
-  // Entities keep data out of Markdown/HTML syntax, including smart punctuation.
-  // Preserve single internal spaces and ordinary dates/example text as written.
-  return String(cell).replace(/\r\n|\r|\n/g, ' ')
-    .replace(/[\\|`*_{}[\]<>!&#~^$'"@]/g, entity)
-    .replace(/-{2,}|\.{3,}/g, run => [...run].map(entity).join(''))
-    .replace(/^ +| +$| {2,}|[^\S ]/gu, run => [...run].map(entity).join(''));
-}
-
-function renderScheduleRows(rows) {
-  if (rows === undefined) {
-    return EMPTY_SCHEDULE_ROW;
+function scheduleRows(schedule) {
+  if (schedule === undefined || (Array.isArray(schedule) && schedule.length === 0)) {
+    return '| | | *(no entries yet)* | | | |';
   }
-  if (!Array.isArray(rows)) {
-    throw new Error('spec.schedule must be an array of six-cell rows');
-  }
-  if (rows.length === 0) return EMPTY_SCHEDULE_ROW;
-  return Array.from(rows, (row, rowIndex) => {
-    if (!Object.hasOwn(rows, rowIndex) || !Array.isArray(row) || row.length !== 6) {
-      throw new Error(`spec.schedule[${rowIndex}] must be a dense six-cell array`);
-    }
-    const cells = Array.from(row, (cell, cellIndex) => {
-      if (!Object.hasOwn(row, cellIndex) ||
-          !((typeof cell === 'string' && !/\p{Surrogate}/u.test(cell)) ||
-            (typeof cell === 'number' && Number.isFinite(cell)))) {
-        throw new Error(`spec.schedule[${rowIndex}][${cellIndex}] must be valid Unicode text or a finite number`);
+  if (!Array.isArray(schedule)) fail('spec.schedule must be an array of six-cell rows');
+  return schedule.map((row, i) => {
+    if (!Array.isArray(row) || row.length !== 6) fail(`spec.schedule[${i}] must have exactly 6 cells`);
+    const cells = row.map((cell, j) => {
+      if (typeof cell !== 'string' && !(typeof cell === 'number' && Number.isFinite(cell))) {
+        fail(`spec.schedule[${i}][${j}] must be text or a finite number`);
       }
-      return encodeScheduleCell(cell);
+      return escapeCell(cell);
     });
-    return `| ${cells.join(' | ')} |`;
+    return '| ' + cells.join(' | ') + ' |';
   }).join('\n');
 }
 
-function buildValues(spec, now) {
-  if (!spec || typeof spec !== 'object') {
-    throw new Error('spec must be an object');
+
+const RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i;
+function validateFileName(name) {
+  if (!name || typeof name !== 'string') fail('spec.file is required (string)');
+  if (/[/\\]/.test(name) || /^[a-zA-Z]:/.test(name) || name.startsWith('\\\\') ||
+      /[\u0000-\u001f<>:"|?*]/.test(name) || /[. ]$/.test(name) || RESERVED.test(name)) {
+    fail('spec.file must be a nonempty portable filename without directory components');
   }
-  for (const key of ['file', 'short', 'role']) {
-    if (typeof spec[key] !== 'string' || spec[key].trim() === '') {
-      throw new Error(`spec.${key} is required`);
+}
+function hasUnpairedSurrogate(text) {
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    if (c >= 0xd800 && c <= 0xdbff) {
+      const n = text.charCodeAt(i + 1);
+      if (!(n >= 0xdc00 && n <= 0xdfff)) return true;
+      i++;
+    } else if (c >= 0xdc00 && c <= 0xdfff) return true;
+  }
+  return false;
+}
+function validateSchedule(schedule) {
+  if (schedule === undefined) return;
+  if (!Array.isArray(schedule)) fail('spec.schedule must be an array of six-cell rows');
+  schedule.forEach((row, i) => {
+    if (!Array.isArray(row) || row.length !== 6 || !(5 in row)) {
+      fail(`spec.schedule[${i}] must be a dense array of exactly 6 cells`);
     }
-  }
-  // Reject path syntax on every host, including Windows paths supplied on POSIX.
-  if (/[<>:"/\\|?*\p{Cc}]/u.test(spec.file) ||
-      /[. ]$/.test(spec.file) ||
-      /^(con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)/i.test(spec.file)) {
-    throw new Error('spec.file must be a portable filename without path components or control characters');
-  }
-  const clauses = ROLE_CLAUSES[spec.role];
-  if (!clauses) {
-    throw new Error(`unknown role "${spec.role}"; expected one of ${Object.keys(ROLE_CLAUSES).join(', ')}`);
-  }
-  const cp = spec.short;
-  const fill = text => text.split('{cp}').join(cp);
-  const supplement = typeof spec.supplement === 'string' && spec.supplement.trim() ? `${spec.supplement.trim()}; ` : '';
-
-  return {
-    FEE_TITLE: clauses.title,
-    CP_SHORT: cp,
-    DATE: spec.date || defaultDate(now),
-    CP_LEGAL: spec.legal || BLANK,
-    CP_JURIS: spec.juris || BLANK,
-    CP_ADDR: spec.addr || BLANK,
-    ROLE_CLAUSE: fill(clauses.role),
-    FEE_CLAUSE: fill(clauses.fee),
-    SCHEDULE_ROWS: renderScheduleRows(spec.schedule),
-    SUPPLEMENT_CLAUSE: supplement,
-    CP_SIGBLOCK: (spec.legal || cp).toUpperCase(),
-    CP_SIGNER: spec.signer || BLANK,
-    CP_TITLE: spec.title || BLANK,
-    CP_EMAIL: spec.email || BLANK,
-  };
+    row.forEach((cell, j) => {
+      const ok = (typeof cell === 'string' && !hasUnpairedSurrogate(cell)) ||
+        (typeof cell === 'number' && Number.isFinite(cell));
+      if (!ok) fail(`spec.schedule[${i}][${j}] must be valid Unicode text or a finite number`);
+    });
+  });
 }
-
-function render(template, spec, now) {
-  const values = buildValues(spec, now);
-  let output = template;
-  for (const [key, value] of Object.entries(values)) {
-    output = output.split(`{{${key}}}`).join(value);
-  }
-  const leftover = output.match(/\{\{[A-Z_]+\}\}/g);
-  if (leftover) {
-    throw new Error(`template has unfilled placeholders: ${[...new Set(leftover)].join(', ')}`);
-  }
-  return `${DRAFT_NOTICE}\n\n${output}`;
-}
-
+const CONVERTER = { encoding: 'utf8', timeout: 10000, maxBuffer: 1024 * 1024 };
 function pandocAvailable() {
-  const probe = spawnSync('pandoc', ['--version'], CONVERTER_OPTIONS);
+  const probe = spawnSync('pandoc', ['--version'], CONVERTER);
   return !probe.error && probe.status === 0;
 }
-
-function outputPaths(outDir, file) {
-  const root = path.resolve(outDir);
-  const destinations = ['md', 'docx'].map(extension => path.resolve(root, `${file} MASTER.${extension}`));
-  for (const destination of destinations) {
-    if (path.dirname(destination) !== root) {
-      throw new Error('spec.file must keep generated files directly inside the output directory');
-    }
-    // lstat also detects dangling links. Check BOTH outputs before the first write,
-    // even when conversion is disabled. The caller must control this directory;
-    // these checks do not isolate concurrent hostile filesystem changes.
-    let stat;
-    try {
-      stat = fs.lstatSync(destination);
-    } catch (error) {
-      if (error.code !== 'ENOENT') throw error;
-    }
-    if (stat?.isSymbolicLink()) {
-      throw new Error('output destination must not be a symlink');
-    }
-  }
-  return { root, mdPath: destinations[0], docxPath: destinations[1] };
-}
-
 function build(templatePath, specPath, outDir, options = {}) {
   const template = fs.readFileSync(templatePath, 'utf8');
   const spec = JSON.parse(fs.readFileSync(specPath, 'utf8'));
-  const markdown = render(template, spec, options.now);
-  const { root, mdPath, docxPath } = outputPaths(outDir, spec.file);
-  fs.mkdirSync(root, { recursive: true });
-  fs.writeFileSync(mdPath, markdown, 'utf8');
+  for (const key of ['short', 'role']) {
+    if (!spec[key] || typeof spec[key] !== 'string') fail(`spec.${key} is required (string)`);
+  }
+  validateFileName(spec.file);
+  validateSchedule(spec.schedule);
+  const role = ROLES[spec.role];
+  if (!role) fail(`unknown role "${spec.role}" (expected: ${Object.keys(ROLES).join(', ')})`);
+  const supplement = spec.supplement ? `${spec.supplement}; ` : '';
+  const values = {
+    DATE: spec.date || new Date().toLocaleDateString('en-GB',
+      { day: 'numeric', month: 'long', year: 'numeric' }),
+    CP_SHORT: spec.short,
+    CP_LEGAL: spec.legal || BLANK,
+    CP_JURIS: spec.juris || spec.jurisdiction || BLANK,
+    CP_JURISDICTION: spec.jurisdiction || spec.juris || BLANK,
+    CP_ADDR: spec.addr || spec.address || BLANK,
+    CP_ADDRESS: spec.address || spec.addr || BLANK,
+    CP_SIGBLOCK: spec.legal || BLANK,
+    CP_SIGNER: spec.signer || BLANK,
+    CP_TITLE: spec.title || BLANK,
+    CP_EMAIL: spec.email || BLANK,
+    SUPPLEMENT_CLAUSE: supplement,
+    SCHEDULE_ROWS: scheduleRows(spec.schedule),
+    ...role,
+  };
+  let out = template.replace(/\{\{([A-Z_]+)\}\}/g, (match, name) => {
+    if (!(name in values)) fail(`template placeholder {{${name}}} has no value in spec/roles`);
+    return values[name];
+  });
+  out = out.replace(/\{\{CP_SHORT\}\}/g, spec.short);
+  const leftover = out.match(/\{\{[A-Z_]+\}\}/);
+  if (leftover) fail(`unfilled placeholder remains: ${leftover[0]}`);
 
-  // Generated DOCX is replaceable output. Never leave a stale or partial copy
-  // beside a newly built Markdown draft, including explicit Markdown-only builds.
-  fs.rmSync(docxPath, { force: true });
+  const resolvedOut = path.resolve(outDir);
+  fs.mkdirSync(resolvedOut, { recursive: true });
+  const mdPath = path.join(resolvedOut, `${spec.file} MASTER.md`);
+  const docxPath = path.join(resolvedOut, `${spec.file} MASTER.docx`);
+  for (const dest of [mdPath, docxPath]) {
+    if (path.dirname(dest) !== resolvedOut) fail('output path escapes out_dir');
+    try {
+      if (fs.lstatSync(dest).isSymbolicLink()) fail('refusing to write through a symlink');
+    } catch (e) { if (e.code !== 'ENOENT') throw e; }
+  }
   const result = { markdown: mdPath, docx: null, docxSkipped: false, documentStatus: 'draft' };
+  // Remove stale DOCX first so it can never masquerade as current output.
+  try { fs.unlinkSync(docxPath); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+  const draft = '**DRAFT — for review only. Not an execution copy; not legal advice.**\n\n' + out;
+  fs.writeFileSync(mdPath, draft, 'utf8');
   if (options.markdownOnly === true) {
     result.docxSkipped = true;
     return result;
   }
   const canConvert = options.pandoc === undefined ? pandocAvailable() : options.pandoc;
   if (!canConvert) {
-    throw new Error('DOCX required: pandoc unavailable; use --markdown-only for an explicit Markdown-only draft');
+    fail('DOCX required: pandoc unavailable; use --markdown-only for an explicit Markdown-only draft');
   }
-  try {
-    const converted = spawnSync('pandoc', [mdPath, '-o', docxPath], CONVERTER_OPTIONS);
-    if (converted.error || converted.status !== 0) {
-      throw new Error('pandoc conversion failed; DOCX unavailable');
-    }
-    const artifact = fs.lstatSync(docxPath);
-    if (!artifact.isFile() || artifact.size === 0) {
-      throw new Error('pandoc did not produce a nonempty regular DOCX artifact');
-    }
-  } catch (error) {
-    fs.rmSync(docxPath, { force: true });
-    if (error.code === 'ENOENT') throw new Error('pandoc did not produce a DOCX artifact');
-    throw error;
+  const converted = spawnSync('pandoc', [mdPath, '-o', docxPath], CONVERTER);
+  if (converted.error || converted.status !== 0) {
+    try { fs.unlinkSync(docxPath); } catch { /* partial output cleanup */ }
+    fail('pandoc conversion failed; DOCX unavailable');
+  }
+  let stat;
+  try { stat = fs.lstatSync(docxPath); } catch { fail('pandoc did not produce a DOCX artifact'); }
+  if (!stat.isFile() || stat.size === 0) {
+    try { fs.unlinkSync(docxPath); } catch { /* cleanup */ }
+    fail('pandoc did not produce a nonempty regular DOCX artifact');
   }
   result.docx = docxPath;
   return result;
 }
-
 function main(argv) {
-  const [templatePath, specPath, outDir, ...flags] = argv;
-  if (!templatePath || !specPath || !outDir ||
-      flags.some(flag => !['--require-docx', '--markdown-only'].includes(flag)) ||
-      flags.length > 1) {
-    console.error('usage: build-agreement.js <template.md> <spec.json> <out_dir> [--require-docx | --markdown-only]');
-    return 2;
+  const flags = argv.filter(a => a.startsWith('--'));
+  const positional = argv.filter(a => !a.startsWith('--'));
+  const known = ['--markdown-only', '--require-docx'];
+  if (flags.some(f => !known.includes(f)) ||
+      new Set(flags).size !== flags.length ||
+      (flags.includes('--markdown-only') && flags.includes('--require-docx')) ||
+      positional.length !== 3) {
+    console.error('usage: node build-agreement.js <template.md> <spec.json> <out_dir> [--markdown-only|--require-docx]');
+    process.exit(2);
   }
-  try {
-    const result = build(templatePath, specPath, outDir, { markdownOnly: flags.includes('--markdown-only') });
-    console.log(`wrote ${result.documentStatus} ${result.markdown}`);
-    if (result.docxSkipped) {
-      console.log('docx skipped: explicit Markdown-only draft; no e-sign input produced');
-    } else {
-      console.log(`wrote ${result.documentStatus} ${result.docx}`);
-    }
-    return 0;
-  } catch (error) {
-    console.error(`build-agreement: ${error.message}`);
-    return 1;
-  }
+  const result = build(positional[0], positional[1], positional[2],
+    { markdownOnly: flags.includes('--markdown-only') });
+  console.log(JSON.stringify(result));
 }
-
-if (require.main === module) {
-  process.exit(main(process.argv.slice(2)));
-}
-
-module.exports = { ROLE_CLAUSES, EMPTY_SCHEDULE_ROW, BLANK, buildValues, render, renderScheduleRows, build, main };
+if (require.main === module) main(process.argv.slice(2));
+module.exports = { build, validateFileName, validateSchedule };

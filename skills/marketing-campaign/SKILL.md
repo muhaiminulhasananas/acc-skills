@@ -1,114 +1,67 @@
 ---
 name: marketing-campaign
-description: End-to-end marketing campaign planning and execution. Covers audience research, positioning, campaign angle definition, landing page copy, email sequences, social posts, ad copy, short-form video scripts, and content calendars. Use as the orchestration layer for multi-channel product launches. Use when planning or executing a multi-channel product launch, or producing landing page, email, social, or ad copy.
-metadata:
-  origin: ECC
+description: Plan and produce a multi-channel launch campaign from one brief — audience research, positioning and angle, then landing page, email sequence, social, short-form video scripts, ad variants, and a content calendar, all in one voice and claim-checked. Use for product/feature launches or any coordinated cross-channel copy suite.
 ---
 
 # Marketing Campaign
 
-Plan and execute launch campaigns that convert — not just campaigns that ship.
+A campaign is one argument repeated in channel-native forms, not five unrelated pieces of copy. The sequence matters: research → positioning → production → review. Writing copy before the angle is settled guarantees rewrites.
 
-## When to Activate
+## Phase 1 — Research the audience, not your assumptions
 
-- planning a product or feature launch
-- building a full content suite from a single product brief
-- defining positioning and campaign angle before writing any copy
-- orchestrating multiple content types across channels
-- reviewing copy for conversion quality and brand consistency
+- Profile: who exactly, what job they're hiring the product for, what they use today, what they fear/waste time on, and the words *they* use for the problem (reviews, forums, support tickets beat internal vocabulary).
+- Map 3+ direct/adjacent competitors: positioning, proof, gaps, and messaging weaknesses you can honestly exploit.
+- Distil 1–3 insights the campaign will lean on. Output: a one-page brief. If research contradicts the planned angle, change the angle now — it's cheap here and expensive later.
 
-## Non-Negotiables
+## Phase 2 — Positioning before copy
 
-1. Define positioning before writing any copy. All copy flows from the angle.
-2. Research the audience before assuming you know their language or fears.
-3. Each deliverable must serve one clear purpose in the campaign arc.
-4. Specificity beats adjectives in every format and on every channel.
-5. The same voice must run across every channel and every piece.
-6. No copy ships without passing the quality gate.
+Produce and get approval on:
 
-## Campaign Workflow
+- **Core benefit** in one sentence, no feature list, no jargon.
+- **Positioning line:** "[Product] helps [audience] [achieve outcome] by [mechanism]."
+- **Campaign angle:** the specific tension or moment the whole campaign lives in (the workaround everyone hates, the deadline everyone fears).
+- **Tone profile:** three adjectives plus a "we sound like / never sound like" pair, locked before production so every channel matches.
 
-### Phase 1: Research
+No copy until this is approved. Every later dispute ("this headline feels off") resolves against this page.
 
-Use `market-research` to:
-- profile the target audience (jobs-to-be-done, fears, language, alternatives they use)
-- map 3+ direct or adjacent competitors (positioning, gaps, messaging weaknesses)
-- identify 1–3 audience insights the campaign angle will exploit
+## Phase 3 — Produce in dependency order
 
-Deliverable: a short research brief (audience profile + competitive summary + key insights).
+1. **Landing page** — hero (who/what/why-now in 5 seconds), problem, solution, how it works, proof, FAQ/objections, CTA. This is the canonical claim set everything else must match.
+2. **Email sequence** — one purpose per email; arc: problem → education → agitation → solution → proof → urgency (only if real) → final CTA. Subject + preview text written with the body, not after.
+3. **Social posts** — platform-native, not resized copies: LinkedIn argument posts, X standalone posts + a thread, each with a distinct angle from the brief.
+4. **Short-form video scripts** — timestamp-blocked, written for ear and screen: hook in the first 2 seconds, one idea, visual direction notes beside spoken lines.
+5. **Ad variants** — 3–4, each testing a different angle or segment, so results teach you something. Headline/body/CTA per variant.
+6. **Content calendar** — day-by-day: channel, piece, timing, owner, dependency (e.g. ad points to landing page variant B).
 
-### Phase 2: Positioning
+## Phase 4 — Review gate
 
-Produce:
-- core benefit statement (one sentence, no feature list, no jargon)
-- positioning formula: "[Product] helps [audience] [achieve outcome] by [mechanism]"
-- campaign angle: the specific tension, insight, or moment the whole campaign lives in
-- tone profile: lock before writing (delegate to `brand-voice` for durable, session-reusable voice capture)
+- **5-second test** on hero/above-fold: a stranger can say who it's for, what it does, why act now.
+- **CTA audit:** one per piece, specific and earned ("Start the 14-day trial", not "Learn more").
+- **Claim audit:** every claim specific and supportable; ad claims match the landing page word-for-word in substance; email subject matches body (no bait-and-switch).
+- **Voice check:** read pieces back-to-back; they should sound like one author.
+- **Swap test:** if a competitor could run the copy unchanged, it says nothing — rewrite with your mechanism/proof.
 
-Do not write any copy until positioning and angle are approved.
+## Hard bans
 
-### Phase 3: Content Production
+Delete and rewrite: "game-changing / revolutionary / world-class / cutting-edge", "in today's competitive landscape", fake urgency without a real deadline, hollow proof ("thousands trust us" with no number or name), generic CTAs, and any statistic you cannot source. Also: never invent testimonials, logos, or results — fabricated proof is a legal and trust liability, not a copy technique.
 
-Produce in this order — each layer informs the next:
+## Deliverable
 
-1. **Landing page copy** (all sections: hero, problem, solution, features, how it works, proof, CTA)
-2. **Email sequence** (each email has one purpose; follow the arc: problem → education → agitation → solution → proof → urgency → final CTA)
-3. **Social posts** (platform-native via `content-engine`; LinkedIn and X are different formats, not the same copy resized)
-4. **Short-form video scripts** (timestamp-blocked; written for screen and ear, not the page)
-5. **Ad copy variants** (3–4 variants testing different angles or audience segments)
-6. **Content calendar** (day-by-day schedule with channel, type, timing, and dependencies)
+Positioning brief · landing copy · email sequence (labelled by day/purpose) · social set · video scripts · ad variants · calendar · review summary listing flagged claims and open questions before anything goes live. Scale counts to the launch; a small feature launch may need landing + 2 emails + 3 posts, done well, rather than the full suite done thinly.
 
-### Phase 4: Review
+## Verification gate
 
-Gate every deliverable:
-- 5-second test on all hero / above-fold copy (clear who it's for, what it does, why act now)
-- CTA audit (one per piece, specific, earned — not demanded)
-- Tone consistency check across all channels
-- Claim audit (every claim is specific and supportable)
-- Cross-channel consistency (ad claims match landing page; email body matches subject)
+- [ ] Positioning/angle approved before production began.
+- [ ] Landing page is the claim source of truth; other channels match it.
+- [ ] Every claim sourced or removed; no invented proof.
+- [ ] One specific CTA per piece; subjects match bodies.
+- [ ] Copy passes the swap test and 5-second test.
+- [ ] Calendar shows dependencies and owners, not just dates.
 
-## Output Contract
+## Pitfalls
 
-A full campaign delivers:
-
-1. **Positioning brief** — angle, core benefit statement, tone profile
-2. **Landing page copy** — hero, problem, solution, features, how it works, proof, CTA
-3. **Email sequence** — subject + preview + body + CTA for each email, labelled by day and purpose
-4. **LinkedIn posts** — 3+ platform-native posts with distinct angles
-5. **X posts** — 5+ standalone posts + 1 thread
-6. **Short-form video scripts** — 2+ timestamp-blocked scripts with visual direction notes
-7. **Ad copy variants** — short headline / long headline / body per variant
-8. **Content calendar** — day-by-day schedule with channel, content type, timing, and dependencies
-9. **Copy review summary** — flagged issues and open questions before anything goes live
-
-## Quality Gate
-
-Before delivering any piece:
-
-- every deliverable sounds like the same author
-- no hollow superlatives or filler adjectives remain
-- every CTA is specific and earned (never "learn more" or "click here")
-- no copy is duplicated verbatim across platforms
-- hero copy passes the 5-second test
-- email subjects match email body (no bait-and-switch)
-- ad claims match landing page claims exactly
-- no copy would work unchanged for any other product in the category
-
-## Hard Bans
-
-Delete and rewrite any:
-
-- "game-changing", "revolutionary", "world-class", "cutting-edge"
-- "In today's competitive landscape"
-- fake urgency not backed by a real deadline
-- hollow social proof without specifics ("thousands trust us")
-- generic CTAs ("learn more", "find out more", "click here")
-- copy that could be unplugged and dropped into a competitor's campaign unchanged
-
-## Related Skills
-
-- `brand-voice` — source-derived voice capture (run before content production)
-- `content-engine` — platform-native content production
-- `crosspost` — multi-platform distribution
-- `market-research` — audience and competitive intelligence
-- `seo` — on-page optimisation for landing page copy
+- Starting with ads/social before the landing page claims exist.
+- Same copy pasted across platforms with hashtags added.
+- Angle chosen because it's clever rather than because research showed the tension.
+- Urgency/countdowns not backed by a real deadline or limited capacity.
+- Reviewing pieces individually but never side-by-side for voice drift.

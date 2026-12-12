@@ -1,103 +1,95 @@
 ---
 name: nodejs-keccak256
-description: Prevent Ethereum hashing bugs in JavaScript and TypeScript. Node's sha3-256 is NIST SHA3, not Ethereum Keccak-256, and silently breaks selectors, signatures, storage slots, and address derivation. Use when hashing for Ethereum in JavaScript or TypeScript, or when a selector, signature, storage slot, or derived address is wrong.
-metadata:
-  version: "1.0.0"
-  origin: ECC direct-port adaptation
+description: Avoid the Ethereum hashing trap in JavaScript/TypeScript — Node crypto sha3-256 is NIST SHA3, not Keccak-256, and silently corrupts function selectors, event topics, EIP-712 hashes, storage slots, and address derivation. Use when hashing anything for Ethereum in JS/TS or debugging a selector, signature, slot, or address that will not match.
 ---
 
-# Node.js Keccak-256
+# Keccak-256 is not SHA3-256 (and Node will not warn you)
 
-Ethereum uses Keccak-256, not the NIST-standardized SHA3 variant exposed by Node's `crypto.createHash('sha3-256')`.
+Ethereum standardized on the original Keccak submission; NIST later changed
+the padding when standardizing SHA3. Same family, different outputs for every
+input. Node's `crypto.createHash('sha3-256')` implements the NIST version, so
+using it for Ethereum data produces plausible-looking 32-byte hashes that are
+simply wrong — no exception, no warning, just selectors that match no
+function, signatures that never verify, and slots that read empty storage.
 
-## When to Use
+## The rule
 
-- Computing Ethereum function selectors or event topics
-- Building EIP-712, signature, Merkle, or storage-slot helpers in JS/TS
-- Reviewing any code that hashes Ethereum data with Node crypto directly
+Anything Ethereum-flavored — selectors, topics, EIP-712, Merkle leaves,
+mapping slots, CREATE2 salt hashing, address derivation — uses a Keccak-aware
+helper from the library already in the project (`ethers`, `viem`, `web3`),
+never Node's `sha3-256`. If a codebase genuinely needs NIST SHA3 for a
+non-Ethereum purpose, name the wrapper accordingly (`nistSha3`) so the next
+reader does not "reuse" it for a selector.
 
-## How It Works
+## Correct patterns
 
-The two algorithms produce different outputs for the same input, and Node will not warn you.
+ethers v6:
 
-```javascript
-import crypto from 'crypto';
-import { keccak256, toUtf8Bytes } from 'ethers';
+```ts
+import { keccak256, toUtf8Bytes, id, solidityPackedKeccak256, AbiCoder } from 'ethers';
 
-const data = 'hello';
-const nistSha3 = crypto.createHash('sha3-256').update(data).digest('hex');
-const keccak = keccak256(toUtf8Bytes(data)).slice(2);
-
-console.log(nistSha3 === keccak); // false
+const topic = id('Transfer(address,address,uint256)');   // event topic
+const selector = id('transfer(address,uint256)').slice(0, 10);
+const typeHash = keccak256(toUtf8Bytes('Transfer(address from,address to,uint256 value)'));
+const packed = solidityPackedKeccak256(['address', 'uint256'], [addr, 100n]);
 ```
 
-## Examples
+viem:
 
-### ethers v6
-
-```typescript
-import { keccak256, toUtf8Bytes, solidityPackedKeccak256, id } from 'ethers';
-
-const hash = keccak256(new Uint8Array([0x01, 0x02]));
-const hash2 = keccak256(toUtf8Bytes('hello'));
-const topic = id('Transfer(address,address,uint256)');
-const packed = solidityPackedKeccak256(
-  ['address', 'uint256'],
-  ['0x742d35Cc6634C0532925a3b8D4C9B569890FaC1c', 100n],
-);
-```
-
-### viem
-
-```typescript
-import { keccak256, toBytes } from 'viem';
-
+```ts
+import { keccak256, toBytes, encodePacked } from 'viem';
 const hash = keccak256(toBytes('hello'));
 ```
 
-### web3.js
+Watch the input encoding as carefully as the algorithm: hashing the UTF-8 of
+a hex *string* (`"0x1234…"`) is not hashing the bytes it represents. Libraries
+distinguish these (`toUtf8Bytes` vs hex input) — pick deliberately, because
+this bug produces the same silent-wrong-hash symptom.
 
-```javascript
-const hash = web3.utils.keccak256('hello');
-const packed = web3.utils.soliditySha3(
-  { type: 'address', value: '0x742d35Cc6634C0532925a3b8D4C9B569890FaC1c' },
-  { type: 'uint256', value: '100' },
+## Two derivations that bite
+
+Mapping storage slot — key and slot are ABI-encoded (padded), not packed:
+
+```ts
+const slot = keccak256(
+  AbiCoder.defaultAbiCoder().encode(['address', 'uint256'], [key, mappingSlot]),
 );
 ```
 
-### Common patterns
+Address from an uncompressed public key — drop the `0x04` prefix byte, hash
+the remaining 64 bytes, take the last 20:
 
-```typescript
-import { id, keccak256, AbiCoder } from 'ethers';
-
-const selector = id('transfer(address,uint256)').slice(0, 10);
-const typeHash = keccak256(toUtf8Bytes('Transfer(address from,address to,uint256 value)'));
-
-function getMappingSlot(key: string, mappingSlot: number): string {
-  return keccak256(
-    AbiCoder.defaultAbiCoder().encode(['address', 'uint256'], [key, mappingSlot]),
-  );
-}
+```ts
+const address = '0x' + keccak256(pubkeyBytes.slice(1)).slice(-40);
 ```
 
-### Address from public key
+## Debugging a mismatch
 
-```typescript
-import { keccak256 } from 'ethers';
-
-function pubkeyToAddress(pubkeyBytes: Uint8Array): string {
-  const hash = keccak256(pubkeyBytes.slice(1));
-  return '0x' + hash.slice(-40);
-}
-```
-
-### Audit your codebase
+1. Reproduce with a known vector. `keccak256` of empty bytes is
+   `0xc5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a470`;
+   NIST sha3-256 of empty input starts `a7ffc6f8…`. One call tells you which
+   algorithm a helper really is.
+2. Check the input bytes next: string vs bytes, packed vs ABI-encoded,
+   missing length prefixes in Merkle leaves.
+3. Audit the repo for the trap:
 
 ```bash
-grep -rn "createHash.*sha3" --include="*.ts" --include="*.js" --exclude-dir=node_modules .
-grep -rn "keccak256" --include="*.ts" --include="*.js" . | grep -v node_modules
+grep -rn "createHash.*sha3" --include='*.ts' --include='*.js' . --exclude-dir=node_modules
 ```
 
-## Rule
+Every hit in an Ethereum path is a bug until proven otherwise.
 
-For Ethereum contexts, never use `crypto.createHash('sha3-256')`. Use Keccak-aware helpers from `ethers`, `viem`, `web3`, or another explicit Keccak implementation.
+## Pitfalls
+
+- Assuming "sha3" in a library name means Keccak (or vice versa) — check the
+  empty-input vector.
+- Hashing a checksummed address string instead of its 20 bytes.
+- Using packed encoding where the contract uses `abi.encode`, or the reverse.
+- Rolling your own Keccak from a snippet instead of the audited library
+  already in the dependency tree.
+
+## Verification gate
+
+A hashing change is verified against at least one independent known vector
+(empty input, a well-known selector like `transfer` → `0xa9059cbb`, or an
+on-chain value read back), not merely by the code running without error.

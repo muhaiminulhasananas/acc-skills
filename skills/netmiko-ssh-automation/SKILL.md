@@ -1,35 +1,31 @@
 ---
 name: netmiko-ssh-automation
-description: Safe Python Netmiko patterns for read-only collection, bounded batch SSH, TextFSM parsing, guarded config changes, timeouts, and network automation error handling. Use when automating network device access with Python Netmiko, whether collecting state or pushing guarded config changes.
-metadata:
-  origin: community
+description: Write and review Python Netmiko automation for network devices — authorized read-only collection first, explicit inventory, vault-sourced credentials, timeouts, bounded concurrency, structured parsing with raw evidence kept, and config changes only behind dry-run, backup, and rollback. Use when scripting SSH access to routers, switches, or firewalls with Netmiko.
 ---
 
-# Netmiko SSH Automation
+# Netmiko automation without breaking the network
 
-Use this skill when writing or reviewing Python automation that connects to
-network devices with Netmiko. Keep the default path read-only; config changes
-need a separate change window, peer review, and rollback plan.
+SSH automation fails dangerously in two ways: it touches devices it was never
+authorized to touch, and a "small" config push becomes an outage with no way
+back. Structure every script so the safe path is the default path.
 
-## When to Use
+## Authorization and scope, before code
 
-- Collecting `show` command output across routers, switches, or firewalls.
-- Building a small audit script for interface, routing, or config evidence.
-- Adding timeouts and exception handling to network SSH scripts.
-- Parsing command output with TextFSM when a template exists.
-- Reviewing automation before it touches production devices.
+- Work only against an explicit, reviewed inventory (named hosts from the
+  team's source of truth). Never expand a target into a CIDR sweep, and never
+  add "just one more subnet" without the owner's approval.
+- Confirm you are authorized for the devices *and* the action class: read-only
+  collection, config change, and saving to startup are three separate
+  permissions.
+- Credentials come from a vault, environment, or interactive prompt — never
+  from source code, committed inventory files, logs, or exception messages.
+  Examples use documentation-range addresses (192.0.2.0/24) and placeholder
+  names.
 
-## Safety Defaults
+## Read-only collection pattern
 
-- Start with read-only `send_command()` collection.
-- Keep inventory small and explicit; do not sweep whole address ranges.
-- Use environment variables, a vault, or `getpass`; never hardcode credentials.
-- Set connection and read timeouts.
-- Limit concurrency so older devices are not overloaded.
-- Require an explicit operator flag before `send_config_set()`.
-- Do not call `save_config()` until the change has been verified and approved.
-
-## Read-Only Connection Pattern
+Default to `send_command()` with show commands. Set every timeout explicitly;
+Netmiko defaults are generous enough to hang a batch for a long time.
 
 ```python
 import os
@@ -41,134 +37,93 @@ from netmiko.exceptions import (
     ReadTimeout,
 )
 
-device = {
-    "device_type": "cisco_ios",
-    "host": "192.0.2.10",
-    "username": os.environ.get("NETMIKO_USERNAME") or input("Username: "),
-    "password": os.environ.get("NETMIKO_PASSWORD") or getpass("Password: "),
-    "secret": os.environ.get("NETMIKO_ENABLE_SECRET"),
-    "conn_timeout": 10,
-    "auth_timeout": 20,
-    "banner_timeout": 15,
-    "read_timeout_override": 30,
-}
+def device_params(host: str) -> dict:
+    return {
+        "device_type": "cisco_ios",
+        "host": host,
+        "username": os.environ.get("NET_USER") or input("Username: "),
+        "password": os.environ.get("NET_PASS") or getpass("Password: "),
+        "conn_timeout": 10,
+        "auth_timeout": 20,
+        "banner_timeout": 15,
+    }
 
-try:
-    with ConnectHandler(**device) as conn:
-        if device.get("secret") and not conn.check_enable_mode():
-            conn.enable()
-        output = conn.send_command("show ip interface brief", read_timeout=30)
-        print(output)
-except NetmikoAuthenticationException:
-    print("Authentication failed")
-except NetmikoTimeoutException:
-    print("SSH connection timed out")
-except ReadTimeout:
-    print("Command read timed out")
-```
-
-Use placeholder addresses from documentation ranges in examples. Keep real
-inventory in an ignored local file or a secrets-managed system.
-
-## Batch Collection
-
-```python
-from concurrent.futures import ThreadPoolExecutor, as_completed
-from typing import Any
-
-def collect_show(device: dict[str, Any], command: str) -> dict[str, Any]:
-    host = device["host"]
+def collect(host: str, command: str) -> dict:
     try:
-        with ConnectHandler(**device) as conn:
-            output = conn.send_command(command, read_timeout=45)
-        return {"host": host, "ok": True, "output": output}
-    except (NetmikoAuthenticationException, NetmikoTimeoutException, ReadTimeout) as exc:
+        with ConnectHandler(**device_params(host)) as conn:
+            return {"host": host, "ok": True,
+                    "output": conn.send_command(command, read_timeout=45)}
+    except (NetmikoAuthenticationException, NetmikoTimeoutException,
+            ReadTimeout) as exc:
+        # Report the failure class, not the exception text: it can echo
+        # banners, prompts, or worse.
         return {"host": host, "ok": False, "error": type(exc).__name__}
-
-results = []
-with ThreadPoolExecutor(max_workers=8) as pool:
-    futures = [pool.submit(collect_show, device, "show version") for device in devices]
-    for future in as_completed(futures):
-        results.append(future.result())
 ```
 
-Keep `max_workers` low unless the device estate and AAA systems are known to
-handle higher connection volume.
+Only enter enable mode when the task requires it and the secret is supplied
+the same vaulted way; many show commands do not need it.
 
-## Structured Parsing
+## Batching without hammering AAA
 
-Netmiko can ask TextFSM, TTP, or Genie to parse supported command output. Treat
-parser output as an optimization, not the only evidence path.
+Fan out with a thread pool, but keep workers low (single digits) unless you
+know the device estate and AAA servers tolerate more. Collect per-device
+results as they finish; one dead host must not abort or stall the whole run,
+and the summary must name failures explicitly rather than silently omitting
+them.
 
-```python
-with ConnectHandler(**device) as conn:
-    parsed = conn.send_command(
-        "show ip interface brief",
-        use_textfsm=True,
-        raise_parsing_error=False,
-        read_timeout=30,
-    )
+## Parsing: structured output plus raw evidence
 
-if isinstance(parsed, str):
-    print("No parser template matched; store raw output for review")
-else:
-    for row in parsed:
-        print(row)
-```
+`use_textfsm=True` (or TTP/Genie) is a convenience, not proof. When no
+template matches, Netmiko returns the raw string — handle that branch instead
+of crashing or treating it as empty. Whenever parsed data drives a decision
+(pass/fail, change/no-change), store the raw output alongside it so a human
+can audit a parser mismatch. Templates age as firmware changes; a parser that
+suddenly returns zero rows usually means the output format moved, not that
+the device emptied.
 
-If parsing drives a blocking decision, keep the raw command output alongside
-the parsed result so an operator can inspect mismatches.
+## Config changes: a separate, gated path
 
-## Guarded Config Pattern
+A change run needs all of the following, in order:
 
-```python
-import os
+1. **Approved change window and peer-reviewed command list.** The exact
+   commands are reviewed before the run, not generated on the fly.
+2. **Dry-run by default.** Without an explicit operator flag (e.g.
+   `APPLY=1` set deliberately for this run), print the candidate commands and
+   exit.
+3. **Backup first.** Capture the relevant running-config sections (ideally a
+   full `show running-config`, stored access-controlled — configs contain
+   secrets) before touching anything.
+4. **Rollback snippet written in advance**, specific enough to paste under
+   pressure, including how to restore management access if the change cuts
+   your own session.
+5. **Apply, then verify behavior** — interface state, adjacency, reachability,
+   the actual service — not merely "commands were accepted". Capture
+   after-state evidence next to the before-state.
+6. **Save last, separately.** `save_config()` happens only after verification
+   and approval. An unsaved change that survives verification is recoverable
+   by reload; a saved bad change is not.
 
-commands = [
-    "interface GigabitEthernet0/1",
-    "description CHANGE-1234 UPLINK-TO-CORE",
-]
+Watch for prompts mid-config (confirmations, warnings) — use Netmiko's
+handling deliberately rather than blindly sending "yes", and check the
+returned output for `% Invalid` / error markers per command; `send_config_set`
+returning does not mean every line took.
 
-apply_changes = os.environ.get("APPLY_NETWORK_CHANGES") == "1"
+## Review checklist
 
-if not apply_changes:
-    print("Dry run only. Candidate commands:")
-    print("\n".join(commands))
-else:
-    with ConnectHandler(**device) as conn:
-        conn.enable()
-        before = conn.send_command("show running-config interface GigabitEthernet0/1")
-        output = conn.send_config_set(commands)
-        after = conn.send_command("show running-config interface GigabitEthernet0/1")
-        print(before)
-        print(output)
-        print(after)
-        print("Verify behavior before saving startup config.")
-```
+- Inventory explicit and authorized; no range scanning.
+- No credentials in code, logs, or error output; enable secret handled like a
+  password.
+- Connect/auth/read timeouts all set; concurrency bounded.
+- Failures isolated per device and reported by name.
+- Parser fallback keeps raw output.
+- Config path gated by dry-run flag, backup, rollback, verification, and a
+  separate save step.
 
-Saving the config is a separate approval step. In production, include a rollback
-snippet and capture before/after evidence in the change record.
+## Pitfalls
 
-## Review Checklist
-
-- Does the script identify an explicit inventory source?
-- Are credentials absent from source, logs, and exception messages?
-- Are `conn_timeout`, `auth_timeout`, and command `read_timeout` set?
-- Are failures reported per device without stopping the whole batch?
-- Does the script avoid broad scans and unbounded concurrency?
-- Are config changes behind a dry-run or explicit operator flag?
-- Is `save_config()` separate from the initial push and tied to verification?
-
-## Anti-Patterns
-
-- Hardcoding passwords, enable secrets, or private keys in source.
-- Sending config commands as the default code path.
-- Running automation against a CIDR range instead of a reviewed inventory.
-- Logging full running configs to shared systems without sanitization.
-- Treating parser success as proof that the device state is correct.
-
-## See Also
-
-- Skill: `cisco-ios-patterns`
-- Skill: `network-config-validation`
-- Skill: `network-interface-health`
+- Treating a successful SSH login as authorization to change things.
+- Saving config in the same breath as pushing it.
+- Logging full running-configs to shared/CI systems without redaction.
+- Retrying authentication failures in a loop and locking the account via AAA.
+- Assuming one vendor's command syntax or prompt behavior transfers to another
+  `device_type`.

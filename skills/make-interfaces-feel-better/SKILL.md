@@ -1,111 +1,60 @@
 ---
 name: make-interfaces-feel-better
-description: Apply concrete design-engineering details that make interfaces feel polished. Use when reviewing or improving UI spacing, typography, borders, shadows, motion, hit areas, icons, text wrapping, and interaction states.
-metadata:
-  origin: community
+description: Polish an interface that feels off, flat, cramped, or jumpy with concrete design-engineering fixes — concentric radii, optical alignment, shadows vs borders, text wrapping, tabular numerals, hit areas, and interruptible motion. Use when reviewing or refining UI components, cards, lists, forms, toolbars, and interaction states.
 ---
 
 # Make Interfaces Feel Better
 
-Use this skill for the small design-engineering details that compound into a
-more polished interface.
+Polish is mostly small, checkable details compounding. This skill is a review pass: walk the surface, apply the specific fix each detail calls for, and report before/after rather than vibes. Respect the project's existing design system — these are corrections within it, not a redesign.
 
-Source: salvaged from stale community PR #1659 by `linus707`.
+## Workflow
 
-## When to Use
+1. Screenshot or render the surface at real size, light and dark.
+2. Walk the checklist below top to bottom; note only items that actually fail.
+3. Apply the smallest fix per item (a radius, a property list, a pseudo-element), not a component rewrite.
+4. Re-render and verify each fix visually; report as before/after rows with file/property references.
 
-- The user says the UI feels off, flat, generic, cramped, jumpy, or unfinished.
-- You are building controls, cards, lists, dashboards, navigation, forms, or
-  toolbars.
-- A component needs hover, active, focus, enter, exit, loading, or empty states.
-- A frontend review needs specific before/after recommendations.
+## The details
 
-## Core Principles
-
-### Concentric Radius
-
-For nearby nested rounded surfaces:
-
+### Concentric radii
+Nested rounded surfaces look right when the outer radius accounts for the gap:
 ```text
 outer radius = inner radius + padding
 ```
+A card with 12px radius and 8px padding wants a 20px outer radius, not another 12. When padding is large the layers read as separate surfaces — stop forcing the formula.
 
-If padding is large, treat layers as separate surfaces instead of forcing the
-math. The point is optical coherence, not formula worship.
+### Optical alignment
+Geometric centring often looks off-centre: play triangles, arrows, stars, and asymmetric icons need a 1–2px nudge toward their visual mass. Prefer fixing the SVG viewBox; otherwise a small margin/padding offset on the icon, verified at final size.
 
-### Optical Alignment
+### Borders vs shadows
+Borders separate and define focus; layered, transparent shadows create depth for cards, popovers, and menus. A hard grey border plus a heavy shadow is belt-and-suspenders — pick the mechanism that matches the elevation story, and keep shadow alpha low enough to work on any background.
 
-Geometric centering is not always visual centering. Icon buttons, play
-triangles, arrows, stars, and asymmetric icons often need a small offset. Fix the
-SVG when possible; otherwise adjust with a pixel-level margin or padding change.
-
-### Shadows And Borders
-
-Use borders for separation and focus rings. Use layered shadows when a card,
-button, dropdown, or popover needs depth. Shadows should be transparent and
-subtle enough to work across backgrounds.
-
-### Text Wrapping
-
-- Use `text-wrap: balance` on headings and short titles.
-- Use `text-wrap: pretty` on short-to-medium body text, captions, descriptions,
-  and list items.
-- Avoid both on long prose, code, and preformatted content.
-- Use `font-variant-numeric: tabular-nums` for counters, timers, prices, tables,
-  and other updating numbers.
-
-### Font Smoothing
-
-On macOS, apply antialiased font smoothing at the root layout when the project
-does not already do so:
-
+### Text wrapping and numerals
 ```css
-html {
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
+h1, h2, .card-title { text-wrap: balance; }   /* headings, short titles */
+p, li, .caption     { text-wrap: pretty; }    /* short/medium body text */
+.counter, td, .price { font-variant-numeric: tabular-nums; }
 ```
+Balance/pretty prevent orphan words and ragged headings; keep them off long prose and code. Tabular numerals stop counters, timers, and prices jittering as digits change — any number that updates or aligns in a column wants them.
 
-### Image Outlines
-
-Images often need a subtle inset outline so their edges do not blur into the
-surface.
-
+### Font smoothing and image edges
 ```css
-img {
-  outline: 1px solid rgba(0, 0, 0, 0.1);
-  outline-offset: -1px;
-}
-
-@media (prefers-color-scheme: dark) {
-  img {
-    outline-color: rgba(255, 255, 255, 0.1);
-  }
-}
+html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+img { outline: 1px solid rgb(0 0 0 / 0.1); outline-offset: -1px; }
+@media (prefers-color-scheme: dark) { img { outline-color: rgb(255 255 255 / 0.1); } }
 ```
+Apply smoothing once at the root if the project hasn't. The inset outline keeps pale images from bleeding into pale surfaces; keep it neutral black/white alpha, never brand-tinted.
 
-Use neutral black or white alpha outlines. Do not tint image outlines with the
-brand palette.
+### Motion that can change its mind
+Use CSS transitions for interactive state (hover, press, expand) because they retarget mid-flight when intent changes; reserve keyframes for staged one-shot entrances and loaders.
 
-### Motion
+- Enter: opacity + small `translateY` (4–8px), optionally slight blur.
+- Exit: shorter and quieter than enter (~150ms) — leaving should not demand attention.
+- Press: `scale(0.96–0.98)` on tactile buttons, removable where it distracts.
+- Icon swaps: cross-fade with opacity/scale/blur instead of instant visibility flips.
+- Honour `prefers-reduced-motion`: drop transforms, keep at most a short fade.
 
-Use CSS transitions for interactive state changes because they can retarget
-when the user changes intent mid-motion. Reserve keyframes for staged
-one-shot entrances or loading sequences.
-
-Good motion defaults:
-
-- Enter: combine opacity, small `translateY`, and optionally blur.
-- Exit: shorter and quieter than enter, usually 150ms.
-- Press: `scale(0.96)` for tactile buttons, with a way to disable it when the
-  movement distracts.
-- Icon swaps: cross-fade with opacity, scale, and blur instead of instant
-  visibility toggles.
-
-### Transition Scope
-
-Never use `transition: all`. Specify the changed properties:
-
+### Transition scope
 ```css
 .button {
   transition-property: transform, background-color, box-shadow;
@@ -113,40 +62,36 @@ Never use `transition: all`. Specify the changed properties:
   transition-timing-function: ease-out;
 }
 ```
+Never `transition: all` (animates properties you didn't intend, including layout) and never `will-change: all`. `will-change` is a targeted fix for first-frame stutter on `transform`/`opacity`/`filter`, added and removed deliberately.
 
-Use `will-change` only for first-frame stutter on compositor-friendly
-properties such as `transform`, `opacity`, and `filter`. Never use
-`will-change: all`.
+### Hit areas
+Interactive targets need ≥40×40px, ideally 44×44. When the visible icon is smaller, expand with a pseudo-element — and check expanded areas of neighbours don't overlap, which creates dead/ambiguous zones.
 
-### Hit Areas
+### States completeness
+Every control needs hover, active, focus-visible, disabled, and (where async) loading states that don't shift layout: reserve space, keep the label, show progress in place. Empty states explain and offer the next action; they are not blank boxes.
 
-Interactive controls should have at least a 40x40px hit area, ideally 44x44px
-where the layout allows it. Expand with a pseudo-element when the visible icon
-is smaller, but do not let expanded hit areas overlap.
+## Review output format
 
-## Review Output
+| Detail | Before | After |
+|---|---|---|
+| Concentric radius | Card and inner panel both 12px | Outer 20px = 12 + 8 padding |
+| Numerals | Timer width jitters each second | `tabular-nums` on the timer |
+| Transition scope | `transition: all .2s` | Explicit property list |
 
-When reviewing a UI polish pass, report concrete changes in before/after rows:
+Omit rows you checked and didn't change. Name files/properties when the snippet alone doesn't locate the fix.
 
-| Principle | Before | After |
-| --- | --- | --- |
-| Concentric radius | Same radius on parent and child | Parent radius accounts for padding |
-| Tabular numbers | Counter shifts as digits change | Counter uses `tabular-nums` |
-| Transition scope | `transition: all` | Explicit transition properties |
+## Verification gate
 
-Include file paths and properties when they are not obvious from the snippets.
-Omit principles that you checked but did not change.
+- [ ] Nested radii optically coherent; icons visually centred at final size.
+- [ ] Headings balance, short text pretty, updating numbers tabular.
+- [ ] No `transition: all` / `will-change: all` remains in touched code.
+- [ ] Small controls have ≥40px hit areas without overlap.
+- [ ] Enter/exit asymmetric and interruptible; reduced-motion respected.
+- [ ] Checked in dark mode and at a narrow viewport, not just desktop light.
 
-## Checklist
+## Pitfalls
 
-- Nested rounded elements are optically coherent.
-- Icons are visually centered.
-- Buttons, cards, and popovers use borders or shadows for the right reason.
-- Headings and short text avoid awkward wrapping.
-- Dynamic numbers use tabular numerals.
-- Images have neutral outlines where needed.
-- Enter and exit animations are split, subtle, and interruptible where
-  appropriate.
-- Buttons have tactile active states without exaggerated motion.
-- `transition: all` and `will-change: all` are absent.
-- Small controls still have usable hit areas.
+- Polishing one screen into a different visual language from the rest of the product.
+- Adding motion to compensate for unclear hierarchy — fix spacing/type first.
+- Pixel-nudging at 400% zoom what is invisible at 100%.
+- Shadows so subtle they vanish on dark, or borders doing a shadow's job.

@@ -1,93 +1,76 @@
 ---
 name: product-lens
-description: Validate the why before building through four product diagnostics — a YC-style product diagnostic that produces PRODUCT-BRIEF.md with a go/no-go recommendation, a founder review scoring product-market-fit signals, a user journey audit measuring time-to-value, and ICE feature prioritization. Use when pressure-testing product direction, choosing between features, sanity-checking a launch, or converting a vague idea into a product brief.
-metadata:
-  origin: ECC
+description: Pressure-test whether and what to build before engineering starts — a product diagnostic ending in a go/no-go brief, a founder review of product-market-fit signals, a user-journey/time-to-value audit, and ICE feature prioritization. Use when validating an idea, choosing between features, sanity-checking a launch, or turning a vague idea into a brief. For implementation-ready specs, hand off to product-capability.
 ---
 
-# Product Lens — Think Before You Build
+# Product Lens
 
-This lane owns product diagnosis, not implementation-ready specification writing.
+Diagnosis before prescription. This skill answers "should this exist, for
+whom, and what's the smallest proof?" — it deliberately does not write
+implementation specs. A "yes, build" verdict hands off to
+product-capability; it is not a licence to keep workshopping.
 
-If the user needs a durable PRD-to-SRS or capability-contract artifact, hand off to `product-capability`.
+## Mode 1 — Product diagnostic
 
-## When to Use
+Interrogate the idea until it either sharpens or collapses:
 
-- Before starting any feature — validate the "why"
-- Weekly product review — are we building the right thing?
-- When stuck choosing between features
-- Before a launch — sanity check the user journey
-- When converting a vague idea into a product brief before engineering planning starts
+1. Who exactly is this for? A named kind of person in a named situation,
+   not "developers" or "small businesses".
+2. What's the pain — how often, how costly, and what do they do today
+   instead? The current workaround is the real competitor.
+3. Why now? What changed (technology, regulation, behaviour, cost) that
+   makes this possible or necessary today rather than two years ago?
+4. What's the 10-star version if constraints vanished? (Reveals the actual
+   ambition hiding inside the modest pitch.)
+5. What's the smallest thing that would prove or kill the thesis?
+6. What's the anti-goal — explicitly not building, even if asked?
+7. What metric, observed by when, says it's working? Numbers, not vibes.
 
-## How It Works
+Output: a short brief (`PRODUCT-BRIEF.md` or equivalent) with answers,
+riskiest assumptions, and a go / no-go / go-smaller recommendation with
+the reasoning exposed. A no-go with clear reasoning is a success.
 
-### Mode 1: Product Diagnostic
+## Mode 2 — Founder review
 
-Like YC office hours but automated. Asks the hard questions:
+Read the repo as evidence, not the pitch: README, recent commits, pricing/
+billing code, onboarding flow. Infer what the product is actually becoming,
+then score product-market-fit signals 0–10 with justification: usage
+trajectory, retention hints (returning users/contributors), revenue
+signals, and moat (what's genuinely hard to copy). Name the one change
+that could 10x it, and the work that looks busy but doesn't matter.
+Flag gaps between claimed and shipped reality plainly.
 
-```
-1. Who is this for? (specific person, not "developers")
-2. What's the pain? (quantify: how often, how bad, what do they do today?)
-3. Why now? (what changed that makes this possible/necessary?)
-4. What's the 10-star version? (if money/time were unlimited)
-5. What's the MVP? (smallest thing that proves the thesis)
-6. What's the anti-goal? (what are you explicitly NOT building?)
-7. How do you know it's working? (metric, not vibes)
-```
+## Mode 3 — User journey audit
 
-Output: a `PRODUCT-BRIEF.md` with answers, risks, and a go/no-go recommendation.
+Become a new user: install/sign up cold, time every step to first value,
+log each friction point (confusion, error, missing doc, forced detour).
+Compare against the obvious alternative's onboarding. Report time-to-value,
+the top three friction fixes ranked by impact/effort, and any step where a
+reasonable user would quit. Verify findings in the real product where
+possible rather than auditing screenshots.
 
-If the result is "yes, build this," the next lane is `product-capability`, not more founder-theater.
+## Mode 4 — Feature prioritization
 
-### Mode 2: Founder Review
+When candidates exceed capacity: list them, score Impact × Confidence ÷
+Effort (1–5 each), rank, then apply real constraints — runway, team size,
+dependencies, contractual commitments — which can legitimately override
+the raw score. Output a prioritized roadmap where every item has a
+one-line rationale and every rejected item has a reason it lost. Scores
+are a discussion tool, not an oracle: if confidence is invented, say so
+and shrink the bet instead.
 
-Reviews your current project through a founder lens:
+## Pitfalls
 
-```
-1. Read README, CLAUDE.md, package.json, recent commits
-2. Infer: what is this trying to be?
-3. Score: product-market fit signals (0-10)
-   - Usage growth trajectory
-   - Retention indicators (repeat contributors, return users)
-   - Revenue signals (pricing page, billing code, Stripe integration)
-   - Competitive moat (what's hard to copy?)
-4. Identify: the one thing that would 10x this
-5. Flag: things you're building that don't matter
-```
+- Answering the diagnostic questions on the user's behalf with generic
+  filler; unanswered questions stay visible as risks.
+- Scoring PMF from the roadmap instead of shipped evidence.
+- ICE scores laundering a decision already made.
+- Ending without a next step: every mode ends in a decision, a fix list,
+  or a handoff.
 
-### Mode 3: User Journey Audit
+## Verification gate
 
-Maps the actual user experience:
-
-```
-1. Clone/install the product as a new user
-2. Document every friction point (confusing steps, errors, missing docs)
-3. Time each step
-4. Compare to competitor onboarding
-5. Score: time-to-value (how long until the user gets their first win?)
-6. Recommend: top 3 fixes for onboarding
-```
-
-### Mode 4: Feature Prioritization
-
-When you have 10 ideas and need to pick 2:
-
-```
-1. List all candidate features
-2. Score each on: impact (1-5) × confidence (1-5) ÷ effort (1-5)
-3. Rank by ICE score
-4. Apply constraints: runway, team size, dependencies
-5. Output: prioritized roadmap with rationale
-```
-
-## Output
-
-All modes output actionable docs, not essays. Every recommendation has a specific next step.
-
-## Integration
-
-Pair with:
-- `/browser-qa` to verify the user journey audit findings
-- `/design-system audit` for visual polish assessment
-- `/canary-watch` for post-launch monitoring
-- `product-capability` when the product brief needs to become an implementation-ready capability plan
+- [ ] Audience and pain are specific enough to be wrong.
+- [ ] Recommendation (go/no-go/priorities/fixes) follows from stated
+      evidence, with riskiest assumption named.
+- [ ] Success metric and anti-goal recorded; next step has an owner.

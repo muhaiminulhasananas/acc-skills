@@ -1,238 +1,149 @@
 ---
 name: operator-approval-loop
-description: Operator approval contract with internal filing notices for agent-drafted outbound messages, hashed drafts, epoch-keyed decisions, durable delivery claims and receipts, and a pre-draft baseline gate. Use when an agent drafts messages to external counterparties and a human operator must approve, reject, or steer each send before it leaves.
+description: Human-approval contract for agent-drafted outbound messages — drafts filed as obligations with content hashes, decisions bound to the exact draft epoch and text, internal-only filing notices, a pre-draft baseline gate, and single-claim delivery with receipts and no auto-retry on unknown outcomes. Use when an agent drafts messages to external counterparties that a human must approve, reject, or steer before sending.
 ---
 
-# Operator Approval Loop
+# Operator approval loop for outbound drafts
 
-An agent that talks to external counterparties should never send on its own
-judgment and should keep the operator informed internally. This skill defines
-the contract: every outbound draft is filed as an obligation, an operator
-decides on the exact text, and a delivery ledger proves what went out.
+An agent that messages customers, suppliers, or partners on its own judgment
+will eventually send the wrong text to the wrong party. This contract makes
+three things provable: a human approved *this exact text*, it was sent *at
+most once per approval*, and the internal team can audit both. The price is
+discipline about epochs, snapshots, and unknown outcomes.
 
-## When to Use
+## Core objects
 
-- An agent drafts replies to customers, suppliers, investors, or partners in
-  a shared channel, email, or chat, and a human must approve before send.
-- You need an audit trail that links each sent message to the exact draft
-  text, the operator who approved it, and the decision time.
-- You have seen a stale approval release a rewritten draft, or two workers
-  deliver the same approved message twice.
-- Drafts keep re-asking counterparties for facts the ledger already holds.
+- **Obligation** — one thing owed to a counterparty; status flows
+  `drafted → approved|rejected → sent`. Carries counterparty, channel,
+  direction, and an `updated_at` epoch that advances on every re-file.
+- **Draft** — the exact text plus its SHA-256, origin coordinates (platform,
+  channel, thread), priority, and optional auto-send deadline. One per
+  obligation; replaced on re-file.
+- **Decision** — an operator's approve/reject, recorded with operator id and
+  the draft epoch it was made against.
+- **Approval snapshot** — immutable copy of text, hash, epoch, and
+  destination written in the same transaction as an authorized approval.
+  Dispatch trusts the snapshot, never the mutable draft row.
+- **Claim** — a durable, token-bearing reservation; at most one active claim
+  per obligation, which is what stops two workers sending twice.
+- **Delivery receipt** — ledger row tying one (obligation, decision) pair to
+  the coordinate where the message landed (message id, email id, thread ts).
 
-## How It Works
+## Filing a draft
 
-### Objects
+1. Validate inputs: strip control characters, cap field lengths, refuse
+   empty/oversized values rather than truncating silently.
+2. Run the **baseline gate** (below); it may refuse the filing.
+3. Hash the text; show a hash prefix in the approval panel so the operator
+   can see which text they are approving.
+4. Upsert: if an open drafted obligation exists for the same
+   (counterparty, channel), replace the draft and advance the epoch — this
+   rotation is what invalidates approvals clicked against the old text.
+   Otherwise create a new obligation.
+5. Notify only a configured, verified **internal** ops destination. The
+   counterparty-visible channel gets no filing notice, and workflow metadata
+   (hashes, operator identity, approval state) never appears there. An
+   unknown origin stays quiet; a DM is not automatically internal. If no
+   verified internal destination exists, the receipt lives on the internal
+   operator surface — never fall back to an external channel.
 
-| Object | Meaning |
-| --- | --- |
-| Obligation | One thing we owe a counterparty. Status moves `drafted`, then `approved` or `rejected`, then `sent`. Carries `direction`, `counterparty`, `channel`, and an `updated_at` epoch. |
-| Draft | Sidecar row holding the exact draft text, a sha256 of that text, origin coordinates (platform, channel, thread, user), and priority (P0 to P3). One per obligation, replaced on re-file. |
-| Decision | An operator's approve or reject, recorded with the operator id, a nonce, and the draft epoch it was made against. |
-| Approval snapshot | Immutable text, hash, epoch and destination recorded by the already-authorized decision writer. Missing snapshots cannot grant dispatch. |
-| Claim | Durable reservation with a random token and state; at most one active claim per obligation. |
-| Delivery | Ledger row proving one send or notice for one (obligation, decision) pair. |
+Filing is not permission to say anything externally, not even a neutral
+acknowledgment; that is a separate outbound decision under the same rules.
 
-The reference schema is in [references/approval-ledger.sql](references/approval-ledger.sql).
+## Baseline gate: don't ask what the ledger already knows
 
-### Filing a draft
+Before filing, check the current baseline for the counterparty (contract
+store, CRM, temporal ledger):
 
-1. Clean inputs. Strip control characters, collapse whitespace in single-line
-   fields, and enforce length caps (draft, summary, context, counterparty).
-   Empty or oversized fields are refused, not truncated silently.
-2. Run the baseline gate (below). It may refuse the filing.
-3. Hash the draft text with sha256. The hash prefix goes into the summary so
-   the approval panel shows which text it is approving.
-4. Upsert. If an open drafted obligation already exists for the same
-   (counterparty, channel), replace the draft sidecar and advance the
-   obligation's `updated_at`. That advance is the epoch rotation: any
-   decision keyed to the old epoch can no longer release the new text.
-   Otherwise insert a new obligation with status `drafted`.
-5. Route the filing receipt only to a configured, verified internal ops
-   destination. If the origin is that internal destination, acknowledge there.
-   Never-silent means internal reporting, not an automatic external reply.
-   Keep draft hashes, approval status, operator identity and workflow metadata
-   out of counterparty-visible channels. Unknown or unclassified origins stay
-   quiet; a direct message is not automatically internal.
+- A signed/delivered contract on record → refuse, with the evidence and a
+  recommendation. Drafting "could you confirm specs?" after signing is the
+  exact embarrassment this prevents.
+- An explicit operator override may force the filing, and the override is
+  stamped into the draft context where the panel can see it.
+- If the gate service is unreachable, filing may proceed but the context is
+  stamped `BASELINE_CHECK_UNAVAILABLE` — a disabled guard must be visible,
+  never silent.
+- When facts exist, attach a short digest of the freshest ones so the draft
+  is written against current truth.
 
-If a verified internal destination is unavailable, retain the filing result
-in the internal tool result or operator surface. Never fall back to an external
-or unknown origin. A tool result exposed to outsiders is not an internal surface.
+## Deciding
 
-Filing a draft does not authorize an external response. Any policy-permitted
-clarifying question or neutral response is a separate outbound decision, subject
-to the existing mention, channel, draft-only, frozen and never constraints in
-counterparty-channel-discipline. It must not disclose internal approval metadata.
+The panel lists drafted, we-owe-them obligations. Approve/reject writes the
+decision (with epoch) and flips status in one transaction; approval also
+writes the immutable snapshot in that transaction. A decision whose epoch
+does not match the current draft is stale and releases nothing. Only an
+already-authorized decision writer creates snapshots — the delivery machinery
+never authenticates operators or manufactures approvals, and legacy decisions
+without snapshots need explicit reconciliation or fresh approval, never a
+backfill from today's mutable draft.
 
-### Baseline gate
+Optional time-boxed auto-approval: a draft may carry a deadline after which a
+sweep approves it as `auto-ttl`. Operator action always wins the race (the
+sweep re-checks status and epoch inside its write transaction), re-filing
+moves/clears the deadline, and drafts without a deadline stay hard-gated
+forever. Enable this only where the risk of an unreviewed send is genuinely
+lower than the risk of silence.
 
-Before any draft is filed, query the current baseline for the counterparty
-(a temporal ledger, contract store, or CRM):
+## Delivering: one attempt, provable outcome
 
-- Signed or delivered contract on record: refuse the filing with the evidence
-  and a recommendation. Asking a counterparty about specs after signing is the
-  exact failure this gate exists to stop.
-- Operator override: `force_despite_signed_contract` lets the filing through
-  and stamps `[BASELINE_OVERRIDE_SIGNED_CONTRACT]` into the draft context.
-- Gate service unreachable: the filing proceeds and the context is stamped
-  `[BASELINE_CHECK_UNAVAILABLE]`. The panel sees that the guard was off.
-  Failures never silently disable the gate.
-- When facts are available, attach the freshest few to the context as a
-  `[BASELINE FACTS: ...]` digest so the draft lands with current truth.
+1. **Claim.** A worker atomically validates the snapshot (epoch, exact text,
+   recomputed hash, full destination) and inserts a unique claim. Losers of
+   the race stop before any transport. Discovery of approved drafts is not
+   permission; the claim is.
+2. **Begin dispatch.** The claim transitions `claimed → dispatching` by token;
+   only the winning caller receives the exact snapshot text and destination,
+   after commit. Never regenerate text, never re-read the mutable draft for
+   transport, never hold a DB transaction open across the send.
+3. **Complete.** A confirmed success records the delivery coordinate, marks
+   the claim delivered, and flips the obligation to `sent`, atomically.
+   Repeating the identical completion is a no-op; a conflicting coordinate
+   is an error.
+4. **Unknown.** Timeout, crash after dispatch began, or failed receipt
+   persistence leaves the claim `unknown`: it never expires, never
+   auto-retries, and blocks bypass via a new decision. Only trusted
+   reconciliation with confirmed evidence (e.g. the message id found in the
+   channel) resolves it. An absent receipt is not proof of non-delivery.
 
-### Deciding
+Be honest about the guarantee: **one automatic dispatch attempt per approved
+decision**, not exactly-once delivery. A crash between dispatch-begin and
+transport can mean zero sends and a held claim — that is the safe side to
+err on, because the alternative is double-sending to a counterparty.
 
-The approval panel lists obligations with status `drafted` and direction
-`we_owe_them`. Approve or reject writes a decision row carrying the draft
-epoch (`draft_updated_ts`) and flips the obligation status in the same
-transaction. A decision whose epoch does not match the current `updated_at`
-is stale and must not release anything.
+While a claim is active, freeze edits to obligation/draft/decision; cancel a
+not-yet-dispatched claim by token to release the hold. After dispatch begins,
+edits and revocation wait for reconciliation — you cannot recall an in-flight
+message by editing a row.
 
-For an already-authorized approve decision, the same transaction inserts an
-immutable `obligation_approval_snapshots` row: decision and obligation IDs,
-current draft epoch, exact text and SHA-256, platform/channel/thread, and kind
-`draft_sent`. The decision writer must establish authorization before writing;
-the reference never authenticates an operator or manufactures a decision.
-Automatic approval policy is not enabled or expanded by the reference.
-Legacy decisions without snapshots require explicit reconciliation or a new
-approval; never backfill permission from the current mutable draft.
+## Audit and testing invariants
 
-### Delivering
+- Same (counterparty, channel) filed twice → one obligation, two epochs;
+  stale-epoch decisions never produce a delivery.
+- Two concurrent claimants → one dispatch; the loser never touches transport.
+- Altered text/hash/epoch/destination cannot claim or begin dispatch.
+- Unknown outcomes never enable automatic retry.
+- Filing notices reach verified internal destinations only.
+- Baseline gate: signed → refused without override; unavailable → stamped.
+- Auto-ttl never fires on text re-filed after the deadline was set.
 
-The SQLite reference is [references/approval_claims.py](references/approval_claims.py).
-It grants dispatch permission but never calls transport. Use an existing local
-reference database initialized from the SQL fixture; the module does not apply
-schema or production migrations. Only a trusted decision writer may populate
-approval records. All writers must enable foreign keys and recursive triggers
-and honor the schema guards; administrative database tampering is outside this model.
+Test with temporary databases, separate connections racing claims, and a
+simulated transport counter — never against a real counterparty.
 
-1. Discover bound approved drafts. Discovery is not permission. `claim()` opens
-   its own `BEGIN IMMEDIATE` transaction, validates the current approved epoch,
-   exact text, computed SHA-256 and full destination against the snapshot, and
-   inserts a unique claim before returning its token. A conflict stops the worker
-   before transport. Completed receipts cannot be claimed again.
-2. `begin_dispatch()` revalidates the binding and atomically changes `claimed`
-   to `dispatching` using the token. Only its winning caller receives
-   the exact `draft_text` and destination after commit. Never regenerate text, reread a
-   mutable sidecar for transport, or reuse the payload for another attempt.
-   A nested caller transaction is refused; permission cannot depend on a later
-   caller commit. No database transaction remains open across transport.
-3. A confirmed successful result goes to `complete()`, which atomically records
-   the delivery coordinate, marks the claim delivered and flips the obligation
-   to `sent`. Identical completion is a no-op; conflicting coordinates fail.
-   The receipt UNIQUE key deduplicates records, not prior external effects.
-4. Exceptions, timeouts, worker death after begin-dispatch, or failed receipt
-   persistence leave a blocked attempt. `mark_unknown()` records uncertainty.
-   Unknown claims never expire, reopen, auto-retry or allow another decision for
-   that obligation to bypass them. A trusted caller may use `reconcile()` with
-   confirmed successful coordinate and evidence; the module does not verify
-   that evidence. An absent receipt is not proof of non-delivery.
+## Pitfalls
 
-The guarantee is one automatic dispatch attempt per approved decision, not
-exactly-once external delivery. A crash after begin-dispatch but before transport
-can leave zero sends and a held claim. Releasing an unknown outcome for a new
-attempt would require fencing the original executor and verifying provider
-semantics; this reference deliberately provides no such retry operation.
+- Approving "the draft" instead of an epoch-bound snapshot of exact text.
+- Retrying after a timeout because "it probably didn't send".
+- Leaking approval metadata into the counterparty channel.
+- Treating a unique receipt row as proof the external send happened once —
+  it deduplicates records, not side effects.
+- Letting the delivery worker also create approvals (separation of duties is
+  the point).
 
-| Claim state | Allowed next states |
-| --- | --- |
-| claimed | dispatching or cancelled before dispatch |
-| dispatching | delivered or unknown |
-| unknown | delivered through trusted reconciliation only |
-| delivered, cancelled | terminal; decision key cannot be reused |
+## Reference files
 
-While a claim is active, database guards freeze obligation, draft and decision
-writes, including replacements. Snapshots and claims cannot be erased. Cancel a
-claimed operation with its token before re-filing; the stale token then grants
-nothing. After dispatch begins, hold new edits or revocation for reconciliation.
-This serializes changes instead of pretending to recall an in-flight operation.
+Load the reference that matches the sub-task; the main skill above is the map, these carry the depth.
 
-Rejected decisions and legacy rows without draft sidecars/snapshots never enter
-this external draft-send path. Report them on the internal operator surface for
-manual handling. Internal receipt footers remain internal:
-`approved by <operator> · receipt <decision_id> · draft sha256 <prefix>`.
-Never alter already-approved external text to append workflow metadata.
+- `references/approval_claims.py`
+- `references/ledger-schema.sql`
+- `references/workflow-and-invariants.md`
 
-Focused local validation uses temporary databases, separate connections and a
-simulated attempt counter, not a provider or real message:
-`python3 -m unittest discover -s tests/skills -p 'test_approval_delivery_claims.py'`.
-The tests require Python 3.11+ with SQLite serialization support; the reference
-uses only the standard library. The existing desk-pattern contract checks remain
-a separate compatibility check.
-
-### Time-boxed auto-approval (optional)
-
-A draft may carry `auto_send_after` (epoch seconds). A sweep approves drafts
-whose deadline passed with no decision, recording operator `auto-ttl`, then
-delivery proceeds through the normal path. Operator actions always win: a
-decision flips status before the sweep sees it, and a re-file rotates the
-epoch and moves or clears the deadline. The sweep re-checks status and epoch
-inside the write transaction so a race resolves as a no-op. Drafts without a
-deadline stay hard-gated forever.
-
-### Signal linkage
-
-A draft can name the inbound obligation it answers (`signal_obligation_id`).
-This is the only truthful link for latency measurement (inbound signal to
-drafted response) and lets the SLA scan treat that inbound item as answered.
-Reject the filing if the referenced row does not exist.
-
-## Examples
-
-### File a draft
-
-```text
-file_request(
-  draft="Thanks, we can hold the slot until Friday. Which start date works?",
-  counterparty="acme-supplier",
-  context="reply to delivery window question",
-  origin_platform="slack", origin_channel="#acme-shared",
-  origin_thread="1712345678.000100", priority="P1",
-  signal_obligation_id=412)
--> {obligation_id: 431, draft_sha256: "9f2c...", refiled: false}
-```
-
-The configured, verified internal ops destination sees:
-`Draft filed for approval (P1, sha 9f2c8a1b). Waiting on operator.`
-The counterparty-visible origin channel receives no filing notice. If no verified
-internal destination is available, the receipt stays in the internal tool result
-or operator surface, with no external fallback.
-
-### Re-file after a steer
-
-The operator asks for a shorter draft. Filing again for the same
-(counterparty, channel) returns `refiled: true`, the sidecar text and hash
-change, and `updated_at` advances. An approve clicked on the old panel row
-carries the old epoch and is ignored.
-
-### Gate refusal
-
-```text
-DeskApprovalError: baseline gate refused this draft: the ledger shows a
-signed contract for 'acme-supplier'. Evidence: master agreement executed
-2026-08-14. Recommendation: do not ask. Re-file with
-force_despite_signed_contract=true if this is genuinely a new thread.
-```
-
-### Delivery footer in an internal channel
-
-```text
-Confirmed for Friday, start date 2026-09-08.
-approved by operator-a · receipt 118 · draft sha256 9f2c8a1b2d3e4f50
-```
-
-## Invariants to test
-
-- Filing receipts go only to configured, verified internal ops; the origin
-  receives one only when it is that verified internal destination.
-- An unknown origin stays quiet. An unavailable internal destination uses the
-  internal tool result or operator surface, with no external fallback.
-- Same (counterparty, channel) filed twice yields one obligation, two epochs.
-- A decision with a stale epoch never results in a delivery row.
-- Two concurrent claimants yield one dispatch permission; losers never attempt transport.
-- Unknown outcomes and failed receipt persistence never enable an automatic retry.
-- Successful completion records the receipt and sent status in one transaction.
-- An altered epoch, text, hash or destination cannot acquire or begin a claim.
-- Active claims block re-file; only pre-dispatch cancellation can release that hold.
-- Gate unavailable stamps the marker; gate signed refuses without force.
-- Auto-ttl never fires against text the operator has since re-filed.
+Deep dive: [references/ledger-depth.md](references/ledger-depth.md) — objects, gates, delivery claims, invariants.

@@ -3,10 +3,10 @@
   "short": "Acme",
   "role": "supplier",
   "date": "September 2, 2026",
-  "legal": "Acme Compute Ltd",
+  "legal": "Acme Compute Limited",
   "juris": "England and Wales company",
-  "addr": "1 Example Street, London",
-  "signer": "A. Person",
+  "addr": "10 Example Road, London",
+  "signer": "J. Example",
   "title": "Director",
   "email": "signer@example.com",
   "schedule": [

@@ -1,45 +1,66 @@
 ---
 name: orch-add-feature
-description: Orchestrate building a brand-new feature end to end — research, plan, TDD implementation, review, and gated commit — by delegating each phase to the matching ECC agent. Use when adding a capability that does not exist yet.
-metadata:
-  origin: ECC
+description: Orchestrate adding a brand-new capability end to end — research existing solutions, plan thin slices, TDD implementation, review with security pass when triggered, and gated commit — via the shared orch-pipeline. Use when the requested behavior does not exist yet; not for fixing broken behavior or altering existing behavior.
 ---
 
-# orch-add-feature
+# orch-add-feature: net-new capability, gated
 
-Actor · action · target: **orch · add · feature**. Thin wrapper over the shared
-engine in [`orch-pipeline`](../orch-pipeline/SKILL.md).
+Thin wrapper over [`orch-pipeline`](../orch-pipeline/SKILL.md). Choose this
+operation only when the capability genuinely does not exist. If it exists and
+is broken, that is `orch-fix-defect`; if it exists and should behave
+differently, `orch-change-feature`. The distinction matters because each has
+a different first move and a different test strategy.
 
-## When to Use
+## Settings
 
-- The user wants a capability that does **not exist yet** ("add", "build",
-  "implement", "support …").
-- It is net-new behavior — not a correction (`orch-fix-defect`) and not an
-  alteration of existing behavior (`orch-change-feature`).
+- **Size floor:** standard — research and plan run unless the feature is
+  clearly small (one file, no new contract, no ambiguity).
+- **Phases:** Intake → Research → Plan → Implement → Review → Commit.
+  No Scaffold phase; that belongs to MVP bootstrapping.
+- **First move in Implement:** write new failing tests describing the new
+  behavior, then build to green, slice by slice.
 
-## Operation settings
+## Flow
 
-- **Default size floor:** standard — run Research + Plan unless clearly small.
-- **Phase mask:** 0 → 1 → 2 → 4 → 5 → 6 (skip 3 Scaffold; that is MVP-only).
-- **First move (phase 4):** write *new* failing tests for the new behavior, then
-  implement to green.
+1. Classify size (pipeline Step 0) and state it.
+2. Research before inventing: existing code, maintained libraries, vendor
+   docs. A feature that duplicates a library you already depend on is a
+   liability, not an achievement.
+3. Plan as thin vertical slices — each slice usable/verifiable on its own,
+   ordered so the riskiest unknown is retired early. **Gate 1:** user
+   approves the task list before code.
+4. TDD each task. New behavior gets new tests; do not weaken existing tests
+   to make room — if an existing test contradicts the feature, that is a
+   design question to surface, not an edit to sneak through.
+5. Review the diff; add security review if the feature touches auth, input,
+   queries, paths, external APIs, crypto, or secrets.
+6. **Gate 2:** diff summary and `feat:` commit message(s) confirmed by the
+   user before committing.
 
-## How It Works
-
-1. Run the `orch-pipeline` engine with the settings above.
-2. Classify size first; small / trivial features collapse toward 4 → 5 → 6.
-3. Stop at **Gate 1** (plan approval) and **Gate 2** (pre-commit).
-4. Add `security-reviewer` if the feature touches a security trigger.
-
-> Related: `/feature-dev` is a standalone version of this flow. `orch-add-feature`
-> differs by sharing the `orch-pipeline` engine — the size classifier and the two
-> gates — with the rest of the family, so it right-sizes trivial features to 4 → 5 → 6.
+Small/trivial features collapse toward Implement → Review → Commit, but the
+gates that remain still bind.
 
 ## Example
 
+```text
+"Add OAuth2 login"
+→ research existing auth in repo + maintained libraries
+→ plan: provider config, callback route, session linking, tests  [Gate 1]
+→ TDD each slice; security review (auth path)
+→ commit feat: add OAuth2 login  [Gate 2]
 ```
-orch-add-feature: add OAuth2 login to nws-poller
-→ research existing auth libs → plan task_list  [GATE 1: approve]
-→ TDD each task → code-review (+ security-reviewer: auth path)
-→ commit  [GATE 2: confirm]
-```
+
+## Pitfalls
+
+- Building the whole feature before the first test or first runnable slice.
+- Scope creep mid-implementation without returning to Gate 1.
+- Adding a dependency for a trivial helper, or hand-rolling auth/crypto that
+  a maintained library already solves.
+- Declaring done with the happy path only: error, empty, and unauthorized
+  paths are part of the feature.
+
+## Verification gate
+
+Approved plan followed or deviations re-approved; new tests failed before and
+pass now; existing suite still green; security review done if triggered;
+commit confirmed at Gate 2 and scoped to the feature.

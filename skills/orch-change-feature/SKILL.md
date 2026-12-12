@@ -1,43 +1,64 @@
 ---
 name: orch-change-feature
-description: Orchestrate altering an existing, working feature to new desired behavior — update its tests to the new spec, change the implementation to match, review, and gated commit. Use when behavior is not broken but should be different.
-metadata:
-  origin: ECC
+description: Orchestrate changing existing, working behavior to a new specification — update tests to express the new behavior first, change implementation to match, review, and gated commit — via the shared orch-pipeline. Use when behavior is not broken but should be different; not for bug fixes or net-new capabilities.
 ---
 
-# orch-change-feature
+# orch-change-feature: working behavior, new spec
 
-Actor · action · target: **orch · change · feature**. Thin wrapper over the
-shared engine in [`orch-pipeline`](../orch-pipeline/SKILL.md).
+Thin wrapper over [`orch-pipeline`](../orch-pipeline/SKILL.md). The defining
+fact: nothing is broken. The current tests passing is correct, and the job is
+to move both behavior and tests to a new, intended spec — which is why this
+is neither `orch-fix-defect` (no bug to reproduce) nor `orch-add-feature`
+(the capability exists).
 
-## When to Use
+## Settings
 
-- An existing feature **works**, but the desired behavior is different ("change",
-  "adjust", "make it also …", "instead of X do Y").
-- Distinguish from siblings:
-  - **not** broken → not `orch-fix-defect` (no bug to reproduce).
-  - **not** new → not `orch-add-feature` (the capability already exists).
+- **Size floor:** small — most tweaks touch a function or two; escalate to a
+  full plan only at standard size or above.
+- **Phases:** Intake → (Research only if the new behavior needs it) → light
+  Plan → Implement → Review → Commit.
+- **First move in Implement:** update the existing tests to assert the new
+  desired behavior and watch them fail for the right reason, then change the
+  implementation until they pass. Tests-first is what separates an intentional
+  change from an accidental one.
 
-## Operation settings
+## Flow
 
-- **Default size floor:** small — most tweaks are a function or two.
-- **Phase mask:** 0 → (1 only if the new behavior needs research) → light 2 →
-  4 → 5 → 6.
-- **First move (phase 4):** update the *existing* tests to express the new
-  desired behavior, then change the implementation until they pass. Changing the
-  tests first is what separates a tweak from a fix.
-
-## How It Works
-
-1. Run the `orch-pipeline` engine with the settings above.
-2. Keep the plan light — only `standard`+ size warrants the full `planner` pass.
-3. Stop at **Gate 1** (plan / changed-test approval) and **Gate 2** (pre-commit).
-4. Add `security-reviewer` if the change touches a security trigger.
+1. Restate old behavior, new behavior, and what must *not* change. Pin down
+   edge cases the request glosses over (boundary values, existing data,
+   callers relying on the old behavior) before editing.
+2. Find every test and caller encoding the old behavior. A change that
+   updates the implementation but leaves a caller assuming the old contract
+   is a future defect with today's date on it.
+3. **Gate 1** (when a plan/changed-test set is produced): user confirms the
+   new spec as expressed in the updated tests.
+4. Change implementation to green; keep the diff minimal — resist bundling
+   refactors or unrelated fixes into a behavior change, they muddy review
+   and rollback.
+5. Review; security review if a trigger is touched.
+6. **Gate 2:** confirm diff and commit message (`feat:` or `fix:`-free
+   wording that says behavior changed, e.g. `feat: alert at 2 warnings`).
 
 ## Example
 
+```text
+"Alert at 2 warnings instead of 3"
+→ update threshold tests to the new spec (fail: still alerts at 3)
+→ change threshold logic (pass); check other callers of the constant
+→ review → commit  [Gate 2]
 ```
-orch-change-feature: make nws-poller alert at 2 warnings instead of 3
-→ update threshold tests to new spec → change impl to green
-→ code-review → commit  [GATE 2: confirm]
-```
+
+## Pitfalls
+
+- Changing code first and editing tests afterward to match whatever happened.
+- Missing a second place the old behavior is encoded (config default, docs,
+  another service's expectation).
+- Silent contract break for external callers: if the behavior is an API,
+  versioning/deprecation is part of the change, not an afterthought.
+- "While I'm here" refactors that make the behavior diff unreviewable.
+
+## Verification gate
+
+Updated tests demonstrably failed against old code and pass against new;
+unchanged-behavior tests still pass untouched; callers/contracts checked;
+gates honored; commit message states the behavior change plainly.

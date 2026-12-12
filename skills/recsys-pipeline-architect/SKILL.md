@@ -1,115 +1,48 @@
 ---
 name: recsys-pipeline-architect
-description: Design composable recommendation, ranking, and feed pipelines using the six-stage Source→Hydrator→Filter→Scorer→Selector→SideEffect framework popularized by xAI's open-sourced For You algorithm. Use this skill whenever the user is building any system that picks "the top K items for a (user, context)" — social feeds, content CMSs, RAG rerankers, task prioritizers, notification triage, search reranking, ad ranking.
-metadata:
-  origin: community
+description: Design recommendation, ranking, and feed systems as a composable six-stage pipeline — source, hydrate, filter, score, select, side effects — for feeds, search reranking, RAG rerankers, notification triage, task prioritization, and ad ranking. Use whenever a system must pick the top K items for a user in a context.
 ---
 
-# recsys-pipeline-architect
+# Recommendation Pipeline Architect
 
-A spec-and-scaffold skill for building composable recommendation, ranking, and feed pipelines. It encodes the **six-stage pattern** — Source → Hydrator → Filter → Scorer → Selector → SideEffect — popularized by xAI's open-sourced [For You algorithm](https://github.com/xai-org/x-algorithm) (Apache 2.0). This skill is an independent reimplementation of the pattern (MIT) — no code copied from the original.
+## When this fits — and when it does not
+Fits: "choose the best K of N for this user/context, repeatedly, with rules." Does not fit: a static sort, a single SQL `ORDER BY` that already satisfies users, or pure retrieval with no ranking decision. Do not build a pipeline to sort ten items.
 
-Upstream: <https://github.com/mturac/recsys-pipeline-architect>
+## The six stages (keep them separate; each is testable alone)
+1. **Source** — gather candidates from one or more generators (follow graph, embeddings/ANN, trending, rules, recency). Over-generate: recall here caps everything downstream. Record which source produced each candidate.
+2. **Hydrate** — attach the features scoring and filtering need (author, age, embeddings, counts, user state). Batch fetches; a per-candidate query is a latency bug.
+3. **Filter** — hard constraints only: blocked/muted, already seen, policy, eligibility, dedupe, freshness floor. If it can be outweighed by a high score, it is not a filter.
+4. **Score** — estimate value. Prefer predicting several outcomes (click, dwell, share, hide, report) and combining them with explicit weights over one opaque number; weights are product policy and should be tunable without retraining.
+5. **Select** — pick top K with diversity and constraints: cap per author/topic, mix sources, reserve exploration slots, apply position-aware rules.
+6. **Side effects** — log impressions with full context (candidate set, scores, weights, model version), mark seen, update counters. Logging is a stage, not an afterthought: no logs, no offline evaluation, no debugging.
 
-## When to Use
+Order matters: filtering before scoring saves compute and prevents ineligible items winning; selection after scoring is where diversity lives — do not bake diversity into the score.
 
-- User wants to build any system that picks "the top K items for a user/context"
-- User asks "how should I rank X" or describes a feed/personalization problem
-- User has a scoring function and needs the pipeline plumbing around it
-- User wants to migrate from a single relevance score to multi-action prediction with tunable weights
-- User is wrapping an LLM/ML scorer and needs filters, hydrators, side-effects, and a runnable scaffold in their stack (TypeScript / Go / Python)
-- Triggers: "recommendation system", "feed algorithm", "ranking pipeline", "for you feed", "candidate pipeline", "content recommender", "pipeline architecture for recsys", "RAG retrieval reranker"
+## Design workflow
+1. Define the objective in user terms and the guardrail metrics that must not regress (hide rate, reports, latency p95, cost per request).
+2. Inventory candidate sources and their recall/latency; set a candidate budget per source.
+3. List features, their freshness, and where they are computed (online vs precomputed). Check for leakage: a feature must exist at serving time exactly as in training.
+4. Decide scoring: heuristic, learned model, or hybrid; single vs multi-action; whether candidates are scored independently (parallelizable, cacheable) or with cross-candidate context (better diversity, harder to scale).
+5. Specify selection constraints and exploration policy (epsilon, bandit, or fixed slots) with a kill switch.
+6. Define logging schema and offline evaluation (replay, interleaving, or holdout) before launch; plan the online A/B with guardrails and a rollback trigger.
 
-## When NOT to Use
+## Trade-offs to surface explicitly
+- Freshness vs latency vs cost: real-time features and large candidate pools are expensive.
+- Exploitation vs exploration: never exploring freezes the system around early winners.
+- Personalization vs privacy: which signals are used, retained, and explainable to the user.
+- Engagement vs satisfaction: optimizing clicks alone reliably degrades trust; include negative signals.
 
-- Model architecture work (transformer design, two-tower retrieval, embedding training) — this skill is plumbing *around* the model, not the model itself
-- Pure ML training pipelines — the scoring function is the user's responsibility
-- Operating a deployed pipeline (monitoring, autoscaling) — out of scope
+## Pitfalls
+- Training-serving skew from features computed differently offline and online.
+- Feedback loops: the system only learns about what it already shows; log propensities and keep exploration.
+- Scoring before filtering, then "fixing" ineligible winners downstream.
+- No candidate-source attribution, so recall problems are invisible.
 
-## The six-stage framework
+## Verification gate
+- Each stage has unit tests and its own metrics (source recall, filter drop reasons, score distribution, selection diversity).
+- Offline replay on logged data reproduces serving decisions for a sampled request.
+- Shadow or canary run shows latency/cost within budget and guardrails flat before full rollout.
 
-| # | Stage | Job | Parallel? |
-|---|---|---|---|
-| 1 | **Source** | Fetch candidates from one or more origins | Yes — multiple sources run in parallel |
-| 2 | **Hydrator** | Enrich each candidate with metadata needed for filtering and scoring | Yes — independent hydrators run in parallel |
-| 3 | **Filter** | Drop candidates that should never be shown (blocked, expired, duplicate, ineligible) | Sequential — each filter sees fewer items |
-| 4 | **Scorer** | Assign each surviving candidate one or more scores | Sequential — later scorers see earlier scores |
-| 5 | **Selector** | Sort by final score, return top K | Single op |
-| 6 | **SideEffect** | Cache served IDs, log impressions, emit events, update counters | Async — must never block the response |
+## Deep-dive reference
 
-### Why this exact order
-
-- Sources before hydration: know what candidates exist before paying to enrich them
-- Hydration before filtering: many filters need metadata the source did not provide
-- Filtering before scoring: scoring is the expensive stage; drop the ineligible first
-- Scorer chain (not single scorer): real systems compose ML scoring + diversity reranking + business rules
-- Selector after scoring: keeps scoring deterministic and cacheable
-- SideEffects last and async: side effects must never block the user response
-
-## Workflow when invoked
-
-Walk the user through these eight steps:
-
-1. **Clarify the use case** (one round, three questions): items being ranked? input context? language/runtime?
-2. **Identify the candidate sources**: usually in-network (followed/owned/subscribed) + out-of-network (ML retrieval / trending / similar-to-liked)
-3. **List required hydrations**: for each filter and scorer, what data does it need that the source did not provide?
-4. **List the filters**: duplicate, self, age, block/mute, previously-served, eligibility. Order matters — cheap before expensive.
-5. **Design the scorer chain**: primary (ML) → combiner (multi-action with weights) → diversity → business rules
-6. **Selector**: sort descending by final score, take top K (or stratified mix for in-network/out-of-network)
-7. **SideEffects**: cache served IDs, emit impression events, update counters, log analytics — all fire-and-forget
-8. **Generate the scaffold** in the user's stack
-
-## Key trade-offs to surface (don't default silently)
-
-### 1. Single score vs multi-action prediction
-
-- **Single score**: train one model to predict relevance. To change behavior → retrain.
-- **Multi-action**: predict `P(action)` for many actions (read, like, share, skip, report), combine with weights at serving time. To change behavior → change weights. No retraining.
-
-The X For You system uses multi-action with both positive and negative weights. Recommend multi-action when the user expects to tune frequently.
-
-### 2. Candidate isolation in scoring
-
-- **Isolated**: each candidate scored independently. Deterministic, cacheable.
-- **Joint**: candidates attend to each other during scoring (e.g., transformer over batch). More expressive but non-deterministic across batches.
-
-Default to isolation. Joint only when there's a specific reason (e.g., explicit batch-aware diversity).
-
-### 3. Online vs offline
-
-- **Request-time (online)**: pipeline runs on each request. Latency budget: 100–300ms. Default.
-- **Pre-computed (offline batch)**: pipeline runs periodically, results cached. Lower latency, lower freshness.
-- **Hybrid**: candidate retrieval offline, ranking online.
-
-## Hard rules
-
-1. **Do not invent benchmark numbers.** "How much faster?" → "depends on workload, run it yourself."
-2. **Attribution discipline.** When the pattern is referenced, attribute as "popularized by xAI's open-sourced For You algorithm" / `github.com/xai-org/x-algorithm` (Apache 2.0).
-3. **No trademark use.** Do not name the user's artifact "X-like" or use "For You" branding. Pattern is free; brand is not. Suggested naming: "candidate pipeline", "feed pipeline", "ranking pipeline", "recsys pipeline".
-4. **Surface trade-offs.** Multi-action vs single, isolation vs joint, online vs offline — never default silently.
-5. **The generated scaffold must run.** No pseudocode passing as code.
-6. **Filter order matters.** Cheap before expensive. Universal before user-specific.
-7. **Side effects never block.** Wrap in fire-and-forget patterns (goroutines / promises without await / asyncio tasks).
-
-## Anti-Patterns
-
-- Scoring before filtering (wastes compute on candidates that will be dropped anyway)
-- Synchronous side effects (cache writes / impression emits blocking the response)
-- A single "relevance" score when the product needs to tune for multiple objectives (engagement vs safety vs diversity vs ads)
-- Joint scoring as default (non-deterministic, harder to cache, doesn't compose with reranking stages)
-- Generating pseudocode "for illustration" — the scaffold must actually run
-
-## Upstream contents
-
-The upstream repository at <https://github.com/mturac/recsys-pipeline-architect> ships:
-
-- Full `SKILL.md` with the complete 8-step workflow
-- 5 load-on-demand reference docs: interfaces in 4 languages (TS/Go/Python/Rust), multi-action scoring pattern, candidate isolation, filter cookbook (12 patterns), scorer cookbook (weighted sum, MMR, diversity penalty, position debiasing)
-- 3 runnable example scaffolds, every one green on its test suite:
-  - Strapi v5 plugin (TypeScript / Jest — 3/3 pass)
-  - Zentra-compatible pipeline (Go with generics — 3/3 pass)
-  - PMAI task prioritizer (Python / FastAPI / pytest — 3/3 pass)
-- v0.1.0 release tagged
-- MIT license; pattern attributed to xAI X For You algorithm (Apache 2.0)
-
-Install via skills.sh: `npx skills add mturac/recsys-pipeline-architect`
+See [`references/stage-cookbook-and-tradeoffs.md`](references/stage-cookbook-and-tradeoffs.md) for six-stage rationale, eight-step workflow, filter/scorer cookbooks, three trade-offs, hard rules, worked example.

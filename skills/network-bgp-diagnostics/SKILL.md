@@ -1,76 +1,65 @@
 ---
 name: network-bgp-diagnostics
-description: Diagnostics-only BGP troubleshooting patterns for neighbor state, route exchange, prefix policy, AS path inspection, and safe evidence collection. Use when a BGP neighbor is down, routes are missing, or prefix policy and AS path need inspection.
-metadata:
-  origin: community
+description: Read-only BGP troubleshooting — neighbor state interpretation, transport versus policy separation, advertised/received/installed route comparison, prefix-list and route-map inspection, AS-path checks, and evidence capture before any reset or policy change. Use when a BGP session is down or flapping, routes are missing, or unexpected prefixes are being advertised.
 ---
 
-# Network BGP Diagnostics
+# BGP diagnostics: evidence before resets
 
-Use this skill when a BGP session is down, flapping, established with missing
-routes, or advertising unexpected prefixes. The default workflow is read-only
-evidence collection; policy and reset actions belong in a reviewed change
-window.
+Clearing a BGP session destroys the very state you need to understand the
+problem, and usually just re-creates it. Work read-only until you can name the
+failing layer: transport, session negotiation, or route policy. Only then does
+a change-window action make sense.
 
-## When to Use
+## Scope the session precisely
 
-- BGP neighbors are stuck in Idle, Connect, Active, OpenSent, or OpenConfirm.
-- A session is Established but expected prefixes are missing.
-- A route-map, prefix-list, max-prefix limit, or AS path policy may be filtering
-  routes.
-- You need before/after evidence for a BGP change.
-- You are reviewing automation that parses BGP summary output.
+"BGP is down" is not a diagnosis. Pin down: neighbor address, local and
+remote AS, address family, and VRF. Commands against the global IPv4 table
+tell you nothing about a VPNv4 or IPv6 neighbor in a VRF, and many false
+leads come from looking at the wrong table.
 
-## Read-Only Triage Flow
-
-1. Identify the exact neighbor, address family, VRF, and local/remote ASNs.
-2. Capture summary state and last reset reason.
-3. Prove reachability to the peer source address.
-4. Check route policy references before assuming transport failure.
-5. Compare advertised, received, and installed routes where the platform
-   supports those commands.
+## Capture the baseline (read-only)
 
 ```text
 show bgp summary
 show bgp neighbors <peer>
-show ip route <peer>
-show tcp brief | include <peer>|:179
-show logging | include BGP|<peer>
+show logging | include BGP
 show running-config | section router bgp
-show ip prefix-list
-show route-map
 ```
 
-Use platform-specific address-family commands when the device uses VRFs, IPv6,
-VPNv4, or EVPN. Do not assume global IPv4 unicast.
+Record state, uptime/last-reset reason, message counts, and prefix counts
+with a timestamp. Last-reset reason and logs are perishable — grab them before
+anyone "just bounces it".
 
-## State Interpretation
+## Read the state, then check that layer
 
-| State | First checks |
-| --- | --- |
-| Established with prefix count | Route exchange is up; inspect policy and table selection |
-| Established with zero prefixes | Check inbound policy, max-prefix, advertised routes, and AFI/SAFI |
-| Active | TCP session is not completing; check routing, source, ACLs, and peer reachability |
-| Connect | TCP connection is in progress; check path and remote listener |
-| OpenSent/OpenConfirm | TCP works; check ASN, authentication, timers, capabilities, and logs |
-| Idle | Neighbor may be disabled, missing config, blocked by policy, or backoff timer |
+| State | What it tells you | Check next |
+|---|---|---|
+| Established, prefixes > 0 | Session and exchange work | Policy/table selection if routes still missing |
+| Established, 0 prefixes | Session fine, exchange empty | Inbound policy, max-prefix, peer actually advertising, AFI/SAFI match |
+| Active | TCP not completing | Routing to peer, update source, ACL/firewall on 179, peer listening |
+| Connect | TCP attempt in progress | Path reachability, return route |
+| OpenSent / OpenConfirm | TCP works, negotiation stuck | ASN mismatch, MD5/auth, timers, capabilities, logs |
+| Idle | Not even trying, or backing off | Neighbor shutdown/missing config, dampening/backoff, resource limits |
 
-## Transport Checks
+The common misread: **Active does not mean "the other side is down."** It
+means *your* side cannot complete TCP — frequently a missing return route to
+a loopback update-source, or an ACL that permits your SYN out but not the
+reply in.
+
+## Transport checks
 
 ```text
-ping <peer> source <local-source>
-traceroute <peer> source <local-source>
 show ip route <peer>
-show bgp neighbors <peer> | include BGP state|Last reset|Local host|Foreign host
+ping <peer> source <update-source>
+traceroute <peer> source <update-source>
 ```
 
-If the peer is sourced from a loopback, confirm both directions route to the
-loopback addresses and that the neighbor config uses the expected update source.
+Ping from the actual update-source, not the default interface — loopback-
+sourced sessions fail in ways a default ping will happily hide. Check ACL /
+control-plane policing hit counters and logs; do not disable filtering "to
+test", that converts diagnosis into exposure.
 
-Avoid disabling ACLs or firewall policy as a diagnostic shortcut. Read hit
-counters, logs, and path state first.
-
-## Route Policy Checks
+## Policy checks: advertised ≠ received ≠ installed
 
 ```text
 show bgp neighbors <peer> advertised-routes
@@ -80,89 +69,54 @@ show route-map <name>
 show bgp <prefix>
 ```
 
-Some platforms require additional configuration before `received-routes` is
-available. Do not add that configuration during incident triage unless the
-operator approves the change.
+Compare the three sets deliberately. A prefix can be received but rejected by
+inbound policy, accepted into the BGP table but lose best-path selection, or
+win BGP but not install due to a better IGP route / RIB failure. Each gap has
+a different owner and fix. Note that `received-routes` (pre-policy) often
+requires soft-reconfiguration to have been enabled *before* the routes
+arrived; enabling it mid-incident is a config change, and its absence proves
+nothing about what was sent.
 
-## AS Path And Prefix Review
+Also check the quiet killers: max-prefix limits (session drops when exceeded,
+sometimes with a restart timer), route-map sequence ordering, prefix-list
+`ge`/`le` bounds that exclude the exact prefix length being sent, and
+AS-path filters with unanchored regex.
 
-```text
-show bgp regexp _65001_
-show bgp regexp ^65001$
-show bgp <prefix>
-show bgp neighbors <peer> advertised-routes | include Network|Path|<prefix>
-```
+## AS-path inspection
 
-Use AS-path regex carefully. `_65001_` matches AS 65001 as a token. Plain
-`65001` can match longer ASNs or unrelated text.
+Use token boundaries: `show bgp regexp _65001_` matches AS 65001 as a whole
+AS; a bare `65001` also matches 165001 or unrelated digits. Anchor (`^65001$`
+for directly originated) when that is the question. Verify against a specific
+prefix with `show bgp <prefix>` rather than trusting aggregate counts.
 
-## Parser Pattern
+## Automating the parse
 
-```python
-import re
-from typing import Any
+If you script summary parsing, keep the raw output in the incident record.
+Summary formats differ across platforms, address families, and whether the
+neighbor is IPv6 — a regex tuned on one box will silently misread another.
+Treat "parser found no neighbors" as a parser alarm first, a network fact
+second.
 
-BGP_SUMMARY_RE = re.compile(
-    r"^(?P<neighbor>\d{1,3}(?:\.\d{1,3}){3})\s+"
-    r"(?P<version>\d+)\s+"
-    r"(?P<remote_as>\d+)\s+"
-    r"(?P<msg_rcvd>\d+)\s+"
-    r"(?P<msg_sent>\d+)\s+"
-    r"(?P<table_version>\d+)\s+"
-    r"(?P<input_queue>\d+)\s+"
-    r"(?P<output_queue>\d+)\s+"
-    r"(?P<uptime>\S+)\s+"
-    r"(?P<state_or_prefixes>\S+)$",
-    re.M,
-)
+## Change-window-only actions
 
-def parse_bgp_summary(raw: str) -> list[dict[str, Any]]:
-    rows = []
-    for match in BGP_SUMMARY_RE.finditer(raw):
-        state_or_prefixes = match.group("state_or_prefixes")
-        if state_or_prefixes.isdigit():
-            state = "Established"
-            prefixes_received = int(state_or_prefixes)
-        else:
-            state = state_or_prefixes
-            prefixes_received = None
-        rows.append({
-            "neighbor": match.group("neighbor"),
-            "remote_as": int(match.group("remote_as")),
-            "state": state,
-            "prefixes_received": prefixes_received,
-            "uptime": match.group("uptime"),
-        })
-    return rows
-```
+None of these are diagnostics: clearing/resetting the session (prefer
+route-refresh/soft options when a reset is truly approved), editing
+route-maps or prefix-lists, changing auth/timers/update-source, enabling
+received-route storage, or relaxing ACLs. Each needs authorization, a backup
+of the current config section, a rollback, and before/after evidence.
 
-Prefer structured parser output when available, but store raw output with the
-incident record because BGP summary formats vary by platform and address family.
+## Verification gate
 
-## Change-Window Only
+You are done diagnosing when you can state: the layer at fault, the evidence
+for it, what would change your mind, and — if a fix is proposed — the exact
+change, its blast radius, and how you will confirm routes flow afterward
+(prefix counts, specific prefix in table, application reachability).
 
-These actions can affect routing and should not be suggested as automatic
-diagnostics:
+## Pitfalls
 
-- Clearing a BGP session.
-- Changing neighbor authentication, timers, update source, route-maps, or
-  prefix-lists.
-- Enabling additional received-route storage.
-- Relaxing firewall, ACL, or control-plane policy.
-
-If a reset is approved, prefer the least disruptive soft or route-refresh option
-supported by the platform and document exactly why it is safe.
-
-## Anti-Patterns
-
-- Assuming `Active` always means the remote side is down.
-- Ignoring VRF, address family, or update-source differences.
-- Using broad AS-path regex without token boundaries.
-- Hard-resetting a peer before reading last reset reason and logs.
-- Treating missing `received-routes` output as proof that no routes arrived.
-
-## See Also
-
-- Skill: `cisco-ios-patterns`
-- Skill: `network-config-validation`
-- Skill: `network-interface-health`
+- Resetting first, reading logs never.
+- Checking the global table for a VRF neighbor.
+- Assuming Established means routes are installed.
+- Blaming the peer for an Active state caused by your own return routing.
+- "Fixing" a max-prefix drop by raising the limit without asking why the peer
+  suddenly sends more.

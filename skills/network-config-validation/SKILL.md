@@ -1,211 +1,129 @@
 ---
 name: network-config-validation
-description: Pre-deployment checks for router and switch configuration, including dangerous commands, duplicate addresses, subnet overlaps, stale references, management-plane risk, and IOS-style security hygiene. Use when reviewing a router or switch configuration before deployment.
-metadata:
-  origin: community
+description: Pre-deployment review of router/switch configuration — destructive commands, credential and management-plane exposure, duplicate addresses and subnet overlaps, dangling ACL/route-map/prefix-list references, and operational hygiene — as a fail-closed gate before a change window or automation push. Use when reviewing IOS-style config snippets or generated config before deployment.
 ---
 
-# Network Config Validation
+# Validating network config before it touches a device
 
-Use this skill to review network configuration before a change window or before
-an automation run touches production devices.
+A config snippet that parses is not a config that is safe. This review is a
+pre-flight gate: it catches the classes of mistake that cause outages or
+silent exposure, and it fails closed — anything destructive or credential-
+bearing stops the push until a human approves it with eyes open. It does not
+replace an engineer's review of intent, platform syntax, and rollback.
 
-## When to Use
+Authorization note: validate only configs you are entitled to see. Running
+configs contain secrets; treat files, diffs, and reports as sensitive, keep
+them access-controlled, and redact credential material from anything shared.
 
-- Reviewing Cisco IOS or IOS-XE style snippets before deployment.
-- Auditing generated config from scripts or templates.
-- Looking for dangerous commands, duplicate IP addresses, or subnet overlaps.
-- Checking whether ACLs, route-maps, prefix-lists, or line policies are referenced
-  but not defined.
-- Building lightweight pre-flight scripts for network automation.
+## Review in blast-radius order
 
-## How It Works
+1. **Destructive / irreversible commands** — anything that reloads, erases,
+   formats, removes a routing process or interface, resets AAA, or regenerates
+   crypto keys. These are never "part of the change" by accident; if one
+   appears, it must be the explicit, approved point of the change.
+2. **Credential and management-plane exposure** — plaintext or weakly hashed
+   passwords (`enable password`, `username ... password` instead of `secret`),
+   SNMPv2 community strings (especially `public`/`private`), SSHv1, Telnet on
+   VTY lines, VTY without an inbound access-class, missing exec-timeout.
+3. **Addressing collisions** — duplicate interface IPs, overlapping subnets
+   (including secondary addresses and loopbacks people forget), an address
+   that is the network/broadcast of its own subnet.
+4. **Dangling references** — ACLs, route-maps, prefix-lists, class-maps, or
+   interfaces referenced but never defined (often silently means "permit
+   all" or "match nothing", depending on the feature), and defined-but-unused
+   objects that suggest a half-finished edit.
+5. **Operational hygiene** — NTP, log timestamps, remote logging, login
+   banner, SNMPv3 authPriv instead of communities. Absence is a warning, not
+   a blocker, unless the change claims to fix it.
 
-Treat config validation as layered evidence, not as a complete parser. Regex
-checks are useful for pre-flight warnings, but final approval still needs a
-network engineer to review intent, platform syntax, and rollback steps.
+## Automate the mechanical layers
 
-Validate in this order:
-
-1. Destructive commands.
-2. Credential and management-plane exposure.
-3. Duplicate addresses and overlapping subnets.
-4. Stale references to ACLs, route-maps, prefix-lists, and interfaces.
-5. Operational hygiene such as NTP, timestamps, remote logging, and banners.
-
-## Dangerous Command Detection
-
-```python
-import re
-
-DANGEROUS_PATTERNS: list[tuple[re.Pattern[str], str]] = [
-    (re.compile(r"\breload\b", re.I), "reload causes downtime"),
-    (re.compile(r"\berase\s+(startup|nvram|flash)", re.I), "erases persistent storage"),
-    (re.compile(r"\bformat\b", re.I), "formats a device filesystem"),
-    (re.compile(r"\bno\s+router\s+(bgp|ospf|eigrp)\b", re.I), "removes a routing process"),
-    (re.compile(r"\bno\s+interface\s+\S+", re.I), "removes interface configuration"),
-    (re.compile(r"\baaa\s+new-model\b", re.I), "changes authentication behavior"),
-    (re.compile(r"\bcrypto\s+key\s+(zeroize|generate)\b", re.I), "changes device SSH keys"),
-]
-
-def find_dangerous_commands(lines: list[str]) -> list[dict[str, str | int]]:
-    findings = []
-    for line_number, line in enumerate(lines, start=1):
-        stripped = line.strip()
-        for pattern, reason in DANGEROUS_PATTERNS:
-            if pattern.search(stripped):
-                findings.append({
-                    "line": line_number,
-                    "command": stripped,
-                    "reason": reason,
-                })
-    return findings
-```
-
-## Duplicate IPs And Subnet Overlaps
+Regex checks are good tripwires and bad parsers. Scope them by section (a VTY
+check must not match an `access-class` belonging to another block), and treat
+every hit as "a human looks", not as proof.
 
 ```python
-import ipaddress
-import re
+import ipaddress, re
 from collections import Counter
 
-IP_ADDRESS_RE = re.compile(
-    r"^\s*ip address\s+"
-    r"(?P<ip>\d{1,3}(?:\.\d{1,3}){3})\s+"
-    r"(?P<mask>\d{1,3}(?:\.\d{1,3}){3})\b",
-    re.I | re.M,
-)
+BLOCKERS = [
+    (r"\breload\b", "reload: downtime"),
+    (r"\berase\s+(startup|nvram|flash)", "erases persistent storage"),
+    (r"\bno\s+router\s+(bgp|ospf|eigrp)\b", "removes a routing process"),
+    (r"\bcrypto\s+key\s+(zeroize|generate)\b", "changes SSH host keys"),
+    (r"\bsnmp-server\s+community\s+(public|private)\b", "default SNMP community"),
+    (r"\bip\s+ssh\s+version\s+1\b", "SSHv1 enabled"),
+    (r"\benable\s+password\b", "weak enable credential; use secret"),
+    (r"transport\s+input\s+.*telnet", "Telnet allowed on a line"),
+]
 
-def extract_interfaces(config: str) -> list[dict[str, str]]:
-    results = []
-    current = None
-    for line in config.splitlines():
+def scan_blockers(text: str) -> list[tuple[int, str]]:
+    hits = []
+    for lineno, line in enumerate(text.splitlines(), 1):
+        for pattern, why in BLOCKERS:
+            if re.search(pattern, line, re.I):
+                hits.append((lineno, why))  # report line + reason, not the secret-bearing text
+    return hits
+
+def addressing_problems(text: str) -> list[str]:
+    addrs, iface = [], None
+    for line in text.splitlines():
         if line.startswith("interface "):
-            current = line.split(maxsplit=1)[1]
-            continue
-        match = IP_ADDRESS_RE.match(line)
-        if current and match:
-            ip = match.group("ip")
-            mask = match.group("mask")
-            network = ipaddress.ip_interface(f"{ip}/{mask}").network
-            results.append({"interface": current, "ip": ip, "network": str(network)})
-    return results
-
-def find_duplicate_ips(config: str) -> list[str]:
-    ips = [entry["ip"] for entry in extract_interfaces(config)]
-    counts = Counter(ips)
-    return sorted(ip for ip, count in counts.items() if count > 1)
-
-def find_subnet_overlaps(config: str) -> list[tuple[str, str]]:
-    networks = [ipaddress.ip_network(entry["network"]) for entry in extract_interfaces(config)]
-    overlaps = []
-    for index, left in enumerate(networks):
-        for right in networks[index + 1:]:
-            if left.overlaps(right):
-                overlaps.append((str(left), str(right)))
-    return overlaps
+            iface = line.split(None, 1)[1]
+        m = re.match(r"\s*ip address (\d+\.\d+\.\d+\.\d+) (\d+\.\d+\.\d+\.\d+)", line)
+        if m and iface:
+            addrs.append((iface, ipaddress.ip_interface(f"{m.group(1)}/{m.group(2)}")))
+    problems = [f"duplicate IP {ip}" for ip, n in
+                Counter(str(a.ip) for _, a in addrs).items() if n > 1]
+    for i, (name_a, a) in enumerate(addrs):
+        for name_b, b in addrs[i + 1:]:
+            if a.network.overlaps(b.network) and a.ip != b.ip:
+                problems.append(f"{name_a} {a.network} overlaps {name_b} {b.network}")
+    return problems
 ```
 
-## Management-Plane Checks
+Extend the same idea for references: collect defined names
+(`ip access-list ... NAME`, `route-map NAME`, `ip prefix-list NAME`) and
+referenced names (`access-group NAME`, `route-map NAME in`, `distribute-list
+prefix NAME`), then diff the sets both ways.
 
-Parse VTY blocks by section so access-class checks do not spill across unrelated
-lines.
+## The human half of the gate
 
-```python
-import re
+- **Intent diff:** read the candidate against the current running config as a
+  diff. Every hunk should map to a stated purpose; unexplained hunks are how
+  template variables leak another site's values.
+- **Self-lockout check:** any change to VTY/AAA/SSH/ACLs on the path you are
+  connected through needs out-of-band access confirmed *before* applying, plus
+  a timed rollback (e.g. scheduled reload you cancel after verification) or
+  config-archive rollback where the platform supports it.
+- **Backup:** capture the pre-change running config, store it access-
+  controlled, and write the rollback commands now — not during the incident.
+- **Order of operations:** apply in an order that never leaves the device
+  unreachable mid-change (new ACL defined before it is applied; permit for
+  management added before the deny-all lands).
 
-def iter_blocks(config: str, starts_with: str) -> list[str]:
-    blocks = []
-    current: list[str] = []
-    for line in config.splitlines():
-        if line.startswith(starts_with):
-            if current:
-                blocks.append("\n".join(current))
-            current = [line]
-            continue
-        if current:
-            if line and not line.startswith(" "):
-                blocks.append("\n".join(current))
-                current = []
-            else:
-                current.append(line)
-    if current:
-        blocks.append("\n".join(current))
-    return blocks
+## Using it as an automation gate
 
-def check_vty_blocks(config: str) -> list[str]:
-    issues = []
-    for block in iter_blocks(config, "line vty"):
-        if re.search(r"transport\s+input\s+.*telnet", block, re.I):
-            issues.append("VTY allows Telnet; require SSH only.")
-        if not re.search(r"\baccess-class\s+\S+\s+in\b", block, re.I):
-            issues.append("VTY block has no inbound access-class source restriction.")
-        if not re.search(r"\bexec-timeout\s+\d+\s+\d+\b", block, re.I):
-            issues.append("VTY block has no explicit exec-timeout.")
-    return issues
-```
+Wire validation *before* Netmiko/NAPALM/Ansible pushes: blockers fail the run,
+warnings are reported but may pass if out of scope. Validate the exact bytes
+that will be pushed (post-templating), not the template. A dry-run diff
+against the device, where supported, is the final check — validation of a
+snippet in isolation cannot see what it collides with on the box.
 
-## Security Hygiene Checks
+## Verification gate
 
-```python
-SECURITY_PATTERNS = [
-    (re.compile(r"\bsnmp-server community\s+(public|private)\b", re.I),
-     "default SNMP community configured"),
-    (re.compile(r"\bsnmp-server community\s+\S+", re.I),
-     "SNMPv2 community string configured; prefer SNMPv3 authPriv"),
-    (re.compile(r"\bip ssh version 1\b", re.I),
-     "SSH version 1 enabled"),
-    (re.compile(r"\benable password\b", re.I),
-     "enable password is present; use enable secret"),
-    (re.compile(r"\busername\s+\S+\s+password\b", re.I),
-     "local username uses password instead of secret"),
-]
+Pass requires: zero unapproved blockers; no duplicate/overlapping addressing;
+no dangling references; management plane not weakened; diff fully explained;
+backup taken; rollback written and, for management-path changes, out-of-band
+access confirmed.
 
-BEST_PRACTICE_PATTERNS = [
-    (re.compile(r"\bntp server\b", re.I), "NTP server"),
-    (re.compile(r"\bservice timestamps\b", re.I), "log timestamps"),
-    (re.compile(r"\blogging\s+\S+", re.I), "logging destination or buffer"),
-    (re.compile(r"\bsnmp-server group\s+\S+\s+v3\s+priv\b", re.I), "SNMPv3 authPriv group"),
-    (re.compile(r"\bbanner\s+(login|motd)\b", re.I), "login banner"),
-]
+## Pitfalls
 
-def check_security(config: str) -> list[str]:
-    return [message for pattern, message in SECURITY_PATTERNS if pattern.search(config)]
-
-def check_missing_hygiene(config: str) -> list[str]:
-    return [
-        f"Missing {description}"
-        for pattern, description in BEST_PRACTICE_PATTERNS
-        if not pattern.search(config)
-    ]
-```
-
-## Examples
-
-### Change-Window Preflight
-
-1. Run dangerous-command checks on the exact snippet to be pasted.
-2. Run duplicate IP and subnet overlap checks against the full candidate config.
-3. Confirm every referenced ACL, route-map, and prefix-list exists.
-4. Confirm rollback commands and out-of-band access before any management-plane
-   change.
-
-### Automation Preflight
-
-Use validation as a blocking gate before Netmiko, NAPALM, Ansible, or vendor API
-automation pushes a generated config. Fail closed on dangerous commands and
-credentials. Warn on best-practice gaps that are outside the change scope.
-
-## Anti-Patterns
-
-- Treating regex validation as a device parser.
-- Applying generated config without a dry-run diff.
-- Recommending SNMPv2 community strings as a monitoring requirement.
-- Checking VTY blocks with regex that can accidentally span unrelated sections.
-- Testing firewall behavior by disabling ACLs instead of reading counters/logs.
-
-## See Also
-
-- Agent: `network-config-reviewer`
-- Agent: `network-troubleshooter`
-- Skill: `network-interface-health`
+- Regex across section boundaries producing false comfort (an `access-class`
+  found in the wrong block).
+- Checking the template instead of the rendered config.
+- Treating "no findings" as "correct" — validation cannot judge whether the
+  change achieves its purpose.
+- Pasting configs with live secrets into tickets, chats, or CI logs.
+- Fixing hygiene warnings inside an unrelated change window, expanding blast
+  radius for cosmetic gain.

@@ -1,121 +1,117 @@
 ---
 name: orch-pipeline
-description: Shared orchestration engine behind the orch-* skill family — the gated Research-Plan-TDD-Review-Commit pipeline, size classifier, agent and command map, and two human gates (plan approval, commit confirmation) that orch-* operation skills delegate to. Use indirectly via orch-add-feature, orch-fix-defect, orch-change-feature, orch-refine-code, or orch-build-mvp; read directly only when adding an orch operation or tuning shared phases.
-metadata:
-  origin: ECC
+description: Shared gated pipeline behind the orch-* operations — size classification, Research → Plan → (Scaffold) → TDD Implement → Review → Commit phases, two human gates (plan approval, commit confirmation), agent delegation map, and security-review triggers. Use indirectly via orch-add-feature, orch-change-feature, orch-fix-defect, orch-refine-code, or orch-build-mvp; read directly when adding an operation or tuning phases/gates.
 ---
 
-# Orchestrator Pipeline (shared engine)
+# The orch pipeline: one engine, five operations
 
-The `orch-*` skills are thin wrappers. They do not re-implement any work — they
-classify the request, choose which phases of *this* pipeline run, and delegate
-each phase to an existing ECC agent or command. This file is that pipeline.
+The `orch-*` skills are deliberately thin. Each classifies a request, selects
+which phases run, and sets a first-move rule; this file is the engine they
+share. Invoke an operation skill, not this one — read this directly only to
+extend the family or adjust the shared machinery.
 
-> Invoke an operation skill (`orch-add-feature`, `orch-fix-defect`, …) rather
-> than this engine directly. This file is the reference they point at.
+| Operation | Trigger | First move |
+|---|---|---|
+| `orch-add-feature` | capability does not exist yet | research, then plan a new slice |
+| `orch-change-feature` | works, but should behave differently | change the tests to the new spec first |
+| `orch-fix-defect` | behavior is broken | reproduce as a failing regression test |
+| `orch-refine-code` | behavior stays, structure improves | confirm green, then restructure |
+| `orch-build-mvp` | spec/design doc must become running software | ingest doc, slice vertically |
 
-## When to Use
+These compose existing commands/agents (`/plan`, `/feature-dev`,
+`/code-review`, `/build-fix`, refactor and TDD workflows) rather than
+replacing them; the family's contribution is consistent right-sizing and the
+two gates.
 
-- Loaded indirectly whenever an `orch-*` operation skill runs.
-- Read directly only when adding a new operation to the family or tuning the
-  shared phases, gates, or agent map.
+## Step 0 — Classify size, say it out loud
 
-## The operation family
+Ceremony scales with blast radius. Score files touched, new
+dependencies/contracts, and design ambiguity; take the highest tier any
+signal reaches, and state the tier in one line so the user can override.
 
-| Skill | Operation | Trigger | First move |
-|-------|-----------|---------|------------|
-| `orch-add-feature` | feature | capability does not exist yet | research + plan a new slice |
-| `orch-change-feature` | tweak | works, but desired behavior differs | amend existing behavior *and its tests* |
-| `orch-fix-defect` | fix | broken; behavior is wrong | reproduce as a failing test, then fix |
-| `orch-refine-code` | refactor | behavior stays, structure improves | restructure while keeping tests green |
-| `orch-build-mvp` | mvp | bootstrap from a design/spec doc | ingest doc → vertical slices |
+| Tier | Signals | Phases |
+|---|---|---|
+| trivial | one file, few lines, obvious | Implement → Review → Commit |
+| small | one function/file, clear after reading | (light research) → Implement → Review → Commit |
+| standard | 2–5 files, one real design choice | Research → Plan → Implement → Review → Commit |
+| large | cross-cutting, new external dep/public API/spec doc | Research → Plan → (Scaffold) → Implement → Review → Commit |
 
-> These wrappers **compose** existing ECC commands rather than replace them:
-> `/feature-dev`, `/plan`, `/code-review`, `/build-fix`, `/refactor-clean`, and
-> `/gan-build`, plus the `tdd-workflow` skill. The orch-* family adds the shared
-> size classifier and the two gates
-> on top of them, so one umbrella covers all five operations consistently.
+Intake always runs first. Anything touching a security trigger or a public
+contract is at least standard, whatever the file count says — a one-line auth
+change is not trivial.
 
-## Step 0 — Classify size (right-sizing)
+## Phases
 
-Ceremony scales to blast radius. Score the request on three signals, take the
-**highest** tier any signal reaches, and state the result in one line so the user
-can override:
-
-| Tier | Files touched | New dependency / contract | Design ambiguity | Phases that run |
-|------|---------------|---------------------------|------------------|-----------------|
-| trivial | 1, a few lines | none | none — the change is obvious | 4 → 5 → 6 |
-| small | 1 file / 1 function | none | clear once you read the code | (1 light) → 4 → 5 → 6 |
-| standard | 2–5 files | maybe a new internal module | one real choice to make | 1 → 2 → 4 → 5 → 6 |
-| large | many / cross-cutting | new external dep, public API, or a spec doc | multiple open questions | 1 → 2 → (3) → 4 → 5 → 6 |
-
-Phase 0 (Intake) always runs and is omitted from the mask column above. The
-tie-breaker: anything touching a security trigger (below) or a public API /
-contract is **at least** standard, regardless of file count.
-
-## The phases
-
-Each phase delegates — it does not do the work inline.
-
-- **0. Intake** — restate the request. For `orch-build-mvp`, read the spec/design
-  doc and extract scope, locked decisions, and a feature list.
-- **1. Research & Reuse** — per `rules/common/development-workflow.md`: `gh search repos` /
-  `gh search code`, then Context7 / vendor docs, then package registries, then
-  Exa. Prefer adopting a proven implementation over net-new code.
-- **2. Plan** — delegate to the `planner` agent (or `architect` /
-  `code-architect` for structural decisions). Output a `task_list` ordered as
-  thin vertical slices. → **GATE 1.**
-- **3. Scaffold** — `orch-build-mvp` only: stand up the first end-to-end slice.
-- **4. Implement (TDD)** — drive each task through the `tdd-guide` agent (or the `tdd-workflow` skill):
-  red → green → refactor. Honor the operation's first-move rule.
-- **5. Review** — `code-reviewer` agent / `/code-review`. Add `security-reviewer`
-  whenever the diff touches a security trigger (below).
-- **6. Commit** — conventional commits (`feat:` / `fix:` / `refactor:` / …), one
-  per logical chunk. → **GATE 2.**
+0. **Intake** — restate the request and the operation chosen; for MVP work,
+   read the spec and extract scope, locked decisions, and feature list.
+   Misclassification here (fix vs change vs add) poisons everything after, so
+   confirm the distinguishing question: broken, different, or new?
+1. **Research & reuse** — search existing code first, then proven libraries
+   and vendor docs, then the wider web. Adopting a maintained implementation
+   beats net-new code; record what was considered and rejected, briefly.
+2. **Plan** — delegate to a planner/architect agent. Output an ordered task
+   list of thin vertical slices, each independently verifiable. → **Gate 1.**
+3. **Scaffold** — MVP only: stand up the first end-to-end slice so later work
+   lands on a running skeleton.
+4. **Implement (TDD)** — per task: red, green, refactor, honoring the
+   operation's first-move rule. Build breaks escalate to a build-fix pass
+   rather than being wrestled inline for hours.
+5. **Review** — code review on the diff; add security review whenever a
+   trigger (below) is touched. Critical/high findings block Gate 2.
+6. **Commit** — conventional commits (`feat:`/`fix:`/`refactor:`…), one
+   logical change each. → **Gate 2.**
 
 ## The two gates
 
-This family is **gated, not autonomous**:
+This family is gated, not autonomous:
 
-1. **GATE 1 — after Plan.** Present the `task_list`; do not write implementation
-   code until the user approves.
-2. **GATE 2 — before Commit.** Present the diff summary and proposed messages;
-   do not commit until the user confirms.
+- **Gate 1, after Plan:** present the task list; write no implementation code
+  until the user approves. (Skipped only when size classification legitimately
+  produced no plan — trivial/small fix or tweak.)
+- **Gate 2, before Commit:** present the diff summary and proposed messages;
+  commit nothing until the user confirms.
 
-Everything between the gates flows without stopping.
+Between gates, flow without stopping for permission on each step. Gates exist
+to catch wrong direction and wrong history, not to narrate.
 
-## Agent / command map
+## Delegation map
 
-| Phase | Primary | Fallback / escalation |
-|-------|---------|----------------------|
-| Intake / understand | `code-explorer` | trace existing paths before a tweak, fix, or refactor |
-| Plan | `planner` | `architect`, `code-architect` for structural calls |
-| Implement | `tdd-guide` (or `tdd-workflow` skill) | `build-error-resolver` / `/build-fix` on build breaks |
-| Review | `code-reviewer` / `/code-review` | language reviewer (`python-reviewer`, `typescript-reviewer`, …) |
-| Security | `security-reviewer` | — |
-| MVP inner loop | `/gan-build "<brief>" --skip-planner` | drives `gan-generator` → `gan-evaluator`; tune `--max-iterations` / `--pass-threshold` |
+| Phase | Primary | Escalation |
+|---|---|---|
+| Understand existing code | code-explorer | trace call paths before changing |
+| Plan | planner | architect for structural decisions |
+| Implement | TDD guide/workflow | build-error resolver on breakage |
+| Review | code-reviewer | language-specific reviewer matching the repo |
+| Security | security-reviewer | — |
+| MVP inner loop | generator→evaluator harness | tune iterations/threshold per slice |
 
-Match the language reviewer to the repo (see the repo's own `CLAUDE.md`).
+## Security-review triggers
 
-## Security-review trigger
-
-Pull in `security-reviewer` when the diff touches any of: authentication or
-authorization, user-input handling, database queries, file-system paths,
-external API calls, cryptography, or secrets / credentials. (Per `rules/common/security.md`.)
+Pull in security review when the diff touches authentication/authorization,
+user-input handling, database queries, filesystem paths, external API calls,
+cryptography, or secrets/credentials. When unsure, include it — a needless
+review costs minutes; a missed one costs an incident.
 
 ## Handoff artifacts
 
-The pipeline carries no hidden state — the planning docs *are* the handoff:
+No hidden state: the task list drives implementation; larger work keeps its
+PRD/architecture notes in the repo's docs. If a phase's output cannot be
+shown to the user at its gate, it is not done.
 
-- `task_list` (from Plan) drives the Implement loop.
-- Larger work may also emit PRD / architecture / system_design under the repo's
-  `docs/` per `rules/common/development-workflow.md`.
-- Review findings (CRITICAL / HIGH) must be resolved before Gate 2.
+## Verification gate
 
-## Verification
+Size tier stated and matched the work; both gates honored (or legitimately
+absent at trivial size); security review ran iff a trigger was touched; new
+or changed behavior has tests that failed before and pass now; commits are
+conventional and singly scoped; review findings at critical/high are resolved
+or explicitly accepted by the user.
 
-- size tier was stated and matched the work
-- Gate 1 (plan) and Gate 2 (commit) were both honored
-- `security-reviewer` ran iff a security trigger was touched
-- commits are conventional and scoped to one logical change
-- new / changed behavior has tests; coverage ≥ 80% per `rules/common/testing.md`
+## Pitfalls
+
+- Running the full ceremony on a typo, or skipping the plan on a cross-cutting
+  change because "it's just a feature".
+- Treating Gate 1 approval of the plan as approval to commit whatever emerges.
+- Letting implementation drift from the approved task list without returning
+  to Gate 1 when scope materially changes.
+- Reviewing your own diff with the same agent/context that wrote it and
+  calling that independent.

@@ -1,221 +1,47 @@
 ---
 name: regex-vs-llm-structured-text
-description: Decision framework for parsing structured text (quizzes, forms, invoices, receipts, tables) with a hybrid regex-first pipeline — regex extraction handles 95%+ cheaply, a confidence scorer flags low-confidence items, and an LLM validator fixes only the edge cases. Use when choosing between regex and LLM for text extraction, building a cheap document parser, or optimizing extraction cost and accuracy.
-metadata:
-  origin: ECC
+description: Parse structured text — invoices, receipts, forms, quizzes, tables, logs — with a regex-first hybrid pipeline: deterministic extraction for the regular majority, confidence scoring to flag doubtful items, and an LLM only for flagged edge cases. Use when choosing between regex and LLM extraction or cutting parsing cost while holding accuracy.
 ---
 
-# Regex vs LLM for Structured Text Parsing
+# Regex vs LLM for Structured Text
 
-A practical decision framework for parsing structured text (quizzes, forms, invoices, documents). The key insight: regex handles 95-98% of cases cheaply and deterministically. Reserve expensive LLM calls for the remaining edge cases.
+## Decide by regularity, not fashion
+Ask three questions about the corpus:
+1. Does the format have stable anchors (labels, delimiters, fixed columns)? → regex/parser territory.
+2. How bad is a wrong field, and can errors be detected mechanically (checksums, totals, valid ranges)? Detectable errors make cheap extraction safe.
+3. What is the volume × per-call cost, and the latency budget? LLM-per-document rarely survives real volume.
+Pure LLM extraction fits low-volume, wildly variable documents. Pure regex fits rigid formats. Most real corpora are 90%+ regular with a messy tail — build the hybrid.
 
-## When to Activate
+## Hybrid architecture
+1. **Deterministic pass.** Regex/grammar extraction into a typed schema. Anchor on labels, not positions; tolerate whitespace/case variation; normalize numbers, dates, and units at extraction time.
+2. **Confidence scoring.** Score each field/document from mechanical signals: anchor found vs inferred, format validity, cross-field consistency (line items sum to total, end date after start), coverage (expected fields present). No signal, no confidence — default low.
+3. **Route by score.** High confidence → accept. Low → LLM with the document, the schema, and the deterministic attempt, asked to correct/complete specific fields, returning structured output validated against the schema. Still failing validation → human queue, never silent acceptance.
+4. **Learn from the tail.** Log every LLM correction; recurring patterns become new regex rules, shrinking LLM traffic over time.
 
-- Parsing structured text with repeating patterns (questions, forms, tables)
-- Deciding between regex and LLM for text extraction
-- Building hybrid pipelines that combine both approaches
-- Optimizing cost/accuracy tradeoffs in text processing
+## Implementation notes
+- Define the schema first (types, required fields, enums, ranges); both passes target it, and validation is shared code.
+- Keep regexes readable: named groups, `re.VERBOSE`-style layout, one pattern per field with unit tests from real samples.
+- Preserve provenance: store source span/offsets for each extracted value so errors are auditable and corrections are reviewable.
+- LLM prompt includes only the needed excerpt where possible; request JSON matching the schema; validate and retry once with the validation error, then escalate.
+- Never let the LLM invent missing values: instruct "null if absent," and treat nulls on required fields as low confidence.
 
-## Decision Framework
+## Measuring honestly
+Build a labeled sample (even 100–200 documents) spanning the messy tail. Report per-field accuracy for regex-only, LLM-only, and hybrid, plus cost and latency per 1,000 documents. Tune the confidence threshold on this set; a threshold chosen by vibes either wastes money or leaks errors.
 
-```
-Is the text format consistent and repeating?
-├── Yes (>90% follows a pattern) → Start with Regex
-│   ├── Regex handles 95%+ → Done, no LLM needed
-│   └── Regex handles <95% → Add LLM for edge cases only
-└── No (free-form, highly variable) → Use LLM directly
-```
+## Example routing
+Invoice with printed labels and a total that matches line items → regex, accepted. Same invoice scanned crookedly, total mismatched → LLM re-reads the totals region; if its numbers now reconcile, accept with provenance marked `llm-corrected`; if not, human review with both attempts shown.
 
-## Architecture Pattern
+## Pitfalls
+- Regexes fitted to the five samples you looked at; test against the tail.
+- Confidence scores that are always high because signals are missing, not satisfied.
+- Sending whole documents (and personal data) to an LLM when a redacted excerpt suffices — minimize and redact before any external call.
+- No feedback loop, so the same edge case pays LLM prices forever.
 
-```
-Source Text
-    │
-    ▼
-[Regex Parser] ─── Extracts structure (95-98% accuracy)
-    │
-    ▼
-[Text Cleaner] ─── Removes noise (markers, page numbers, artifacts)
-    │
-    ▼
-[Confidence Scorer] ─── Flags low-confidence extractions
-    │
-    ├── High confidence (≥0.95) → Direct output
-    │
-    └── Low confidence (<0.95) → [LLM Validator] → Output
-```
+## Verification gate
+- Labeled-set accuracy per field meets the target for the hybrid, with the threshold and costs recorded.
+- Every accepted value has provenance; every low-confidence item has a recorded disposition.
+- Adversarial samples (missing fields, swapped columns, OCR noise) route to LLM/human, not to silent wrong answers.
 
-## Implementation
+## Deep reference
 
-### 1. Regex Parser (Handles the Majority)
-
-```python
-import re
-from dataclasses import dataclass
-
-@dataclass(frozen=True)
-class ParsedItem:
-    id: str
-    text: str
-    choices: tuple[str, ...]
-    answer: str
-    confidence: float = 1.0
-
-def parse_structured_text(content: str) -> list[ParsedItem]:
-    """Parse structured text using regex patterns."""
-    pattern = re.compile(
-        r"(?P<id>\d+)\.\s*(?P<text>.+?)\n"
-        r"(?P<choices>(?:[A-D]\..+?\n)+)"
-        r"Answer:\s*(?P<answer>[A-D])",
-        re.MULTILINE | re.DOTALL,
-    )
-    items = []
-    for match in pattern.finditer(content):
-        choices = tuple(
-            c.strip() for c in re.findall(r"[A-D]\.\s*(.+)", match.group("choices"))
-        )
-        items.append(ParsedItem(
-            id=match.group("id"),
-            text=match.group("text").strip(),
-            choices=choices,
-            answer=match.group("answer"),
-        ))
-    return items
-```
-
-### 2. Confidence Scoring
-
-Flag items that may need LLM review:
-
-```python
-@dataclass(frozen=True)
-class ConfidenceFlag:
-    item_id: str
-    score: float
-    reasons: tuple[str, ...]
-
-def score_confidence(item: ParsedItem) -> ConfidenceFlag:
-    """Score extraction confidence and flag issues."""
-    reasons = []
-    score = 1.0
-
-    if len(item.choices) < 3:
-        reasons.append("few_choices")
-        score -= 0.3
-
-    if not item.answer:
-        reasons.append("missing_answer")
-        score -= 0.5
-
-    if len(item.text) < 10:
-        reasons.append("short_text")
-        score -= 0.2
-
-    return ConfidenceFlag(
-        item_id=item.id,
-        score=max(0.0, score),
-        reasons=tuple(reasons),
-    )
-
-def identify_low_confidence(
-    items: list[ParsedItem],
-    threshold: float = 0.95,
-) -> list[ConfidenceFlag]:
-    """Return items below confidence threshold."""
-    flags = [score_confidence(item) for item in items]
-    return [f for f in flags if f.score < threshold]
-```
-
-### 3. LLM Validator (Edge Cases Only)
-
-```python
-def validate_with_llm(
-    item: ParsedItem,
-    original_text: str,
-    client,
-) -> ParsedItem:
-    """Use LLM to fix low-confidence extractions."""
-    response = client.messages.create(
-        model="claude-haiku-4-5-20251001",  # Cheapest model for validation
-        max_tokens=500,
-        messages=[{
-            "role": "user",
-            "content": (
-                f"Extract the question, choices, and answer from this text.\n\n"
-                f"Text: {original_text}\n\n"
-                f"Current extraction: {item}\n\n"
-                f"Return corrected JSON if needed, or 'CORRECT' if accurate."
-            ),
-        }],
-    )
-    # Parse LLM response and return corrected item...
-    return corrected_item
-```
-
-### 4. Hybrid Pipeline
-
-```python
-def process_document(
-    content: str,
-    *,
-    llm_client=None,
-    confidence_threshold: float = 0.95,
-) -> list[ParsedItem]:
-    """Full pipeline: regex -> confidence check -> LLM for edge cases."""
-    # Step 1: Regex extraction (handles 95-98%)
-    items = parse_structured_text(content)
-
-    # Step 2: Confidence scoring
-    low_confidence = identify_low_confidence(items, confidence_threshold)
-
-    if not low_confidence or llm_client is None:
-        return items
-
-    # Step 3: LLM validation (only for flagged items)
-    low_conf_ids = {f.item_id for f in low_confidence}
-    result = []
-    for item in items:
-        if item.id in low_conf_ids:
-            result.append(validate_with_llm(item, content, llm_client))
-        else:
-            result.append(item)
-
-    return result
-```
-
-## Real-World Metrics
-
-From a production quiz parsing pipeline (410 items):
-
-| Metric | Value |
-|--------|-------|
-| Regex success rate | 98.0% |
-| Low confidence items | 8 (2.0%) |
-| LLM calls needed | ~5 |
-| Cost savings vs all-LLM | ~95% |
-| Test coverage | 93% |
-
-## Best Practices
-
-- **Start with regex** — even imperfect regex gives you a baseline to improve
-- **Use confidence scoring** to programmatically identify what needs LLM help
-- **Use the cheapest LLM** for validation (Haiku-class models are sufficient)
-- **Never mutate** parsed items — return new instances from cleaning/validation steps
-- **TDD works well** for parsers — write tests for known patterns first, then edge cases
-- **Log metrics** (regex success rate, LLM call count) to track pipeline health
-
-## Anti-Patterns to Avoid
-
-- Sending all text to an LLM when regex handles 95%+ of cases (expensive and slow)
-- Using regex for free-form, highly variable text (LLM is better here)
-- Skipping confidence scoring and hoping regex "just works"
-- Mutating parsed objects during cleaning/validation steps
-- Not testing edge cases (malformed input, missing fields, encoding issues)
-
-## When to Use
-
-- Quiz/exam question parsing
-- Form data extraction
-- Invoice/receipt processing
-- Document structure parsing (headers, sections, tables)
-- Any structured text with repeating patterns where cost matters
+See `references/deep-reference.md` for worked examples, decision tables, edge cases, and verification procedures that expand this skill.

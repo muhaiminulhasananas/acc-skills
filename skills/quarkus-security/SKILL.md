@@ -1,468 +1,98 @@
 ---
 name: quarkus-security
-description: "Quarkus security implementation patterns: JWT and OIDC authentication, @RolesAllowed RBAC and SecurityIdentity checks, Bean Validation and custom validators, parameterized Panache queries, BCrypt password hashing, CORS and security headers, rate limiting, audit logging, Vault or environment-variable secrets, and dependency CVE scanning. Use when adding authentication or authorization, validating input, managing secrets, or hardening a Quarkus application."
-metadata:
-  origin: ECC
+description: Hardening Quarkus services — OIDC/JWT authentication, @RolesAllowed and programmatic authorization, Bean Validation, parameterized Panache queries, password hashing, CORS and security headers, rate limiting, audit logging, secrets via env/vault, and dependency CVE scanning. Use when adding auth, validating input, managing secrets, or security-reviewing a Quarkus app.
 ---
 
-# Quarkus Security Review
+# Quarkus Security
 
-Best practices for securing Quarkus applications with authentication, authorization, and input validation.
-
-## When to Activate
-
-- Adding authentication (JWT, OIDC, Basic Auth)
-- Implementing authorization with @RolesAllowed or SecurityIdentity
-- Validating user input (Bean Validation, custom validators)
-- Configuring CORS or security headers
-- Managing secrets (Vault, environment variables, config sources)
-- Adding rate limiting or brute-force protection
-- Scanning dependencies for CVEs
-- Working with MicroProfile JWT or SmallRye JWT
+Authenticate at the edge, authorize at the resource *and* the data,
+validate everything crossing a boundary, and keep secrets out of the repo.
+Verify extension names/config keys against your Quarkus version's docs —
+security config is exactly where stale snippets hurt.
 
 ## Authentication
 
-### JWT Authentication
-
-```java
-// Resource protected with JWT
-@Path("/api/protected")
-@Authenticated
-public class ProtectedResource {
-
-  @Inject
-  JsonWebToken jwt;
-
-  @Inject
-  SecurityIdentity securityIdentity;
-
-  @GET
-  public Response getData() {
-    String username = jwt.getName();
-    Set<String> roles = jwt.getGroups();
-    return Response.ok(Map.of(
-        "username", username,
-        "roles", roles,
-        "principal", securityIdentity.getPrincipal().getName()
-    )).build();
-  }
-}
-```
-
-Configuration (application.properties):
-```properties
-mp.jwt.verify.publickey.location=publicKey.pem
-mp.jwt.verify.issuer=https://auth.example.com
-
-# OIDC
-quarkus.oidc.auth-server-url=https://auth.example.com/realms/myrealm
-quarkus.oidc.client-id=backend-service
-quarkus.oidc.credentials.secret=${OIDC_SECRET}
-```
-
-### Custom Authentication Filter
-
-```java
-@Provider
-@Priority(Priorities.AUTHENTICATION)
-public class CustomAuthFilter implements ContainerRequestFilter {
-
-  @Inject
-  SecurityIdentity identity;
-
-  @Override
-  public void filter(ContainerRequestContext requestContext) {
-    String authHeader = requestContext.getHeaderString(HttpHeaders.AUTHORIZATION);
-
-    // Reject immediately if header is absent or malformed
-    if (authHeader == null || !authHeader.startsWith("Bearer ")) {
-      requestContext.abortWith(Response.status(Response.Status.UNAUTHORIZED).build());
-      return;
-    }
-
-    String token = authHeader.substring(7);
-    if (!validateToken(token)) {
-      requestContext.abortWith(Response.status(Response.Status.UNAUTHORIZED).build());
-    }
-  }
-
-  private boolean validateToken(String token) {
-    // Token validation logic
-    return true;
-  }
-}
-```
+- Prefer OIDC (quarkus-oidc) with a real identity provider over hand-rolled
+  JWT parsing. If JWTs are verified locally (SmallRye JWT), pin issuer,
+  audience, and algorithms; reject `alg=none` and unexpected key sources;
+  keep clock-skew tolerance small.
+- Custom filters (`ContainerRequestFilter` / reactive equivalents) only
+  for genuinely custom schemes; set the `SecurityIdentity` properly
+  rather than passing principals through thread-locals that break on
+  reactive threads.
+- Tokens: short-lived access tokens, refresh handled by the IdP, no
+  tokens in URLs or logs.
 
 ## Authorization
 
-### Role-Based Access Control
-
-```java
-@Path("/api/admin")
-@RolesAllowed("ADMIN")
-public class AdminResource {
-
-  @GET
-  @Path("/users")
-  public List<UserDto> listUsers() {
-    return userService.findAll();
-  }
-
-  @DELETE
-  @Path("/users/{id}")
-  @RolesAllowed({"ADMIN", "SUPER_ADMIN"})
-  public Response deleteUser(@PathParam("id") Long id) {
-    userService.delete(id);
-    return Response.noContent().build();
-  }
-}
-
-@Path("/api/users")
-public class UserResource {
-
-  @Inject
-  SecurityIdentity securityIdentity;
-
-  @GET
-  @Path("/{id}")
-  @RolesAllowed("USER")
-  public Response getUser(@PathParam("id") Long id) {
-    // Check ownership
-    if (!securityIdentity.hasRole("ADMIN") &&
-        !isOwner(id, securityIdentity.getPrincipal().getName())) {
-      return Response.status(Response.Status.FORBIDDEN).build();
-    }
-    return Response.ok(userService.findById(id)).build();
-  }
-
-  private boolean isOwner(Long userId, String username) {
-    return userService.isOwner(userId, username);
-  }
-}
-```
-
-### Programmatic Security
-
-```java
-@ApplicationScoped
-public class SecurityService {
-
-  @Inject
-  SecurityIdentity securityIdentity;
-
-  public boolean canAccessResource(Long resourceId) {
-    if (securityIdentity.isAnonymous()) {
-      return false;
-    }
-
-    if (securityIdentity.hasRole("ADMIN")) {
-      return true;
-    }
-
-    String userId = securityIdentity.getPrincipal().getName();
-    return resourceRepository.isOwner(resourceId, userId);
-  }
-}
-```
-
-## Input Validation
-
-### Bean Validation
-
-```java
-// BAD: No validation
-@POST
-public Response createUser(UserDto dto) {
-  return Response.ok(userService.create(dto)).build();
-}
-
-// GOOD: Validated DTO
-public record CreateUserDto(
-    @NotBlank @Size(max = 100) String name,
-    @NotBlank @Email String email,
-    @NotNull @Min(18) @Max(150) Integer age,
-    @Pattern(regexp = "^\\+?[1-9]\\d{1,14}$") String phone
-) {}
-
-@POST
-@Path("/users")
-public Response createUser(@Valid CreateUserDto dto) {
-  User user = userService.create(dto);
-  return Response.status(Response.Status.CREATED).entity(user).build();
-}
-```
-
-### Custom Validators
-
-```java
-@Target({ElementType.FIELD, ElementType.PARAMETER})
-@Retention(RetentionPolicy.RUNTIME)
-@Constraint(validatedBy = UsernameValidator.class)
-public @interface ValidUsername {
-  String message() default "Invalid username format";
-  Class<?>[] groups() default {};
-  Class<? extends Payload>[] payload() default {};
-}
-
-public class UsernameValidator implements ConstraintValidator<ValidUsername, String> {
-  @Override
-  public boolean isValid(String value, ConstraintValidatorContext context) {
-    if (value == null) return false;
-    return value.matches("^[a-zA-Z0-9_-]{3,20}$");
-  }
-}
-
-// Usage
-public record CreateUserDto(
-    @ValidUsername String username,
-    @NotBlank @Email String email
-) {}
-```
-
-## SQL Injection Prevention
-
-### Panache Active Record (Safe by Default)
-
-```java
-// GOOD: Parameterized queries with Panache
-List<User> users = User.list("email = ?1 and active = ?2", email, true);
-
-Optional<User> user = User.find("username", username).firstResultOptional();
-
-// GOOD: Named parameters
-List<User> users = User.list("email = :email and age > :minAge",
-    Parameters.with("email", email).and("minAge", 18));
-```
-
-### Native Queries (Use Parameters)
-
-```java
-// BAD: String concatenation
-@Query(value = "SELECT * FROM users WHERE name = '" + name + "'", nativeQuery = true)
-
-// GOOD: Parameterized native query
-@Entity
-public class User extends PanacheEntity {
-  public static List<User> findByEmailNative(String email) {
-    return getEntityManager()
-        .createNativeQuery("SELECT * FROM users WHERE email = :email", User.class)
-        .setParameter("email", email)
-        .getResultList();
-  }
-}
-```
-
-## Password Hashing
-
-```java
-@ApplicationScoped
-public class PasswordService {
-
-  public String hash(String plainPassword) {
-    return BcryptUtil.bcryptHash(plainPassword);
-  }
-
-  public boolean verify(String plainPassword, String hashedPassword) {
-    return BcryptUtil.matches(plainPassword, hashedPassword);
-  }
-}
-
-// In service
-@ApplicationScoped
-public class UserService {
-  @Inject
-  PasswordService passwordService;
-
-  @Transactional
-  public User register(CreateUserDto dto) {
-    String hashedPassword = passwordService.hash(dto.password());
-    User user = new User();
-    user.email = dto.email();
-    user.password = hashedPassword;
-    user.persist();
-    return user;
-  }
-
-  public boolean authenticate(String email, String password) {
-    return User.find("email", email)
-        .firstResultOptional()
-        .map(u -> passwordService.verify(password, u.password))
-        .orElse(false);
-  }
-}
-```
-
-## CORS Configuration
-
-```properties
-# application.properties
-quarkus.http.cors=true
-quarkus.http.cors.origins=https://app.example.com,https://admin.example.com
-quarkus.http.cors.methods=GET,POST,PUT,DELETE
-quarkus.http.cors.headers=accept,authorization,content-type,x-requested-with
-quarkus.http.cors.exposed-headers=Content-Disposition
-quarkus.http.cors.access-control-max-age=24H
-quarkus.http.cors.access-control-allow-credentials=true
-```
-
-## Secrets Management
-
-```properties
-# application.properties - NO SECRETS HERE
-
-# Use environment variables
-quarkus.datasource.username=${DB_USER}
-quarkus.datasource.password=${DB_PASSWORD}
-quarkus.oidc.credentials.secret=${OIDC_CLIENT_SECRET}
-
-# Or use Vault
-quarkus.vault.url=https://vault.example.com
-quarkus.vault.authentication.kubernetes.role=my-role
-```
-
-### HashiCorp Vault Integration
-
-```java
-@ApplicationScoped
-public class SecretService {
-
-  @ConfigProperty(name = "api-key")
-  String apiKey; // Fetched from Vault
-
-  public String getSecret(String key) {
-    return ConfigProvider.getConfig().getValue(key, String.class);
-  }
-}
-```
-
-## Rate Limiting
-
-**Security Note**: Never use `X-Forwarded-For` directly — clients can spoof it.
-Use the actual remote address from the servlet request, or an authenticated
-identity (API key, JWT subject) when available.
-
-```java
-@ApplicationScoped
-public class RateLimitFilter implements ContainerRequestFilter {
-  private final Map<String, RateLimiter> limiters = new ConcurrentHashMap<>();
-
-  @Inject
-  HttpServletRequest servletRequest;
-
-  @Override
-  public void filter(ContainerRequestContext requestContext) {
-    String clientId = getClientIdentifier();
-    RateLimiter limiter = limiters.computeIfAbsent(clientId,
-        k -> RateLimiter.create(100.0)); // 100 requests per second
-
-    if (!limiter.tryAcquire()) {
-      requestContext.abortWith(
-          Response.status(429)
-              .entity(Map.of("error", "Too many requests"))
-              .build()
-      );
-    }
-  }
-
-  private String getClientIdentifier() {
-    // Use the container-provided remote address (not X-Forwarded-For).
-    // If behind a trusted proxy, configure quarkus.http.proxy.proxy-address-forwarding=true
-    // so getRemoteAddr() returns the real client IP.
-    return servletRequest.getRemoteAddr();
-  }
-}
-```
-
-## Security Headers
-
-```java
-@Provider
-public class SecurityHeadersFilter implements ContainerResponseFilter {
-
-  @Override
-  public void filter(ContainerRequestContext request, ContainerResponseContext response) {
-    MultivaluedMap<String, Object> headers = response.getHeaders();
-
-    // Prevent clickjacking
-    headers.putSingle("X-Frame-Options", "DENY");
-
-    // XSS protection
-    headers.putSingle("X-Content-Type-Options", "nosniff");
-    headers.putSingle("X-XSS-Protection", "1; mode=block");
-
-    // HSTS
-    headers.putSingle("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
-
-    // CSP — avoid 'unsafe-inline' for script-src as it negates XSS protection;
-    // use nonces or hashes instead. 'unsafe-inline' for style-src is acceptable
-    // when CSS frameworks require it, but prefer nonces where possible.
-    headers.putSingle("Content-Security-Policy",
-        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'");
-  }
-}
-```
-
-## Audit Logging
-
-```java
-@ApplicationScoped
-public class AuditService {
-  private static final Logger LOG = Logger.getLogger(AuditService.class);
-
-  @Inject
-  SecurityIdentity securityIdentity;
-
-  public void logAccess(String resource, String action) {
-    String user = securityIdentity.isAnonymous()
-        ? "anonymous"
-        : securityIdentity.getPrincipal().getName();
-
-    LOG.infof("AUDIT: user=%s action=%s resource=%s timestamp=%s",
-        user, action, resource, Instant.now());
-  }
-}
-
-// Usage in resource
-@Path("/api/sensitive")
-public class SensitiveResource {
-  @Inject
-  AuditService auditService;
-
-  @GET
-  @RolesAllowed("ADMIN")
-  public Response getData() {
-    auditService.logAccess("sensitive-data", "READ");
-    return Response.ok(data).build();
-  }
-}
-```
-
-## Dependency Security Scanning
-
-```bash
-# Maven
-mvn org.owasp:dependency-check-maven:check
-
-# Gradle
-./gradlew dependencyCheckAnalyze
-
-# Check Quarkus extensions
-quarkus extension list --installable
-```
-
-## Best Practices
-
-- Always use HTTPS in production
-- Enable JWT or OIDC for stateless authentication
-- Use `@RolesAllowed` for declarative authorization
-- Validate all input with Bean Validation
-- Hash passwords with BCrypt (never plaintext)
-- Store secrets in Vault or environment variables
-- Use parameterized queries to prevent SQL injection
-- Add security headers to all responses
-- Implement rate limiting for public endpoints
-- Audit sensitive operations
-- Keep dependencies updated and scan for CVEs
-- Use SecurityIdentity for programmatic checks
-- Set appropriate CORS policies
-- Test authentication and authorization paths
+- `@RolesAllowed` / `@Authenticated` / `@PermitAll` on resources —
+  default deny: an endpoint with no annotation should be a deliberate,
+  reviewed choice, ideally enforced by config (deny-unannotated where
+  supported).
+- Role checks are not ownership checks: verify the caller may access
+  *this* record (tenant/owner scoping in the query itself), or you have
+  IDOR with extra steps.
+- Programmatic checks via `SecurityIdentity` for contextual rules; test
+  denied paths, not just allowed ones.
+
+## Input handling
+
+- Bean Validation on DTOs (`@Valid`, constraints, custom validators for
+  domain rules) at the resource boundary; validate again at trust
+  boundaries deeper in (messages, files, callbacks).
+- Panache/JPQL/native queries parameterized always; sort/filter fields
+  allowlisted. Uploads: size limits, content-type sniffing, storage
+  outside web root, generated filenames.
+- Output encoding handled by the framework for JSON; be careful with any
+  HTML rendering, redirects (open-redirect allowlists), and SSRF-prone
+  URL fetching (allowlist hosts, block private ranges).
+
+## Passwords and secrets
+
+- If you must store passwords: BCrypt/Argon2 via a maintained library,
+  per-user salt (built in), sane cost, constant-time verification path,
+  breached-password screening where feasible. Prefer delegating to an IdP.
+- Secrets from environment or vault (e.g. HashiCorp Vault extension),
+  never in `application.properties` committed to git; rotate on exposure;
+  separate credentials per environment with least privilege.
+
+## HTTP hardening
+
+- CORS: explicit origin allowlist (no `*` with credentials), minimal
+  methods/headers.
+- Security headers: HSTS, `X-Content-Type-Options: nosniff`, frame
+  protection, a Content-Security-Policy that fits the app.
+- Rate limiting / throttling on auth and expensive endpoints; account
+  lockout or progressive delays against credential stuffing, designed so
+  attackers can't lock out victims trivially.
+- TLS everywhere; secure/HttpOnly/SameSite cookies if cookies are used;
+  CSRF protection for cookie-authenticated state changes.
+
+## Audit and dependencies
+
+- Audit log security events (auth success/failure, permission changes,
+  sensitive reads/writes) with actor, action, target, outcome, correlation
+  id — without logging secrets, tokens, or passwords. Ship logs somewhere
+  tamper-evident.
+- Scan dependencies and extensions for CVEs in CI (OWASP dependency-check
+  or equivalent) and actually triage findings; keep Quarkus platform
+  updates flowing — security fixes ride the platform BOM.
+
+## Pitfalls
+
+- `@PermitAll` by omission; role check without ownership check.
+- Hand-rolled crypto/JWT; secrets in properties files or Docker layers.
+- Verbose errors leaking stack traces, SQL, or user existence.
+- CORS wildcard copied from a tutorial into production.
+
+## Verification gate
+
+- [ ] Unauthenticated and wrong-role requests tested and denied.
+- [ ] Ownership/tenant scoping proven with another user's record id.
+- [ ] Validation, parameterized queries, upload limits in place.
+- [ ] Headers/CORS/rate limits verified on a running instance; CVE scan
+      clean or triaged; no secrets in repo or logs.
+
+## Deep reference
+
+Read [`references/deep-patterns.md`](references/deep-patterns.md) for the full detail: decision tables, worked examples, edge cases, pitfalls, and verification steps beyond this summary.

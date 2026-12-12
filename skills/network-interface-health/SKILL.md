@@ -1,36 +1,25 @@
 ---
 name: network-interface-health
-description: Diagnose interface errors, drops, CRCs, duplex mismatches, flapping, speed negotiation issues, and counter trends on routers, switches, and Linux hosts. Use when an interface shows errors, drops, CRCs, flapping, or a duplex or speed mismatch.
-metadata:
-  origin: community
+description: Diagnose physical-layer and queueing symptoms on router, switch, and Linux interfaces — CRC and input errors, runts/giants, input versus output drops, resets and flapping, speed/duplex mismatch, MTU problems — by comparing counter deltas on both ends of a link. Use when an interface shows errors, drops, flapping, or a negotiation mismatch, or users report loss on one segment.
 ---
 
-# Network Interface Health
+# Interface health: deltas, both ends, then conclusions
 
-Use this skill when a network symptom might be caused by a physical link, switch
-port, cable, transceiver, duplex setting, or congested interface.
+Interface counters are cumulative history, not current events. A port with a
+million CRCs may have been healthy for a year since a bad cable was replaced.
+Every diagnosis here rests on three habits: measure the *rate* over a known
+interval, look at *both ends* of the link, and separate physical errors from
+queueing drops before touching anything.
 
-## When to Use
-
-- A host or VLAN has packet loss, latency spikes, or intermittent reachability.
-- A switch or router interface shows CRCs, runts, giants, drops, resets, or flaps.
-- You need to compare both ends of a link before replacing hardware.
-- A change window needs before/after interface counter evidence.
-- Monitoring reports rising `ifInErrors`, `ifOutErrors`, or `ifOutDiscards`.
-
-## How It Works
-
-Interface counters are evidence, but the trend matters more than the absolute
-number. Capture a baseline, wait a measurement interval, capture again, then
-compare increments.
+## Capture a baseline (read-only)
 
 ```text
 show interfaces <interface>
 show interfaces <interface> status
-show logging | include <interface>|changed state|line protocol
+show logging | include <interface>
 ```
 
-On Linux hosts:
+Linux hosts:
 
 ```text
 ip -s link show <interface>
@@ -38,116 +27,91 @@ ethtool <interface>
 ethtool -S <interface>
 ```
 
-## Counter Reference
+Record counters with a timestamp, wait a defined interval (minutes, or long
+enough to reproduce the symptom), capture again, and work from the deltas.
+Do not clear counters to "start fresh" until the baseline is saved — clearing
+destroys evidence and, on shared devices, other people's baselines too.
+Clearing is a change; it needs the same authorization as other device actions.
 
-| Counter | Meaning | Common cause |
-| --- | --- | --- |
-| CRC | Received frame checksum failed | Bad cable, dirty fiber, bad optic, duplex mismatch |
-| input errors | Aggregate receive-side errors | Check sub-counters before concluding |
-| runts | Frames below minimum Ethernet size | Duplex mismatch, collision domain, faulty NIC |
-| giants | Frames larger than expected MTU | MTU mismatch or jumbo-frame boundary |
-| input drops | Device could not accept inbound packets | Burst, oversubscription, CPU path, queue pressure |
-| output drops | Egress queue discarded packets | Congestion, QoS policy, undersized uplink |
-| resets | Interface hardware reset | Flapping, keepalive, driver, optic, power |
-| collisions | Ethernet collision counter | Half duplex or negotiation mismatch |
+## Read the counters by family
 
-## Diagnosis Flow
+**Physical / framing** — CRC errors (received frame failed checksum: cable,
+dirty fiber, failing optic, duplex mismatch), runts (undersized frames:
+duplex/collision problems, faulty NIC), giants (oversized: MTU/jumbo boundary
+mismatch), resets (hardware/driver/optic/power, often with flaps),
+collisions (half-duplex operation where full was expected).
 
-### CRCs Or Input Errors
+**Queueing** — input drops (device could not accept inbound traffic: bursts,
+oversubscription, punt-to-CPU pressure), output drops (egress queue full:
+congestion, QoS policy, undersized uplink). Drops with clean physical
+counters are a capacity or policy story, not a cabling story.
 
-1. Confirm counters are incrementing, not just historical.
-2. Check both ends of the link. Receive-side errors usually point to the signal
-   arriving on that side, not necessarily the port reporting the error.
-3. Replace patch cable or clean/replace fiber and optics.
-4. Confirm speed/duplex settings match on both sides.
-5. Check logs for flap events around the same timestamp.
+Aggregate counters ("input errors") only tell you to look at the sub-counters;
+never conclude from the aggregate alone.
+
+## Diagnosis paths
+
+### CRCs / input errors incrementing
+Receive-side errors describe the signal *arriving* at that port, so the fault
+is usually upstream of it: the far-end transmitter, the cable/fiber, or the
+optic. Check the far end's output errors and state, then work the physical
+layer in cheap-to-expensive order: reseat/replace patch cable, clean or swap
+fiber and optics (one variable at a time, re-measuring between swaps), confirm
+speed/duplex agree on both sides. Correlate with log timestamps — errors that
+only increment during a nightly backup point at load-dependent marginal
+optics, not a dead cable.
 
 ### Drops
+Separate input from output first. For output drops, compare offered rate to
+link capacity and inspect queue/QoS counters before tuning anything: if a
+1G uplink carries 950 Mbps sustained, drops are arithmetic, and queue tuning
+only chooses *which* packets die. For input drops, look for burst sources,
+broadcast/multicast storms, and CPU-path punting. Prove congestion before
+prescribing for it.
 
-1. Separate input drops from output drops.
-2. Compare interface rate against capacity.
-3. Check QoS policy, queue counters, and whether the link is an oversubscribed
-   uplink.
-4. Treat queue tuning as secondary. First prove whether the link is congested.
+### Speed/duplex
+Prefer auto-negotiation on both ends of modern Ethernet. The classic failure
+is one side hard-set to full-duplex and the other left on auto: the auto side
+falls back to half, producing late collisions and CRCs under load while
+looking fine idle. If hard-setting is truly required, set both ends
+identically and document why.
 
-### Duplex And Speed
+### Flapping
+Count state changes in the log over a window and look for pattern: periodic
+flaps suggest keepalive/timer, power, or a marginal optic negotiating down;
+flaps correlated with traffic peaks suggest errors crossing a threshold;
+flaps on many ports at once suggest the switch, its power, or its uplink —
+not many simultaneous bad cables.
 
-Prefer auto-negotiation on modern Ethernet links when both sides support it. If
-one side must be fixed, configure both sides explicitly and document why. Never
-mix fixed speed/duplex on one side with auto on the other.
+## Scripting the parse
 
-```text
-show interfaces <interface> | include duplex|speed
-```
+When automating, slice each interface's block from its header to the next
+header before extracting counters; fixed-width character windows misassign
+counters on long blocks. Keep raw output with the parsed result, and alert on
+delta-over-interval, never on absolute counter values.
 
-## Safe Parser Example
+## Worked example
 
-Slice each interface block from one header to the next. Do not use an arbitrary
-character window; large interface blocks can cause counters to be missed or
-assigned to the wrong port.
+Users on one floor report loss; the access switch port shows CRCs. Baseline
+both the switch port and the host NIC, wait ten minutes of normal use: CRCs
+increment on the switch receive side, host transmit clean, duplex full/full.
+That points at the path host→switch: swap the patch lead, re-baseline, deltas
+stop. Had output drops incremented instead with clean CRCs, the next step
+would have been uplink utilization, not cabling.
 
-```python
-import re
-from typing import Any
+## Verification gate
 
-HEADER_RE = re.compile(
-    r"^(?P<name>\S+) is (?P<status>(?:administratively )?down|up), "
-    r"line protocol is (?P<protocol>up|down)",
-    re.I | re.M,
-)
-ERROR_RE = re.compile(r"(?P<input>\d+) input errors, (?P<crc>\d+) CRC", re.I)
-DROP_RE = re.compile(r"(?P<output>\d+) output errors", re.I)
-DUPLEX_RE = re.compile(r"(?P<duplex>Full|Half|Auto)-duplex,\s+(?P<speed>[^,]+)", re.I)
+A fix is verified when, over an interval that previously produced errors
+under comparable load, the relevant deltas stay at zero (or drops are
+explained by measured saturation with a capacity decision recorded), both
+ends agree on speed/duplex/MTU, and the log shows no new flaps.
 
-def parse_show_interfaces(raw: str) -> list[dict[str, Any]]:
-    headers = list(HEADER_RE.finditer(raw))
-    interfaces = []
-    for index, header in enumerate(headers):
-        end = headers[index + 1].start() if index + 1 < len(headers) else len(raw)
-        block = raw[header.start():end]
-        errors = ERROR_RE.search(block)
-        drops = DROP_RE.search(block)
-        duplex = DUPLEX_RE.search(block)
-        interfaces.append({
-            "name": header.group("name"),
-            "status": header.group("status"),
-            "protocol": header.group("protocol"),
-            "duplex": duplex.group("duplex") if duplex else "unknown",
-            "speed": duplex.group("speed").strip() if duplex else "unknown",
-            "input_errors": int(errors.group("input")) if errors else 0,
-            "crc_errors": int(errors.group("crc")) if errors else 0,
-            "output_errors": int(drops.group("output")) if drops else 0,
-        })
-    return interfaces
-```
-
-## Examples
-
-### CRCs On One Switch Port
-
-1. Capture counters on the local port.
-2. Capture counters on the connected remote port.
-3. Replace the cable or optic before changing routing or firewall rules.
-4. Clear counters only after recording the baseline.
-5. Recheck after a fixed interval.
-
-### Internet Slow But LAN Is Fine
-
-1. Check WAN interface drops/errors.
-2. Check LAN uplink utilization and output drops.
-3. Check gateway CPU if the WAN link is clean but throughput is still low.
-4. Compare wired and wireless tests before blaming upstream service.
-
-## Anti-Patterns
+## Pitfalls
 
 - Clearing counters before saving a baseline.
-- Looking at only one side of a link.
-- Assuming all historical CRCs are active problems without a time window.
-- Mixing auto-negotiation on one side with fixed speed/duplex on the other.
-- Treating output drops as a cable problem before checking congestion.
-
-## See Also
-
-- Agent: `network-troubleshooter`
-- Skill: `network-config-validation`
-- Skill: `homelab-network-setup`
+- Diagnosing from one end of the link.
+- Treating historical counters as an active fault — or a quiet five minutes
+  as proof of repair.
+- Mixing fixed duplex on one side with auto on the other.
+- Replacing hardware for output drops caused by plain congestion.
+- Changing routing/firewall config to chase a physical-layer fault.

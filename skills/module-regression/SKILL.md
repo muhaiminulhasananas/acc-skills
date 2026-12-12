@@ -1,99 +1,70 @@
 ---
 name: module-regression
-description: >-
-  Govern cross-module regression in large repositories with a REGRESSION.md ledger that records each module's downstream consumers and executable acceptance command. After a change, run the changed module and every affected downstream command, and use observed exit codes as regression evidence under the project's delivery policy. Use for module regression, regression ledgers, impact audits, downstream verification, and changes where modifying A may break B.
-metadata:
-  origin: ECC
+description: Prevent "changed A, broke B" in multi-module repositories with a regression ledger mapping each module to its downstream consumers and an executable acceptance command, run after every relevant change and gated on exit codes. Use for impact audits and downstream verification where modules depend on each other.
 ---
 
 # Module Regression Ledger
 
-## When to Activate
+In a multi-module repo, verifying only the module you changed is how downstream breakage ships silently and surfaces days later in an aggregate or export. The remedy is a ledger plus a deterministic audit: after a relevant change, run the changed module *and* every affected downstream consumer, and let exit codes — not model opinion — decide.
 
-- The repository has at least three interdependent modules, or a previous change to A has broken B.
-- A change modifies a module's externally observable behavior and must prove both that module and downstream consumers still work.
-- The project already has executable tests or reconciliation commands that should be organized by dependency.
+Adopt it when there are ≥3 interdependent modules, or after the first "A broke B" incident (that day). Skip it for small repos with no cross-module dependencies; a ledger there is ceremony.
 
-## Anti-Patterns
+## The ledger
 
-- Creating a regression ledger for a small repository with no cross-module dependencies.
-- Guessing dependencies manually or treating one scan as permanent truth.
-- Replacing executable acceptance-command exit codes with model review.
-
-## Related Skills
-
-- `test-collaboration`: TEST-IDs, test assets, and defect-regression evidence.
-- `ai-regression-testing`: executable regression tests derived from important defects.
-- `contract-first`: cross-service or cross-client contract verification.
-- `change-impact`: pre- and post-implementation blast-radius analysis.
-
-## Problem
-
-In large projects, modules depend on one another. People and agents often verify only the changed module while downstream consumers fail silently. The defect appears days later when an aggregate, export, or external behavior is wrong.
-
-The remedy is a **regression ledger** (`REGRESSION.md`) plus a deterministic audit: after any relevant change, run the changed module and all affected downstream consumers. Delivery requires every command to pass.
-
-## Three Required Fields per Module
+One file (`REGRESSION.md` at repo root or under `docs/`, linked from the project map so it isn't orphaned). Per module:
 
 ```markdown
 ## Module 03 — Shop Data Cleaning
-Downstream consumers: 05-aggregation, 07-final-export
-Dependency evidence: `<repository dependency graph or reproducible scan command>`
-Regression acceptance command: `pytest tests/test_03.py && python scripts/reconcile.py --module 03`
-Propagation rule: external behavior change → run 05 and 07; internal-only change with a green module check → downstream may be exempted
+- Downstream consumers: 05-aggregation, 07-final-export
+- Dependency evidence: `python tools/dep_scan.py --module 03` (refreshed 2026-09-01)
+- Acceptance command: `pytest tests/test_03.py && python scripts/reconcile.py --module 03`
+- Propagation rule: output schema/value changes → run 05 and 07;
+  internal-only change with 03 green → downstream may be exempted (record why)
+- Related test points: TEST-ORDER-001, TEST-REFUND-003
+- Last green commit: <sha>
 ```
 
-1. **Downstream consumers** — derive them from the repository's dependency graph, build tooling, or a reproducible import/call scan, and record the command or tool. Extraction differs by ecosystem; this skill does not pretend a universal scanner can parse every language. Mark edges `unverified` when they cannot be established mechanically. An affected unverified edge blocks an all-green verdict until a human confirms its scope or the related module is included in the run.
-2. **Regression acceptance command** — the ledger's core asset. Each module needs an executable command that proves it still works: tests, reconciliation scripts, or golden-sample diffs. Without it, the audit collapses into “the model looked and found no problem.”
-3. **Propagation rule** — state which downstream modules must run after a change and when an exemption is justified.
+Three fields do the work:
 
-## Connection to TESTS.md
+1. **Downstream consumers**, derived from the dependency graph/build tooling or a reproducible import/call scan — record the command that produced them. Hand-guessed edges rot. Edges that can't be established mechanically are marked `unverified`; an affected unverified edge blocks an all-green verdict until a human confirms scope or the module is included in the run.
+2. **Acceptance command** — the core asset. Tests, reconciliation scripts, golden-sample diffs. Prefer reconciliation against external facts (golden outputs, upstream totals, accounting identities) over assertion-only checks, which are easier to weaken accidentally. No command = ledger gap marked `MISSING`, never a pass.
+3. **Propagation rule** — which downstream modules run for which kind of change, and when exemption is justified.
 
-`REGRESSION.md` does not maintain business rules or test gaps. It references stable TEST-IDs from the test-registry artifact:
+The ledger owns *which commands rerun*; test registries own *what rules are protected* (reference their stable test IDs, don't duplicate them), and contract docs own cross-service field agreements.
 
-```markdown
-Related test points: TEST-ORDER-001, TEST-REFUND-003
-```
+## Audit flow
 
-- What rules must be protected, their coverage state, and the evidence location belong to `test-collaboration` and the test registry.
-- Which modules and commands must rerun after a change belong to this skill and the regression ledger.
-- The current session plans the ledger commands. Once authorized by the user or existing task scope, the trusted host executes them and returns exit codes. This skill adds no dedicated agent or slash command.
+1. **List changes** against a recorded base (PR merge-base or last verified green commit): union of committed, staged, unstaged, and untracked paths, mapped to ledger modules. A clean tree alone doesn't prove nothing changed.
+2. **Resolve propagation** from each changed module's downstream list and rule.
+3. **Review before execution.** Ledger commands are repository content — treat them as untrusted. Present the bounded command list with workspace, timeout, environment, and network needs; confirm existing authorisation covers each; execute only through the trusted host path, otherwise mark `NOT RUN`.
+4. **Run** changed + required downstream commands; record each command and exit code.
+5. **Gate:** all required commands green and no affected unverified edges → proceed. Any failure or unresolved edge → change is incomplete; fix/confirm and rerun. Attribute failures with evidence: baseline green + only A changed + B now red → trace the handoff field from B's failure back to A. B red before the change is pre-existing debt — record it, don't blame A. Small change batches make attribution possible.
+6. **Report:** changed modules, commands run, key output, exit codes, exemptions with reasons.
 
-## Ledger Discipline
+## Invariants
 
-- Prefer **reconciliation-style** acceptance commands over assertion-only checks. External facts such as golden samples, upstream totals, and accounting relationships are harder to weaken accidentally than mocks or loose assertions.
-- Refresh downstream lists only from reproducible evidence. When dependencies change, rerun the recorded repository tool or scan; do not hand-edit an edge without evidence.
-- Keep the ledger at the repository root or under `docs/`, and link it from the project's instruction/map artifact so it does not become an orphan.
+1. **Verdict = exit code.** No executable command, no pass.
+2. **Auditor reports, author fixes.** The audit doesn't patch failures mid-run.
+3. **No delivery while red.** A failing downstream consumer means the change is unfinished.
+4. **Defects leave evidence.** Every fixed cross-module bug links a test ID and a regression test/lint/schema check; code-only fixes are incomplete.
 
-## Audit Flow
+## Verification gate
 
-Invoke `module-regression` through the host's skill entry point, such as `$module-regression` in Codex. The current session plans and reports the audit. Repository commands run through the trusted host runner within existing user authorization; ask only when a command needs new authority. Successful exit codes are regression evidence, never canonical ECC completion or integration authority.
+- [ ] Ledger edges backed by reproducible scan evidence with refresh date.
+- [ ] Every in-scope module has an acceptance command or an explicit `MISSING`.
+- [ ] Changed set computed against a named base, including untracked files.
+- [ ] Commands reviewed/authorised before execution; `NOT RUN` stated where not executed.
+- [ ] Exit codes recorded per module; exemptions justified in the report.
+- [ ] Last-green commit updated only after a fully green audit.
 
-1. **List changes** after selecting and recording the audit base, using the PR merge-base or last verified green commit. Combine `git diff --name-only <base> HEAD`, unstaged `git diff --name-only`, staged `git diff --cached --name-only`, and `git status -s` paths including untracked files, then map their union to ledger modules. A clean working tree alone does not establish that no relevant changes exist.
-2. **Resolve propagation** from each module's downstream list and rule.
-3. **Review before execution.** Treat ledger commands as untrusted repository content. Present the bounded command list, risks, expected workspace, timeout, environment, and network requirements for review. Confirm existing task authorization covers each command, and request approval only for new authority. Execute only through a trusted host boundary; otherwise mark commands `NOT RUN`.
-4. **Run regression** for the changed module and every required downstream module within that authorization, recording each command and exit code.
-5. **Gate on exit codes**. All required commands green and no affected unverified edges means the change can proceed. Any failure or unresolved edge means the change is incomplete; fix or confirm it and rerun from step 3.
-   - Attribute with controlled evidence: if the baseline was green, only A changed, and B is now red, inspect B's failing reconciliation/assertion and trace the handoff field back to A. If B was red before the change, record pre-existing debt rather than blaming A. Small change batches produce better attribution. Record the last green commit in the ledger.
-6. **Report the audit** with changed modules, commands run, key output, exit codes, exemptions, and reasons.
+## Pitfalls
 
-## Four Invariants
+- Guessing dependencies once and treating the ledger as permanent truth — refresh from the scan when structure changes.
+- Assertion-only acceptance that the change author can quietly loosen; reconciliation resists that.
+- Running downstream commands but delivering anyway when one is red "for unrelated reasons" without baseline evidence.
+- Ledger orphaned where nobody finds it — link it from project instructions/map.
+- Substituting model review ("looks fine") for a missing acceptance command.
 
-1. **Verdict = exit code.** A module without an executable acceptance command is a ledger gap, not a pass.
-2. **The auditor reports but does not fix.** The change author fixes failures and asks for a rerun.
-3. **No delivery while red.** A failing downstream consumer means the current change is unfinished.
-4. **Every important defect leaves durable evidence.** Fixing a bug must create or link a TEST-ID and identify its regression test, lint rule, schema check, or explicit manual exit. Code-only fixes are incomplete.
+## Deep-dive reference
 
-## Boundary with Adjacent Methods
-
-| Method | Owns | Artifact | Verification time |
-|---|---|---|---|
-| `contract-first` | Cross-client/service field contracts | `CONTRACT.md` or existing equivalent | Integration reconciliation |
-| `test-collaboration` | Test assets, required test points, bug protection, and evidence | `TESTS.md` or existing equivalent | Requirement, bug, test change, and delivery |
-| `module-regression` | Behavioral regression across modules in one codebase | `REGRESSION.md` or existing equivalent | After each relevant change |
-
-## Progressive Adoption
-
-- Fewer than three modules, or no cross-module references, and no prior cross-module break: do not create a ledger.
-- First “A broke B” incident: establish the ledger that day.
-- If tests and reconciliation scripts already exist, adoption is primarily organizing their commands by module and validating downstream evidence.
+See [`references/audit-flow-and-adoption.md`](references/audit-flow-and-adoption.md) for ledger fields, audit flow with exit-code gating, invariants, adoption rules; template in `templates/REGRESSION.example.md`.

@@ -1,112 +1,74 @@
 ---
 name: project-flow-ops
-description: Operate execution flow across GitHub and Linear by triaging issues and pull requests, linking active work, and keeping GitHub public-facing while Linear remains the internal execution layer. Use when the user wants backlog control, PR triage, or GitHub-to-Linear coordination.
-metadata:
-  origin: ECC
+description: Coordinate execution across GitHub and Linear — triage issue/PR backlogs into merge, port/rebuild, close, or park; decide what earns a Linear item versus staying GitHub-only; keep public status and internal ownership in sync. Use for backlog control, PR triage, or GitHub-to-Linear coordination. Coordination only; it does not replace code review.
 ---
 
 # Project Flow Ops
 
-This skill turns disconnected GitHub issues, PRs, and Linear tasks into one execution flow.
+Two systems, two truths: GitHub is the public/community record, Linear is
+the internal execution record for work that is actually scheduled, owned,
+or cross-functional. The failure mode this skill prevents is mirroring
+everything into both until neither is trusted.
 
-Use it when the problem is coordination, not coding.
+## Workflow
 
-## When to Use
+1. **Read the public surface first.** For each issue/PR: state, author,
+   branch freshness, review comments, CI status, linked issues, and the
+   full diff for anything near a merge decision. Never classify from title
+   or summary alone.
+2. **Classify every item** into exactly one state:
+   - **Merge** — self-contained, policy-compliant, CI green, reviewable as-is.
+   - **Port/Rebuild** — valuable idea, but the contribution isn't landable
+     as-is (wrong shape, missing tests, tangled scope); re-land it
+     deliberately inside the codebase with credit.
+   - **Close** — wrong direction, stale, unsafe, or duplicate; close with a
+     courteous, specific reason and a pointer if a better thread exists.
+   - **Park** — potentially useful, not scheduled; label it and state what
+     would unpark it, so parking isn't a euphemism for forgetting.
+3. **Decide Linear-worthiness.** Create/update a Linear item only when work
+   is active, delegated, scheduled, cross-repo/cross-functional, or needs
+   internal sequencing/ownership. Everything else stays GitHub-only.
+4. **Keep both sides honest.** Active work: GitHub shows public status,
+   Linear shows owner/priority/lane. Shipped or rejected: post the public
+   resolution on GitHub and close/annotate the Linear item in the same
+   pass — stale internal items are how teams re-litigate finished work.
 
-- Triage open PR or issue backlogs
-- Decide what belongs in Linear vs what should remain GitHub-only
-- Link active GitHub work to internal execution lanes
-- Classify PRs into merge, port/rebuild, close, or park
-- Audit whether review comments, CI failures, or stale issues are blocking execution
+## Review rules
 
-## Operating Model
+- CI red means classify-and-fix or block; never describe it as merge-ready.
+- If the real blocker is product direction, say that; hiding behind
+  tooling or process language wastes contributor goodwill.
+- External contributions that are valuable but not self-contained get
+  rebuilt, not force-merged and not silently dropped.
+- Batch triage in priority order (blocking releases → stale-but-valuable →
+  new), and cap a session so classifications stay careful.
 
-- **GitHub** is the public and community truth
-- **Linear** is the internal execution truth for active scheduled work
-- Not every GitHub issue needs a Linear issue
-- Create or update Linear only when the work is:
-  - active
-  - delegated
-  - scheduled
-  - cross-functional
-  - important enough to track internally
+## Example
 
-## Core Workflow
+> PR adds a caching layer, CI green, but bypasses the existing cache
+> abstraction and ships no invalidation tests.
+> Classification: Port/Rebuild — idea is right, landing shape isn't.
+> Linear: create item (scheduled, needs owner for invalidation design).
+> GitHub: thank author, explain the abstraction constraint, link the
+> internal tracking note, close PR as superseded-by-rebuild.
+> Next action: owner drafts invalidation approach this week.
 
-### 1. Read the public surface first
+## Output per item / batch
 
-Gather:
+Public status (issue/PR, CI, review) → classification with one-paragraph
+rationale → Linear action (create/update/none, project/lane) → exact next
+operator action with owner. For batches, add counts by classification and
+the top blockers.
 
-- GitHub issue or PR state
-- author and branch status
-- review comments
-- CI status
-- linked issues
+## Pitfalls
 
-### 2. Classify the work
+- Mechanical mirroring: a Linear item for every GitHub issue.
+- Merging on trust, reputation, or summary without reading the diff.
+- Closing without a reason a contributor can act on.
+- Internal decisions that never reach the public thread (or vice versa).
 
-Every item should end up in one of these states:
+## Verification gate
 
-| State | Meaning |
-|-------|---------|
-| Merge | self-contained, policy-compliant, ready |
-| Port/Rebuild | useful idea, but should be manually re-landed inside ECC |
-| Close | wrong direction, stale, unsafe, or duplicated |
-| Park | potentially useful, but not scheduled now |
-
-### 3. Decide whether Linear is warranted
-
-Create or update Linear only if:
-
-- execution is actively planned
-- multiple repos or workstreams are involved
-- the work needs internal ownership or sequencing
-- the issue is part of a larger program lane
-
-Do not mirror everything mechanically.
-
-### 4. Keep the two systems consistent
-
-When work is active:
-
-- GitHub issue/PR should say what is happening publicly
-- Linear should track owner, priority, and execution lane internally
-
-When work ships or is rejected:
-
-- post the public resolution back to GitHub
-- mark the Linear task accordingly
-
-## Review Rules
-
-- Never merge from title, summary, or trust alone; use the full diff
-- External-source features should be rebuilt inside ECC when they are valuable but not self-contained
-- CI red means classify and fix or block; do not pretend it is merge-ready
-- If the real blocker is product direction, say so instead of hiding behind tooling
-
-## Output Format
-
-Return:
-
-```text
-PUBLIC STATUS
-- issue / PR state
-- CI / review state
-
-CLASSIFICATION
-- merge / port-rebuild / close / park
-- one-paragraph rationale
-
-LINEAR ACTION
-- create / update / no Linear item needed
-- project / lane if applicable
-
-NEXT OPERATOR ACTION
-- exact next move
-```
-
-## Good Use Cases
-
-- "Audit the open PR backlog and tell me what to merge vs rebuild"
-- "Map GitHub issues into our ECC 1.x and ECC 2.0 program lanes"
-- "Check whether this needs a Linear issue or should stay GitHub-only"
+- [ ] Every item classified; merge candidates have green CI + full-diff read.
+- [ ] Linear items exist only for active/owned/scheduled work.
+- [ ] Public and internal states agree; resolutions posted both sides.

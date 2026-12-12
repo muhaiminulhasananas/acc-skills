@@ -1,49 +1,109 @@
 ---
 name: nasiko-control-plane
-description: Manage the experimental Nasiko CLI lifecycle through ECC — read-only status checks, consent-gated install of the pinned qualified version with dry-run preview, and ownership-checked uninstall, under explicit telemetry and secrets boundaries. Use when the user asks to install, inspect, or remove the Nasiko CLI or check whether it is present.
+description: Inspect, install, or remove the pinned Nasiko CLI through the ECC bridge with read-only status first, dry-run preview, explicit consent, digest verification, and no telemetry or secret exposure. Use when someone asks whether Nasiko is present, wants it installed, or wants an ECC-managed copy removed.
 ---
 
-# Nasiko CLI Lifecycle Bridge
+# Nasiko CLI: status, install, remove
 
-Use this skill when a user explicitly asks ECC to install, inspect, or remove
-the qualified Nasiko CLI. This skill does not operate a Nasiko control plane.
+This skill covers only the lifecycle of the CLI binary as managed by ECC. It is
+not a way to run a control plane, connect agents, change routing, or prove that
+any server is healthy. Keep those questions separate and answer them with the
+tool that actually owns them.
 
-## Safety contract
+## Ground rules
 
-- Begin with `ecc nasiko status --json`. Status is read-only.
-- Installation always requires explicit user consent and `--yes`.
-- Install only an ECC-qualified pinned version, currently `v0.1.0`.
-- Preview first with `ecc nasiko install --version v0.1.0 --dry-run --json`.
-- Install with `ecc nasiko install --version v0.1.0 --yes --json` only after the
-  user reviews the version, registry origin, digest, and destination.
-- Remove only a still-qualified ECC-managed binary with
-  `ecc nasiko uninstall --version v0.1.0 --yes --json`. Preview removal with
-  `--dry-run` first.
-- The qualified source is `https://github.com/Nasiko-Labs/nasiko`, licensed
-  under Apache-2.0; artifact and extracted-binary SHA-256 values are pinned.
-- Never replace the qualified command with a downloaded shell or PowerShell
-  bootstrap script.
-- Never put secrets or credentials in command arguments, logs, skill output,
-  install metadata, or ECC state.
-- Nasiko telemetry and any sharing with Nasiko or Ito must be opt-in and
-  separately disclosed. Installation is not telemetry consent.
+- The only installable build is the ECC-qualified pin (currently `v0.1.0`,
+  from the Nasiko-Labs/nasiko project, Apache-2.0). Never substitute `latest`,
+  a nightly, or a binary found somewhere on `PATH`.
+- Verification is part of the install, not an optional extra: platform,
+  architecture, manifest, archive digest, extracted-binary digest, and
+  destination must all check out before anything executes.
+- Consent is per action. Agreeing to install is not agreeing to telemetry,
+  data sharing, sign-in, or deployment; each of those needs its own explicit
+  opt-in, disclosed in plain language first.
+- Credentials never travel in command-line arguments, logs, install metadata,
+  or chat output. If a step seems to need a secret inline, stop and use the
+  product's own authenticated flow instead.
+- Never fetch and run a bootstrap shell/PowerShell script as a shortcut around
+  the qualified path.
 
-## Lifecycle boundary
+## Workflow
 
-The initial ECC bridge supports qualified installation, read-only status, and
-ownership-checked uninstall. Use the canonical Nasiko CLI directly for connection, authentication,
-launch, deployment, or shutdown until those verbs have their own verified ECC
-contracts. Do not guess CLI verbs.
+### 1. Look before touching
 
-Installing the CLI does not prove that a control-plane server is running, an
-agent is governed, routing or ACLs work, observability is complete, telemetry
-was enabled, or Ito compute is connected. Report each state separately.
+```bash
+ecc nasiko status --json
+```
 
-## Failure behavior
+Status is read-only, so it is always the first move — even when the request is
+"install it". Report what it actually says: present or absent, which version,
+and whether ECC manages that copy. A binary that exists but is not the
+qualified ECC-managed one is a finding to report, not something to silently
+adopt or overwrite.
 
-- If the platform, architecture, version, manifest, digest, archive, binary, or
-  destination fails validation, stop without executing the artifact.
-- Do not fall back to `latest`.
-- Do not search arbitrary `PATH` entries. Use ECC's qualified location or an
-  explicit absolute `ECC_NASIKO_CLI_EXECUTABLE` for development verification.
-- Do not treat a partial or ambiguous installation as success.
+### 2. Preview the install
+
+```bash
+ecc nasiko install --version v0.1.0 --dry-run --json
+```
+
+Show the user the four facts that matter before asking for a yes: version,
+registry origin, digest, and destination path. If any of them surprises either
+of you, resolve that before proceeding.
+
+### 3. Install only on an explicit yes
+
+```bash
+ecc nasiko install --version v0.1.0 --yes --json
+```
+
+Then re-run `status` and report the verified result. "The command exited 0"
+and "the qualified binary is installed and verified" are different claims;
+make only the one you checked.
+
+### 4. Removal mirrors install
+
+Preview with `--dry-run`, confirm, then:
+
+```bash
+ecc nasiko uninstall --version v0.1.0 --yes --json
+```
+
+Removal applies only to a still-qualified, ECC-managed binary. If ownership
+cannot be established, stop and say so rather than deleting a file that might
+belong to another installation method.
+
+## Failure handling
+
+- Any validation failure (wrong platform/arch, manifest mismatch, digest
+  mismatch, unexpected destination) ends the attempt. Do not execute the
+  artifact, do not retry with a different version, and do not fall back to a
+  manual download.
+- A partial or ambiguous result is reported as exactly that, with the status
+  output attached, not rounded up to success.
+- For development verification, an explicit absolute path via
+  `ECC_NASIKO_CLI_EXECUTABLE` is acceptable; scanning arbitrary `PATH`
+  entries is not.
+
+## What "installed" does not prove
+
+Say this plainly when relevant: a verified CLI says nothing about a running
+control-plane server, governed agents, working ACLs/routing, complete
+observability, enabled telemetry, or connected compute. Each needs its own
+check through the canonical Nasiko CLI, whose verbs you should not guess —
+read its help or docs for the installed version.
+
+## Verification gate
+
+Before reporting done, confirm: status was checked first; the pin (not
+`latest`) was used; dry-run output was shown and consent given for install or
+removal; post-action status matches the claim; no secret or telemetry opt-in
+was smuggled into the step.
+
+## Example
+
+> "Is Nasiko installed? If not, put it on."
+> → status shows absent → dry-run shows v0.1.0, origin, digest, destination →
+> user confirms → install with `--yes` → status re-checked → "Qualified
+> v0.1.0 is installed at <path>. No telemetry was enabled; nothing is
+> connected yet."
