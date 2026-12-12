@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Claude Code pixel mascot jumping">
+<title>Claude Code mascot</title>
+<ellipse cx="120" cy="216" rx="54" ry="9" fill="#26221e" opacity="0.20">
+<animate attributeName="rx" values="54;34;54" keyTimes="0;0.5;1" dur="1.1s" repeatCount="indefinite"/>
+<animate attributeName="opacity" values="0.22;0.10;0.22" keyTimes="0;0.5;1" dur="1.1s" repeatCount="indefinite"/>
+</ellipse>
+<g shape-rendering="crispEdges">
+<animateTransform attributeName="transform" type="translate" values="0 6;0 -30;0 6" keyTimes="0;0.5;1" keySplines="0.25 0.1 0.25 1;0.55 0 0.75 0.4" calcMode="spline" dur="1.1s" repeatCount="indefinite"/>
+<!-- ears / antennae -->
+<rect x="72" y="34" width="18" height="44" fill="#d97757"/>
+<rect x="150" y="34" width="18" height="44" fill="#d97757"/>
+<!-- arms -->
+<rect x="24" y="104" width="30" height="18" fill="#d97757"/>
+<rect x="186" y="104" width="30" height="18" fill="#d97757"/>
+<!-- body -->
+<rect x="54" y="72" width="132" height="86" fill="#d97757"/>
+<rect x="54" y="144" width="132" height="14" fill="#c4633f"/>
+<!-- legs -->
+<rect x="78" y="158" width="18" height="34" fill="#d97757"/>
+<rect x="144" y="158" width="18" height="34" fill="#d97757"/>
+<rect x="78" y="182" width="18" height="10" fill="#c4633f"/>
+<rect x="144" y="182" width="18" height="10" fill="#c4633f"/>
+<!-- eyes -->
+<rect x="84" y="102" width="16" height="16" fill="#1f1a17">
+<animate attributeName="height" values="16;16;3;16;16" keyTimes="0;0.86;0.9;0.94;1" dur="3.3s" repeatCount="indefinite"/>
+</rect>
+<rect x="140" y="102" width="16" height="16" fill="#1f1a17">
+<animate attributeName="height" values="16;16;3;16;16" keyTimes="0;0.86;0.9;0.94;1" dur="3.3s" repeatCount="indefinite"/>
+</rect>
+</g>
+</svg>
