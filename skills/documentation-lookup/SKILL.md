@@ -30,3 +30,7 @@ Pure language questions, stable fundamentals, or logic help that doesn't depend 
 ## Pitfalls
 
 Answering from memory with confident, outdated signatures · querying without resolving the right library/version · pasting doc examples that don't match the user's version · exceeding query budget instead of stating uncertainty · leaking secrets into search queries.
+
+## Deep reference
+
+See `references/deep-reference.md` for worked examples, decision tables, edge cases, and verification procedures that expand this skill.

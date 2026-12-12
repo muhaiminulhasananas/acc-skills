@@ -164,3 +164,66 @@ then your methods.
 | Mutating a loaded `.tres` | all instances change | `duplicate()` first |
 
 Pair with `godot-testing` for headless verification of the logic layer.
+
+
+## Communication decision table
+
+| Need | Reach for | Avoid |
+|---|---|---|
+| Parent tells its own child to act | direct method call down | signal (indirection with one listener) |
+| Child announces something happened | typed signal, `Signal.emit()` | `get_parent()` calls, `emit_signal()` strings |
+| One-shot reaction | `CONNECT_ONE_SHOT` | manual disconnect bookkeeping |
+| Context per connection | `.bind(index)` on the Callable | a parallel lookup array |
+| "All of a kind" query | groups: `add_to_group(&"enemies")`, `get_tree().get_nodes_in_group(&"enemies")` | walking the tree by hand |
+| Per-frame value | read it directly | signal emission every frame |
+| Cross-scene event | narrow autoload event bus (`player_died`, `score_changed(new_score)`) | gameplay state in the autoload |
+
+Connection hygiene: connections to freed objects are cleaned up
+automatically, but a long-lived emitter holding a Callable into a
+still-alive short-lived object keeps it reacting — disconnect on teardown
+when lifetimes differ. Scene-unique names (`%Health`) survive re-parenting
+inside the same scene and beat `$Path/To/Node` for owned children; an
+`@export var target: Node` assigned in the inspector is the explicit
+alternative when the node lives elsewhere.
+
+## Worked component pair
+
+```gdscript
+class_name Player
+extends CharacterBody2D
+@onready var _health: Health = %Health
+
+func _ready() -> void:
+    _health.died.connect(_on_died)   # child -> parent via signal
+
+func _on_died() -> void:
+    queue_free()                      # owner decides what death means
+```
+
+The `Health` component (exported `maximum`, `changed(current, maximum)` and
+`died` signals, damage clamped with `maxi`) knows nothing about `Player`,
+so the same scene drops into enemies, destructibles, or a test harness.
+
+## Timing and input specifics
+
+| Callback | Job |
+|---|---|
+| `_physics_process(delta)` | movement/physics on the physics tick |
+| `_process(delta)` | visuals, UI, interpolation |
+| `_input` / `_unhandled_input` | discrete events; prefer unhandled for gameplay so UI consumes first |
+
+```gdscript
+func _physics_process(delta: float) -> void:
+    var direction := Input.get_vector(&"move_left", &"move_right",
+                                      &"move_up", &"move_down")
+    velocity = direction * speed   # units/sec; move_and_slide applies delta
+    move_and_slide()
+```
+
+Scale manual per-frame additions by `delta` (`position += velocity * delta`);
+never scale `move_and_slide()` twice. Short delays:
+`await get_tree().create_timer(1.0).timeout`; a `Timer` node when the delay
+must be stoppable/restartable. Typed dictionaries need Godot 4.4+; guidance
+here is verified against 4.7 docs and mostly applies across 4.x. Related:
+`godot-testing` for headless tests, a GDScript reviewer agent for checklists,
+`python-patterns` if arriving from Python's typed snake_case idioms.

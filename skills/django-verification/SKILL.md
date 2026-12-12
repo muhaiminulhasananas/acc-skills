@@ -43,3 +43,7 @@ Encode the loop in CI so it runs identically for everyone; the local run is for 
 ## Pitfalls
 
 Verifying a different commit than the one merging · re-running flaky tests into silence · coverage % celebrated while changed lines are untested · security scan output nobody triages · fixing unrelated issues inside the verification pass and invalidating earlier phases.
+
+## References
+- `references/phases-in-detail.md` — all twelve phases with commands, targets, output template, CI shape, quick reference.
+- `references/worked-examples.md` — full worked run, judgement table, fast vs full loop, gate.

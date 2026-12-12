@@ -99,3 +99,7 @@ Tested on: eligible device, ineligible/older OS path, model-not-ready
 state, refusal-triggering input, long input, and cancellation mid-stream.
 Structured outputs validated in code; no user data leaves the device in the
 on-device path.
+
+## Deep reference
+
+See `references/deep-reference.md` for worked examples, decision tables, edge cases, and verification procedures that expand this skill.

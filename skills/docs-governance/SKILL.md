@@ -51,3 +51,80 @@ Audit exits clean or warnings are individually waived · every role has exactly 
 ## Pitfalls
 
 Creating the full role set in a repo that needed two files · mirroring the issue tracker in Markdown · audit treated as truth-checker · governance docs that nobody links from the entry point.
+
+## Detailed reference index
+
+The reference files below expand every topic of this skill with procedures,
+worked examples, decision tables, edge cases and verification checklists.
+Read the entry for the exact topic you are touching before improvising.
+
+- [references/deep-01.md](references/deep-01.md)
+- [references/deep-02.md](references/deep-02.md)
+- [references/deep-03.md](references/deep-03.md)
+- [references/deep-04.md](references/deep-04.md)
+- [references/deep-05.md](references/deep-05.md)
+
+- [references/core-depth.md](references/core-depth.md) — hand-written core depth: decision tables, worked examples, verification
+
+### Topic coverage
+
+- Documentation Governance Router
+- When to Activate
+- Role Contract
+- Intent Routing
+- Read-Only Audit
+- When to Use
+- How It Works
+- Examples
+- Boundaries
+- Implementation unit: Report
+- Implementation unit: diagnostic
+- Implementation unit: resolved_within_root
+- Implementation unit: read_utf8
+- Implementation unit: load_custom_roles
+- Implementation unit: apply_custom_roles
+- Implementation unit: validate_role_targets
+- Implementation unit: load_roles
+- Implementation unit: role_path
+- Implementation unit: markdown_files
+- Implementation unit: event_contents
+- Implementation unit: run_git
+- Implementation unit: resolve_within_root
+- Implementation unit: resolve_target
+- Implementation unit: check_markdown_links
+- Implementation unit: plausible_code_path
+- Implementation unit: plausible_deletion_path
+- Implementation unit: check_spine_paths
+- Implementation unit: check_status_resurrection
+- Implementation unit: combined_history_events
+- Implementation unit: previous_history_events
+- Implementation unit: check_derived_history_index
+- Implementation unit: check_log
+- Implementation unit: parse_adr_status
+- Implementation unit: inline_adr_successor
+- Implementation unit: adr_identifier
+- Implementation unit: indexed_adr_paths
+- Implementation unit: collect_adr_sources
+- Implementation unit: report_unindexed_adrs
+- Implementation unit: check_adr_lifecycle
+- Implementation unit: check_adr
+- Implementation unit: check_test_ids
+- Implementation unit: check_orphans
+- Implementation unit: check_spine
+- Implementation unit: check_context
+- Implementation unit: check_artifacts
+- Implementation unit: main
+- Command and environment surface of audit-docs.py
+- Implementation unit: without_fenced_code
+- Implementation unit: _is_escaped
+- Implementation unit: _html_comment_end
+- Implementation unit: without_inline_code_and_html_comments
+- Implementation unit: inline_link_targets
+- Implementation unit: normalize_reference_label
+- Implementation unit: reference_link_targets
+- Implementation unit: markdown_link_targets
+- Implementation unit: _without_title
+- Implementation unit: normalize_link_target
+- Command and environment surface of markdown_links.py
+- Implementation unit: AuditReport
+- Implementation unit: LinkChecker

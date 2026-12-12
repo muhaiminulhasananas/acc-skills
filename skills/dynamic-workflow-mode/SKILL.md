@@ -46,3 +46,7 @@ Harness as procrastination for a simple task · gates defined after seeing outpu
 ## Output standard
 
 Deliverable + how it was verified + what the harness did/changed + what remains uncertain. If a gate failed and work proceeded anyway with approval, say so plainly.
+
+## Reference
+
+See [references/harness-contract.md](references/harness-contract.md) — core contract, action-to-tool bindings and entity scope with synthetic eval cases, harness template, extraction criteria, control-pane checkpoints, eval gates. Read it before running this skill on anything non-trivial; the checklist there is part of the procedure, not optional background.

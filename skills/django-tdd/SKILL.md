@@ -5,46 +5,117 @@ description: Drive Django and DRF development test-first with pytest-django — 
 
 # Django TDD
 
-Tests are the specification you can run. Write the failing test that describes the behaviour, make it pass with the smallest honest implementation, then refactor with the suite as a safety net.
+Tests are the specification you can run. pytest-django + factory_boy,
+red–green–refactor, mocking only at external boundaries, coverage as a
+signal. Examples: [references/examples.md](references/examples.md);
+setup/coverage: [references/setup-coverage.md](references/setup-coverage.md).
+
+## When to use
+New Django apps, DRF APIs, model/view/serializer tests, test infrastructure
+setup, bug-fix regression tests.
 
 ## The loop
-
-1. **Red** — one test, one behaviour, failing for the right reason (assertion, not import error). If you can't write the test, the design isn't clear yet; that's the test working.
-2. **Green** — minimal code to pass; no speculative generality.
-3. **Refactor** — improve names/structure/duplication while green; commit at green points.
-
-Test at the highest level that still runs fast: service/domain logic as unit tests, HTTP behaviour through the test client/API client, a few full-flow integration tests for critical journeys. A pyramid, not a trophy of slow end-to-end tests.
+1. **RED**: write the failing test for the behaviour (e.g. a user is created
+   with a normalised email); run it; confirm it fails on the assertion, not
+   on imports/fixtures.
+2. **GREEN**: minimal model/view/serializer code to pass — create the model
+   or factory the test needs, nothing speculative.
+3. **REFACTOR**: extract service/queryset methods, rename, deduplicate —
+   suite green at every step.
+One behaviour per test, descriptive names
+(`test_user_cannot_delete_others_post`), edge cases (empty, `None`,
+boundaries) and permission boundaries always included.
 
 ## Setup that stays fast
+- `pytest.ini`/`pyproject.toml`: `DJANGO_SETTINGS_MODULE=config.settings.test`,
+  test paths, markers registered, `--reuse-db` and `--nomigrations` options
+  available for the inner loop.
+- `config/settings/test.py`: migrations disabled for speed where safe
+  (a `DisableMigrations` shim), fast password hasher (MD5 hasher in tests
+  only), locmem email backend, Celery eager mode
+  (`CELERY_TASK_ALWAYS_EAGER=True`) unless async behaviour is under test,
+  in-memory cache. Warning: `--nomigrations`/disabled migrations hide
+  migration bugs — CI must run the real migrations at least once.
+- `tests/conftest.py`: shared fixtures — `api_client` (DRF `APIClient`),
+  authenticated clients per role, user/product fixtures built on factories.
+  Fixtures eliminate duplication; over-global fixtures hide dependencies —
+  keep fixture scope as narrow as the sharing actually is.
 
-- pytest-django with test settings: fast password hasher, in-memory email backend, eager Celery, migrations disabled only if schema creation stays faithful (it can hide migration bugs — keep a CI job with migrations on).
-- Factories (factory_boy) over fixtures: explicit, composable, no stale JSON. Traits for common states (`OrderFactory(paid=True)`); `build()` when the DB isn't needed.
-- `django_db` markers scoped per test; transaction tests only where commit behaviour is the subject.
+## Factory Boy
+Factories with `Faker` attributes, `LazyAttribute` for derived values
+(`obj.name.lower()` email), `SubFactory` for relations, traits for states
+(`admin`, `inactive`), `create_batch(n)` for multiples, `build()` when the
+DB is not needed. One factory fix propagates to every test when the schema
+grows; hand-built `objects.create(...)` in forty tests does not.
 
 ## What to test per layer
-
-- **Models** — invariants, constraints, custom QuerySet methods, `__str__` sanity. Not Django's own field machinery.
-- **Services** — business rules, transaction rollback on failure, idempotency where promised. This is where most tests belong.
-- **Views/API** — status codes, permission matrix (including other users' objects), serializer validation errors, pagination shape, query counts on list endpoints.
-- **Serializers** — field exposure (no accidental leaks), write validation, read/write shape differences.
-- **Tasks** — body logic directly, retry/idempotency policy, on-commit enqueueing via captured callbacks.
+- **Models**: creation/defaults, `full_clean()` validation, custom
+  QuerySet/manager methods (`Product.objects.active()`), relationships and
+  counts (`product.tags.count()`), `refresh_from_db()` persistence claims,
+  `__str__`, ordering.
+- **Views (Django)**: status, redirects (`assertRedirects`), template used
+  (`assertTemplateUsed`), context content, login-required behaviour,
+  permission denials. Assert on content/data, not brittle HTML structure.
+- **DRF serializers**: `is_valid()` true/false paths, error keys/messages,
+  `save()` effects, read-only/write-only field behaviour, nested writes.
+- **DRF API/viewsets**: list/detail/create/update/delete status codes,
+  pagination, filtering/search params, `force_authenticate()` for unit-ish
+  API tests plus at least one real-token test, owner-vs-other permission
+  matrix, throttling where configured.
+- **Integration**: full flows across layers (register → verify → login →
+  create resource → email in `mail.outbox`), asserting each step's
+  observable effect. Few, valuable, slower — keep them segregated by marker.
 
 ## Mocking discipline
-
-Mock at the boundary you own (your email/payment/HTTP client wrapper), not deep inside libraries. Assert behaviour ("confirmation email queued for this order") not implementation trivia. If mocking is painful, the code is coupled — fix the seam, not the test. Never mock the database for logic that is really about queries.
+Patch where the name is **looked up**, not where it is defined:
+`@patch('apps.orders.views.stripe')` / `patch('module.function')`.
+Mock external services (payment gateway `Charge.create`, HTTP APIs, SMS),
+assert called once with expected arguments (`assert_called_once`), and test
+the failure path (gateway raises → order not marked paid, user sees error).
+Email: locmem backend + `mail.outbox` assertions, or
+`@override_settings(EMAIL_BACKEND=...)`; assert recipient, subject, and
+that no mail is sent on failure paths. Never mock the ORM or the code under
+test; over-mocking produces tests that pass while the app is broken.
 
 ## Coverage, honestly
+`pytest --cov=apps --cov-report=html` / `--cov-report=term-missing`.
+Goals: models 90%+, serializers 85%+, views 80%+, services 90%+,
+utilities 80%+, overall 80%+. Configure `.coveragerc`/`pyproject` source
+and exclusions (migrations, settings, `manage.py`) explicitly. Review
+missing lines for untested branches; branch coverage on permission and
+validation logic matters more than line coverage on happy paths.
 
-Track coverage to find untested branches, especially error paths; a percentage target alone produces assertion-free tests. Require coverage on changed code in review; investigate drops in critical modules. 100% of a trivial module matters less than the failure branch of payments.
+## Do / don't
+Do: factories; one assertion focus per test; descriptive names; edge and
+permission cases; mock externals; fixtures; `--reuse-db`/`--nomigrations`
+for speed in the inner loop.
+Don't: test Django/third-party internals; ignore failing tests; order-
+dependent tests; over-mock; test private methods; use the production
+database; assert on implementation details that refactor should be free
+to change.
+
+## Quick reference
+| Pattern | Usage |
+|---|---|
+| `@pytest.mark.django_db` | enable DB access |
+| `client` / `api_client` | Django / DRF test clients |
+| `factory.create_batch(n)` | multiple objects |
+| `patch('module.function')` | mock external dependency |
+| `override_settings` | temporary settings change |
+| `force_authenticate()` | bypass auth in API tests |
+| `assertRedirects`, `assertTemplateUsed` | view assertions |
+| `mail.outbox` | sent-email assertions |
 
 ## Anti-patterns
-
-Tests that mirror implementation line-by-line · shared mutable state between tests · factories creating half the database per test · sleeping/waiting on real time (freeze or inject clocks) · asserting only status 200 · testing Django/DRF internals.
+Tests that pass only in suite order; `time.sleep` for async work (use eager
+mode or await signals); asserting status code but not DB/side effects;
+factory defaults so magical nobody knows what data a test has; coverage
+chasing with assertion-free tests.
 
 ## Verification gate
+- [ ] Test seen RED for the right reason before implementation
+- [ ] Permission allow/deny matrix covered for the endpoint
+- [ ] External services mocked incl. failure path; no network in tests
+- [ ] CI runs real migrations + coverage gate; suite order-independent
 
-Suite green from a clean checkout with one command · new behaviour arrived with a test that failed before the change · permission/IDOR cases covered · no test depends on order or wall-clock · runtime budget respected (slow tests marked and justified).
-
-## Example rhythm
-
-"Users can cancel their own pending order" → API test: owner cancels (200, status cancelled, refund task queued), other user gets 404, shipped order gets 409 → implement service + view → refactor status transitions into the model/service → suite green.
+Additional worked material: [references/extra-depth.md](references/extra-depth.md).

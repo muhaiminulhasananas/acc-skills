@@ -51,3 +51,10 @@ Image builds from clean cache · runs as non-root · app passes smoke test in th
 ## Pitfalls
 
 Root by default · `:latest` · secrets in layers · giant single container · dev override leaking into prod · data only inside a container filesystem.
+
+## Reference files
+
+Load the reference that matches the sub-task; the main skill above is the map, these carry the depth.
+
+- `references/compose-and-images.md`
+- `references/security-debugging.md`

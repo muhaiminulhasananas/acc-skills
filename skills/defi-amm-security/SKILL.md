@@ -45,3 +45,7 @@ List, per entrypoint: who can call it, what assets move, what state it trusts (r
 ## Pitfalls
 
 Trusting `msg.sender` to be human · pricing from spot reserves · assuming 18 decimals · forgetting the second token leg can reenter · admin keys as a single hot EOA · "audited pattern" copied without its preconditions.
+
+## Reference files
+
+- `references/patterns-and-audit-runbook.md` — hardened Solidity patterns, TWAP/slippage/math/admin specifics, audit tools and checklist.

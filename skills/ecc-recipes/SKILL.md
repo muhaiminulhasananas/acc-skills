@@ -85,3 +85,78 @@ first. Warn plainly that an unbounded loop burns budget while looking busy.
 Before delivering: every named step exists in the live inventory, the
 run-order has no step whose input nobody produces, and the stop condition
 could be checked by a third party without asking the author.
+
+
+## Live inventory: where to look
+
+Resolve the commands directory — first that exists wins — then list names;
+never hardcode counts or membership, because the command set changes:
+
+```bash
+for D in "$HOME"/.claude/plugins/marketplaces/ecc/commands \
+         "$HOME"/.claude/plugins/cache/ecc/ecc/*/commands \
+         ./commands ./.claude/commands "$HOME"/.claude/commands; do
+  [ -d "$D" ] && CMD_DIR="$D" && break
+done
+[ -z "${CMD_DIR:-}" ] && { echo "No ECC commands directory found."; return 1; }
+find "$CMD_DIR" -maxdepth 1 -name '*.md' -exec basename {} .md \; | sort
+```
+
+Optionally read `manifests/install-*.json` for richer grouping; use the
+smallest set of reads that answers the question. This skill fills the gap
+between a flat command catalog (`ecc-guide`: lists commands and docs) and a
+single-prompt matcher (`prompt-optimizer`): it adds family grouping,
+run-order, and a stop condition. Argument shape: a workflow description, or
+empty to list all.
+
+## Family classification rules (prefix → meaning → run-order)
+
+| Prefix | Meaning | Typical run-order |
+|---|---|---|
+| `orch-*` | gated research/plan/TDD/review/commit per task type | pick one by task kind; it runs its own phases |
+| `multi-*` | multi-model workflow | `multi-plan` → `multi-execute` → review, or `multi-workflow` end-to-end |
+| `prp-*` | PRD → plan → implement → PR | `prp-prd` → `prp-plan` → `prp-implement` → `prp-commit` → `prp-pr` |
+| `epic-*` | large multi-unit epic, parallel | `epic-decompose` → `epic-claim` → `epic-validate` → `epic-review` → `epic-unblock` → `epic-sync` → `epic-publish` |
+| `loop-*` | managed autonomous loop + monitor | `loop-start <pattern>`, watch with `loop-status` |
+| `gan-*` | generator/evaluator loop | `gan-build` (code) or `gan-design` (UI); self-looping |
+| `*-build`/`*-review`/`*-test` | per-language CI triad | `<lang>-test` (TDD) → `<lang>-build` (fix) → `<lang>-review` |
+| `hookify-*` | behaviour-hook management | `hookify` → `hookify-list` → `hookify-configure` |
+| `learn`/`instinct-*`/`evolve`/`promote`/`prune` | continuous learning | `learn` → `instinct-status` → `evolve` → `promote` |
+| singletons | `santa-loop`, `plan`, `plan-prd`, `pr`, `code-review`, `checkpoint`, … | standalone or glue between groups |
+
+Anything matching no prefix rule is listed under singletons with its
+one-line description — classification rules are stable, membership is read
+live every run.
+
+## Modes and output template
+
+Catalog mode (no description): family table with member counts, members,
+one-line meaning, typical run-order; end with the total command count and an
+invitation to describe a workflow. Match mode: restate the workflow in one
+sentence, pick the best one or two families with a one-line why each, give
+the exact run-order, an explicit stop condition (max runs, completion
+signal, review passes, single-shot), and where to read
+(`commands/<name>.md`, or `/ecc-guide <name>`). Advisory only — print the
+plan, never run the matched commands.
+
+```text
+Workflow: <one-sentence restatement>
+Best fit: <family> — <why>   (Alt: <family> — <why>)
+Run-order:
+  /<cmd1>  # job
+  /<cmd2>  # job
+  STOP when: <condition>
+  WARNING (autonomous loops only): unbounded loops burn subscription/credits;
+  add a max-iteration or max-cost backstop beside the completion signal.
+Read full docs: commands/<cmd1>.md (or /ecc-guide <cmd1>)
+```
+
+Examples: "plan a whole app upfront, then auto-build with adversarial review
+until done" → `loop-*` wrapping `gan-*`/`santa-loop`: `plan-prd` →
+`loop-start rfc-dag --mode safe` → monitor `loop-status`; stop when all
+units pass review N consecutive times, with a max-iteration backstop. "Fix a
+bug in my Go service" → `orch-fix-defect` (reproduce, fix, review, commit),
+alt `go-test` → `go-build` → `go-review`; stop when the regression test is
+green and review passes. Route away when: the user wants the task done now
+(run the command), deep docs for one command (`ecc-guide`), or a prompt
+rewritten (`prompt-optimizer`).

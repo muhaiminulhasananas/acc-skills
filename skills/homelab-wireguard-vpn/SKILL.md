@@ -123,3 +123,7 @@ missing or aggressive battery optimization killing the client.
 - Testing only from home Wi-Fi and discovering CGNAT at the airport.
 - Exposing extra services "while I'm at it" — the VPN is the door; keep
   every other port closed.
+
+## Deep reference
+
+See `references/deep-reference.md` for worked examples, decision tables, edge cases, and verification procedures that expand this skill.

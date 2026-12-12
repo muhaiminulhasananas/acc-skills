@@ -98,3 +98,7 @@ flow plus the out-of-stock and unauthenticated cases.
 OpenAPI docs match actual responses; tests pass including auth/permission
 cases; no blocking calls on async paths (review or lint); error responses
 share one envelope with stable codes.
+
+## References
+- `references/patterns-in-detail.md` — structure, factory/lifespan, settings, schemas, DI, routers, services, async, testing.
+- `references/worked-examples.md` — decision tables, end-to-end auth flow, edge cases, gate.

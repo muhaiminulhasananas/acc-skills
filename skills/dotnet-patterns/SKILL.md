@@ -46,3 +46,7 @@ Build warning-clean with nullable enabled · async code free of blocking calls (
 ## Pitfalls
 
 `.Result` deadlocks · singleton capturing scoped services · entities leaked as API contracts · generic repository hiding EF · exceptions for control flow · config read ad hoc without validation.
+
+## Deep reference
+
+Read [`references/deep-patterns.md`](references/deep-patterns.md) for the full detail: decision tables, worked examples, edge cases, pitfalls, and verification steps beyond this summary.

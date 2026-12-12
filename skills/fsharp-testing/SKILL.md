@@ -87,3 +87,7 @@ green in silence.
 Suite green from a clean build; new logic has unit coverage and, where an
 invariant exists, a property; failure messages (Unquote/FsCheck shrinking)
 actually diagnose; no test depends on execution order or wall-clock luck.
+
+## Deep-dive references
+
+- `references/stack-and-recipes.md`

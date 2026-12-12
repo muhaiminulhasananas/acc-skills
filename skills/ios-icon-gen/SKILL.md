@@ -1,158 +1,101 @@
 ---
 name: ios-icon-gen
-description: Generate iOS app icons as PNG imagesets for Xcode asset catalogs from SF Symbols (5000+ Apple-native) or Iconify API (275k+ open source icons from 200+ collections). Use when generating icons, creating icon assets, adding icons to asset catalog, or searching for icons for iOS projects.
-metadata:
-  origin: community
+description: Create Xcode-ready icon imagesets for iOS/macOS from SF Symbols or open-license icon collections (e.g. Iconify), matching an existing project's size, weight, and color. Use when generating, searching for, or replacing icon assets in an asset catalog.
 ---
 
-# iOS Icon Generator
+# iOS Icon Generation
 
-Generate PNG icon imagesets for Xcode asset catalogs from two sources.
+Produce `.imageset` folders Xcode accepts without warnings, visually
+consistent with icons already in the project.
 
-## When to Activate
+## Decide the source
+- **SF Symbols**: Apple-native look, works offline on macOS, licensing tied to
+  Apple platforms — do not ship SF Symbols in Android/web builds or use them
+  as a logo/trademark.
+- **Open collections via Iconify** (`https://api.iconify.design`): far wider
+  choice; check each collection's license (MIT/Apache/CC variants) and keep
+  attribution where required. Record icon id + license in a credits file.
 
-- Generating icon assets for an iOS/macOS Xcode project
-- Searching for icons across open source collections
-- Creating PNG imagesets (1x, 2x, 3x) for asset catalogs
-- Replacing placeholder icons with production-quality assets
-- Matching existing icon styles in an Xcode project
+## Workflow
+1. **Survey the catalog.** Find `Assets.xcassets`, open 2–3 existing
+   imagesets: note point size, scales present (1x/2x/3x or single-size),
+   stroke weight, corner treatment, and tint hex. New icons must match.
+2. **Search candidates.** Query Iconify search
+   (`/search?query=receipt&limit=20`) or browse SF Symbols by keyword.
+   Shortlist by silhouette clarity at small size, not detail at large size.
+3. **Preview at final size.** Render at the actual point size (e.g. 24pt) on
+   light and dark backgrounds; reject icons that turn to mush or whose optical
+   weight differs from neighbors.
+4. **Render PNGs.** For a 24pt icon produce 24/48/72 px (1x/2x/3x), transparent
+   background unless the design uses a filled tile, sRGB color space.
+   - Iconify: fetch SVG (`/{prefix}/{name}.svg?color=%23RRGGBB&width=72`) and
+     rasterize with a vector tool (`rsvg-convert`, `inkscape`, or macOS
+     `sips` where supported) at each scale — never upscale a small PNG.
+   - SF Symbols: render via a small Swift/AppKit snippet using
+     `NSImage(systemSymbolName:accessibilityDescription:)` with a symbol
+     configuration for point size and weight, then write PNG data.
+5. **Write `Contents.json`** listing each file with `idiom`, `scale`, and
+   filename; use a stable asset name (lowerCamelCase matching project style).
+6. **App icon specifically**: modern Xcode accepts a single 1024x1024 PNG;
+   no transparency, no rounded corners baked in (the system masks it).
 
-## Core Principles
+## Example
+Receipt icon, 24pt, tint #8E8E93, from Material Symbols:
+`curl "https://api.iconify.design/material-symbols/receipt-long-outline.svg?color=%238E8E93&width=72" -o icon@3x.png`
+(verify the endpoint returns SVG vs PNG for your parameters; rasterize SVG
+locally if needed), repeat at 48/24 px, then write the imageset JSON.
 
-### 1. Two Sources, One Output Format
-Both sources produce identical Xcode-compatible imagesets. Choose based on need:
+## Pitfalls
+- Mixing filled and outline styles in one tab bar.
+- Baking tint into PNGs when the app expects template images tinted at
+  runtime — check `template-rendering-intent` in existing assets.
+- Wrong color space (Display P3 vs sRGB) causing washed-out tints.
+- Forgetting dark-mode variants where the catalog uses appearance entries.
 
-| Source | Icons | Requires | Best for |
-|--------|-------|----------|----------|
-| **Iconify API** | 275,000+ from 200+ collections | Internet | Wide selection, specific styles, open source icons |
-| **SF Symbols** | 5,000+ Apple symbols | macOS only | Apple-native style, offline use |
+## Verification gate
+Open the imageset in Xcode (or validate JSON + `file`/`sips -g pixelWidth`
+each PNG): dimensions exact multiples, no missing-scale warnings, icon legible
+at 1x on both backgrounds, license recorded, asset name referenced correctly
+in code (`Image("receiptIcon")` / `UIImage(named:)`).
 
-### 2. Always Match Existing Style
-Before generating, check the project's existing icons for size, color, and weight consistency.
+## Detailed reference index
 
-### 3. Output Structure
-Both methods produce a complete Xcode imageset:
+The reference files below expand every topic of this skill with procedures,
+worked examples, decision tables, edge cases and verification checklists.
+Read the entry for the exact topic you are touching before improvising.
 
-```
-<output-dir>/<asset-name>.imageset/
-  Contents.json
-  <asset-name>.png        # 1x (68px default)
-  <asset-name>@2x.png     # 2x (136px default)
-  <asset-name>@3x.png     # 3x (204px default)
-```
+- [references/deep-01.md](references/deep-01.md)
+- [references/deep-02.md](references/deep-02.md)
 
-## Examples
+- [references/core-depth.md](references/core-depth.md) — hand-written core depth: decision tables, worked examples, verification
 
-### Step 1: Assess Requirements
+### Topic coverage
 
-Determine icon needs: what the icon represents, preferred style, target color, and size.
-
-If the project already has icons, check existing style:
-```bash
-# Check dimensions of existing icon
-sips -g pixelWidth -g pixelHeight path/to/existing@2x.png
-```
-
-### Step 2: Search for Icons
-
-**Iconify API (recommended for wide selection):**
-```bash
-# Search all collections
-$SKILL_DIR/scripts/iconify_gen.sh search "receipt"
-
-# Search within a specific collection
-$SKILL_DIR/scripts/iconify_gen.sh search "business card" --prefix mdi
-
-# List available collections
-$SKILL_DIR/scripts/iconify_gen.sh collections
-```
-
-**SF Symbols (for Apple-native style):**
-Browse the SF Symbols app or reference common names:
-
-| Use Case | Symbol Name |
-|----------|-------------|
-| Document | `doc.text`, `doc.fill` |
-| Receipt | `doc.text.below.ecg`, `receipt` |
-| Person | `person.crop.rectangle`, `person.text.rectangle` |
-| Camera | `camera`, `camera.fill` |
-| Scan | `doc.viewfinder`, `qrcode.viewfinder` |
-| Settings | `gearshape`, `slider.horizontal.3` |
-
-### Step 3: Preview (Optional)
-
-```bash
-# Iconify preview
-$SKILL_DIR/scripts/iconify_gen.sh preview mdi:receipt-text-outline
-```
-
-### Step 4: Generate
-
-**Iconify API:**
-```bash
-# Basic generation
-$SKILL_DIR/scripts/iconify_gen.sh mdi:receipt-text-outline editTool_expenseReport
-
-# Custom color and output location
-$SKILL_DIR/scripts/iconify_gen.sh mdi:receipt-text-outline myIcon --color 007AFF --output ./Assets.xcassets/icons
-```
-
-Options: `--size <pt>` (default: 68), `--color <hex>` (default: 8E8E93), `--output <dir>` (default: /tmp/icons)
-
-**SF Symbols:**
-```bash
-# Basic generation
-swift $SKILL_DIR/scripts/generate_icons.swift doc.text.below.ecg editTool_expenseReport
-
-# Custom color, weight, and output
-swift $SKILL_DIR/scripts/generate_icons.swift person.crop.rectangle myIcon --color 007AFF --weight regular --output ./Assets.xcassets/icons
-```
-
-Options: `--size <pt>` (default: 68), `--color <hex>` (default: 8E8E93), `--weight <name>` (default: thin), `--output <dir>` (default: /tmp/icons)
-
-### Step 5: Verify and Integrate
-
-1. Read the generated @2x PNG to verify visually
-2. Copy to asset catalog if not output there directly:
-   ```bash
-   cp -r /tmp/icons/<name>.imageset path/to/Assets.xcassets/<group>/
-   ```
-3. Build the project to verify Xcode picks up the new assets
-
-## Popular Iconify Collections
-
-| Prefix | Name | Count | Style |
-|--------|------|-------|-------|
-| `mdi` | Material Design Icons | 7400+ | Filled + outline variants |
-| `ph` | Phosphor | 9000+ | 6 weights per icon |
-| `solar` | Solar | 7400+ | Bold, linear, outline |
-| `tabler` | Tabler Icons | 6000+ | Consistent stroke width |
-| `lucide` | Lucide | 1700+ | Clean, minimal |
-| `ri` | Remix Icon | 3100+ | Filled + line variants |
-| `carbon` | Carbon | 2400+ | IBM design language |
-| `heroicons` | HeroIcons | 1200+ | Tailwind CSS companion |
-
-Browse all: <https://icon-sets.iconify.design/>
-
-## Scripts Reference
-
-| Script | Source | Path |
-|--------|--------|------|
-| `iconify_gen.sh` | Iconify API (275k+ icons) | `$SKILL_DIR/scripts/iconify_gen.sh` |
-| `generate_icons.swift` | SF Symbols (5k+ icons) | `$SKILL_DIR/scripts/generate_icons.swift` |
-
-## Best Practices
-
-- **Search before generating** -- browse available icons to find the best match
-- **Match existing project style** -- check dimensions, color, and weight of existing icons before generating new ones
-- **Use Iconify for variety** -- 200+ collections means you can find the exact style you need
-- **Use SF Symbols for Apple consistency** -- they match system UI perfectly
-- **Generate directly to asset catalog** -- use `--output ./Assets.xcassets/icons` to skip manual copying
-- **Verify visually** -- always preview the @2x PNG before committing
-
-## Anti-Patterns
-
-- Generating icons without checking existing project icon style
-- Using default colors when the project has a defined color palette
-- Generating at wrong sizes (check existing icons first)
-- Committing generated icons without visual verification
+- iOS Icon Generator
+- When to Activate
+- Core Principles
+- Two Sources, One Output Format
+- Always Match Existing Style
+- Output Structure
+- Examples
+- Step 1: Assess Requirements
+- Step 2: Search for Icons
+- Step 3: Preview (Optional)
+- Step 4: Generate
+- Step 5: Verify and Integrate
+- Popular Iconify Collections
+- Scripts Reference
+- Best Practices
+- Anti-Patterns
+- Implementation unit: parseColor
+- Implementation unit: parseWeight
+- Implementation unit: generateIcon
+- Implementation unit: requireOptionValue
+- Command and environment surface of generate_icons.swift
+- Implementation unit: require_value
+- Implementation unit: usage
+- Implementation unit: search_icons
+- Implementation unit: list_collections
+- Implementation unit: preview_icon
+- Implementation unit: generate_icon
+- Command and environment surface of iconify_gen.sh

@@ -5,98 +5,209 @@ description: Gate healthcare deployments on patient-safety evaluations — CDSS 
 
 # Healthcare Evaluation Harness
 
-In healthcare software, "tests pass" is not the bar — the bar is that the
-specific failures that harm patients or leak records are proven absent on
-every release. This harness turns that into an automated gate that blocks
-deployment when it fails. It verifies software behavior; it does not
-certify clinical correctness, which remains with qualified reviewers.
+In healthcare software, "tests pass" is not the bar — the bar is that the specific failures that harm patients or leak records are proven absent on every release. This harness turns that into an automated gate: a single CRITICAL failure blocks deployment, because patient safety is non-negotiable. It verifies software behaviour; it does not certify clinical correctness, which remains with qualified reviewers.
 
-## Gate categories
+Run it before any deployment of EMR/EHR applications; after modifying CDSS logic (drug interactions, dose validation, scoring); after changing database schemas that touch patient data; after modifying authentication or access control; during CI/CD pipeline configuration for healthcare apps; and after resolving merge conflicts in clinical modules. "It passed last time" is not evidence about this build.
 
-| Category | What it proves | Threshold |
+> Examples use Jest as the reference test runner. Adapt commands for your framework (Vitest, pytest, PHPUnit, …) — the categories and pass thresholds are framework-agnostic.
+
+## The five gates
+
+The harness runs five categories in order. The first three are CRITICAL gates requiring a 100% pass rate; the remaining two are HIGH gates requiring 95%+. Critical categories have no partial credit: 98% on allergy checks means the 2% ships to patients. Each category maps to a test path pattern; CI runs CRITICAL gates with `--bail` (stop on first failure, fast signal) and enforces coverage thresholds with `--coverage --coverageThreshold`.
+
+### 1. CDSS Accuracy — CRITICAL, 100%
+
+All clinical decision support logic: drug interaction pairs in both directions, dose validation rules, clinical scoring against published specs, no false negatives, no silent failures — including "cannot check" states that must fail loud and missing-input cases that must block. Cases come from clinical reviewers as golden scenarios: pairs that must alert at a given severity, pairs that must not, dose boundaries (below/at/above limit). Test the real engine; mocking the CDSS in its own safety suite proves nothing.
+
+```bash
+npx jest --testPathPattern='tests/cdss' --bail --ci --coverage
+```
+
+### 2. PHI Exposure — CRITICAL, 100%
+
+Protected health information leaks: API error responses, console output, URL parameters, browser storage, cross-facility isolation, unauthenticated access, service-role key absence. Combine static checks (grep/AST scans for logging calls interpolating patient objects, analytics payloads) with dynamic ones (error responses and log lines contain no identifiers; browser-storage assertions after a full workflow run; direct-object-reference probes — guessing another patient's ID must fail at the API layer, not just be hidden in UI). Synthetic patients only; real data in a test environment is itself a compliance incident.
+
+```bash
+npx jest --testPathPattern='tests/security/phi' --bail --ci
+```
+
+### 3. Data Integrity — CRITICAL, 100%
+
+Clinical data safety: locked/signed encounters are immutable (edits rejected, addenda linked), audit-trail entries written, cascade-delete protection, concurrent-edit handling, no orphaned records, critical-result acknowledgment enforced.
+
+```bash
+npx jest --testPathPattern='tests/data-integrity' --bail --ci
+```
+
+### 4. Clinical Workflow — HIGH, 95%+
+
+End-to-end flows: encounter lifecycle, template rendering, medication sets, drug/diagnosis search, prescription PDF, red-flag alerts. Because the threshold is a rate rather than all-or-nothing, run with JSON output and compute the pass rate; zero discovered tests is a failure, not a pass:
+
+```bash
+tmp_json=$(mktemp)
+npx jest --testPathPattern='tests/clinical' --ci --json --outputFile="$tmp_json" || true
+total=$(jq '.numTotalTests // 0' "$tmp_json")
+passed=$(jq '.numPassedTests // 0' "$tmp_json")
+if [ "$total" -eq 0 ]; then
+  echo "No clinical tests found" >&2
+  exit 1
+fi
+rate=$(echo "scale=2; $passed * 100 / $total" | bc)
+echo "Clinical pass rate: ${rate}% ($passed/$total)"
+```
+
+### 5. Integration Compliance — HIGH, 95%+
+
+External systems: HL7 message parsing (v2.x), FHIR validation, lab-result mapping, malformed-message handling (malformed input must be rejected safely, never half-applied). Same rate computation as the clinical gate:
+
+```bash
+tmp_json=$(mktemp)
+npx jest --testPathPattern='tests/integration' --ci --json --outputFile="$tmp_json" || true
+total=$(jq '.numTotalTests // 0' "$tmp_json")
+passed=$(jq '.numPassedTests // 0' "$tmp_json")
+if [ "$total" -eq 0 ]; then
+  echo "No integration tests found" >&2
+  exit 1
+fi
+rate=$(echo "scale=2; $passed * 100 / $total" | bc)
+echo "Integration pass rate: ${rate}% ($passed/$total)"
+```
+
+## Pass/fail matrix
+
+| Category | Threshold | On failure |
 |---|---|---|
-| CDSS safety | interaction/allergy/dose/score checks fire correctly, including "cannot check" states | 100% of critical cases |
-| PHI exposure | no patient data in logs, URLs, error messages, analytics, client storage | zero findings |
-| Access control | role/tenant isolation: users see only their facility's patients; unauthorized roles denied | 100% |
-| Workflow integrity | signed records immutable, addenda link, audit entries written, critical-result acknowledgment enforced | 100% |
-| General quality | unit/integration suite, coverage on clinical modules | agreed floor (e.g. 80%+) |
+| CDSS Accuracy | 100% | **BLOCK deployment** |
+| PHI Exposure | 100% | **BLOCK deployment** |
+| Data Integrity | 100% | **BLOCK deployment** |
+| Clinical Workflow | 95%+ | WARN, allow with review |
+| Integration | 95%+ | WARN, allow with review |
 
-Critical categories have no partial credit. A 98% pass rate on allergy
-checks means the 2% ships to patients. Thresholds below 100% belong only
-to general-quality metrics.
+Coverage floor for CDSS suites: 80% branches/functions/lines (see CI below) — but coverage is a floor, not the goal; high line coverage with no boundary or failure cases is coverage theatre.
 
-## Building the suites
+## CI/CD integration
 
-**CDSS cases** come from clinical reviewers as golden scenarios: drug
-pairs that must alert at a given severity, pairs that must not, dose
-boundaries (below/at/above limit), missing-input cases that must block,
-and data-source-failure cases that must fail loud. Test the real engine —
-mocking the CDSS in its own safety suite proves nothing.
+```yaml
+name: Healthcare Safety Gate
+on: [push, pull_request]
 
-**PHI checks** combine static and dynamic tests: grep/AST scans for
-logging calls that interpolate patient objects, runtime tests that error
-responses and log lines contain no identifiers, and browser-storage
-assertions after a full workflow run. Use synthetic patients only; real
-data in a test environment is itself a compliance incident.
+jobs:
+  safety-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: npm ci
 
-**Access tests** act as each role against another tenant's/facility's
-records and assert denial at the API layer, not just hidden UI. Include
-direct-object-reference probes: guessing another patient's ID must fail.
+      # CRITICAL gates — 100% required, bail on first failure
+      - name: CDSS Accuracy
+        run: npx jest --testPathPattern='tests/cdss' --bail --ci --coverage --coverageThreshold='{"global":{"branches":80,"functions":80,"lines":80}}'
 
-**Workflow tests** drive the real flows: sign a note, attempt an edit,
-verify rejection and addendum path; place an order with the check service
-stubbed down, verify signing is blocked; receive a critical result,
-verify escalation without acknowledgment.
+      - name: PHI Exposure Check
+        run: npx jest --testPathPattern='tests/security/phi' --bail --ci
 
-## CI integration
+      - name: Data Integrity
+        run: npx jest --testPathPattern='tests/data-integrity' --bail --ci
 
-- Run critical suites on every merge to main and before any deploy;
-  fail the pipeline (bail on first critical failure for a fast signal,
-  but always report which case failed).
-- Never allow a "skip safety gate" flag on the deploy path. If an
-  emergency hotfix must ship, it goes through documented clinical/
-  compliance approval with a follow-up full run — the exception is a
-  human decision on record, not a pipeline option.
-- Pin test data and rule-set versions so failures are reproducible;
-  record versions in the report.
-- Keep suites fast enough that nobody is tempted to bypass them; split
-  slow end-to-end checks into a pre-release stage rather than dropping them.
+      # HIGH gates — 95%+ required, warn below threshold, fail if no tests found
+      - name: Clinical Workflows
+        run: |
+          TMP_JSON=$(mktemp)
+          npx jest --testPathPattern='tests/clinical' --ci --json --outputFile="$TMP_JSON" || true
+          TOTAL=$(jq '.numTotalTests // 0' "$TMP_JSON")
+          PASSED=$(jq '.numPassedTests // 0' "$TMP_JSON")
+          if [ "$TOTAL" -eq 0 ]; then
+            echo "::error::No clinical tests found"; exit 1
+          fi
+          RATE=$(echo "scale=2; $PASSED * 100 / $TOTAL" | bc)
+          echo "Pass rate: ${RATE}% ($PASSED/$TOTAL)"
+          if (( $(echo "$RATE < 95" | bc -l) )); then
+            echo "::warning::Clinical pass rate ${RATE}% below 95%"
+          fi
 
-## Report shape
-
+      - name: Integration Compliance
+        run: |
+          TMP_JSON=$(mktemp)
+          npx jest --testPathPattern='tests/integration' --ci --json --outputFile="$TMP_JSON" || true
+          TOTAL=$(jq '.numTotalTests // 0' "$TMP_JSON")
+          PASSED=$(jq '.numPassedTests // 0' "$TMP_JSON")
+          if [ "$TOTAL" -eq 0 ]; then
+            echo "::error::No integration tests found"; exit 1
+          fi
+          RATE=$(echo "scale=2; $PASSED * 100 / $TOTAL" | bc)
+          echo "Pass rate: ${RATE}% ($PASSED/$TOTAL)"
+          if (( $(echo "$RATE < 95" | bc -l) )); then
+            echo "::warning::Integration pass rate ${RATE}% below 95%"
+          fi
 ```
-Healthcare eval — 2026-03-27, commit abc1234, ruleset v14
-CDSS safety:        142/142  PASS
-PHI exposure:         0 findings  PASS
-Access control:      58/58  PASS
-Workflow integrity:  36/36  PASS
-Coverage (clinical): 84%
-Verdict: SAFE TO DEPLOY
+
+Pipeline rules around the YAML:
+
+- Run critical suites on every merge to main and before any deploy; bail gives a fast signal, but always report which case failed.
+- Never allow a "skip safety gate" flag on the deploy path. If an emergency hotfix must ship, it goes through documented clinical/compliance approval with a follow-up full run — the exception is a human decision on record, not a pipeline option.
+- Pin test data and rule-set versions so failures are reproducible; record versions in the report.
+- Keep suites fast enough that nobody is tempted to bypass them; split slow end-to-end checks into a pre-release stage rather than dropping them.
+
+## Local runs and report
+
+All critical gates locally, chained so the first failure stops the run:
+
+```bash
+npx jest --testPathPattern='tests/cdss' --bail --ci --coverage && \
+npx jest --testPathPattern='tests/security/phi' --bail --ci && \
+npx jest --testPathPattern='tests/data-integrity' --bail --ci
 ```
 
-A failing report names the case, expected vs actual, and the patient-
-safety implication in one line, so a non-engineer approver can judge it.
+Checking a HIGH gate's rate directly from the JSON output:
 
-## When to run beyond CI
+```bash
+tmp_json=$(mktemp)
+npx jest --testPathPattern='tests/clinical' --ci --json --outputFile="$tmp_json" || true
+jq '{
+  passed: (.numPassedTests // 0),
+  total: (.numTotalTests // 0),
+  rate: (if (.numTotalTests // 0) == 0 then 0 else ((.numPassedTests // 0) / (.numTotalTests // 1) * 100) end)
+}' "$tmp_json"
+# Expected shape: { "passed": 21, "total": 22, "rate": 95.45 }
+```
 
-After CDSS rule updates, schema changes touching patient data, auth or
-access-control changes, dependency upgrades in clinical modules, and
-merge-conflict resolution in any of the above. "It passed last time" is
-not evidence about this build.
+Eval report shape — commit and date in the header, per-category counts, coverage against target, one verdict line. A failing report additionally names the case, expected vs actual, and the patient-safety implication in one line, so a non-engineer approver can judge it:
+
+```text
+## Healthcare Eval: 2026-03-27 [commit abc1234]
+
+### Patient Safety: PASS
+
+| Category | Tests | Pass | Fail | Status |
+|----------|-------|------|------|--------|
+| CDSS Accuracy | 39 | 39 | 0 | PASS |
+| PHI Exposure | 8 | 8 | 0 | PASS |
+| Data Integrity | 12 | 12 | 0 | PASS |
+| Clinical Workflow | 22 | 21 | 1 | 95.5% PASS |
+| Integration | 6 | 6 | 0 | PASS |
+
+### Coverage: 84% (target: 80%+)
+### Verdict: SAFE TO DEPLOY
+```
+
+## Anti-patterns
+
+- Skipping CDSS tests "because they passed last time".
+- Setting CRITICAL thresholds below 100%, or lowering any threshold to make a release pass instead of fixing the case.
+- Using `--no-bail` on CRITICAL suites (slow, noisy signal) — or bailing without reporting which case failed.
+- Mocking the CDSS engine in integration tests; the real logic must be exercised. Same for auth: test API denial, not UI hiding.
+- Allowing deployments when the safety gate is red.
+- Running CDSS suites without `--coverage`.
+- Treating an empty HIGH suite as passing — zero tests found must fail.
+- Letting the harness rot: when a production incident occurs, its scenario becomes a permanent gate case.
 
 ## Verification gate
 
-- [ ] Critical categories at 100%; any failure blocks deployment automatically
+- [ ] Three CRITICAL categories at 100% with `--bail`; any failure blocks deployment automatically
+- [ ] HIGH categories at 95%+, with zero-test discovery treated as failure
 - [ ] Suites exercise the real CDSS engine and real API authorization
 - [ ] Only synthetic patient data anywhere in the harness
-- [ ] Report records commit, rule-set version, and per-category results
+- [ ] Report records commit, rule-set version, per-category results, and coverage
 - [ ] No bypass flag exists on the deploy path
-
-## Pitfalls
-
-- Lowering a threshold to make a release pass instead of fixing the case.
-- Mocking the component under evaluation, especially CDSS and auth.
-- Testing UI hiding instead of API denial for access control.
-- Coverage theater: high line coverage with no boundary or failure cases.
-- Letting the harness rot — when a production incident occurs, its
-  scenario becomes a permanent gate case.

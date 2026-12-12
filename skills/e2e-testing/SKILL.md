@@ -49,3 +49,7 @@ Suite green in CI from clean state · failure artifacts attached and readable ·
 ## Pitfalls
 
 Sleep-based waiting · structural selectors · shared test data · retry-until-green hiding flakes · E2E tests for unit-testable logic · screenshots nobody opens.
+
+## Reference
+
+Detailed patterns, worked examples, and edge cases: [references/playwright-patterns.md](references/playwright-patterns.md).

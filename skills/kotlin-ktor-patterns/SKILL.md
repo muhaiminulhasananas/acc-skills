@@ -1,690 +1,182 @@
 ---
 name: kotlin-ktor-patterns
-description: Ktor server patterns including routing DSL, plugins, authentication, Koin DI, kotlinx.serialization, WebSockets, and testApplication testing. Use when building a Ktor server — routing, plugins, auth, DI, serialization, or tests.
-metadata:
-  origin: ECC
+description: Ktor server development — routing DSL, plugins, JWT auth, Koin DI, kotlinx.serialization, WebSockets, validation, configuration, and testApplication tests. Use when building or reviewing a Ktor backend.
 ---
 
 # Ktor Server Patterns
 
-Comprehensive Ktor patterns for building robust, maintainable HTTP servers with Kotlin coroutines.
+Structure by feature, configure by plugin, keep route handlers thin:
+parse/validate → call service → respond. Business rules live in services
+that know nothing about `ApplicationCall`. Full code patterns:
+[references/patterns.md](references/patterns.md); auth/config/testing depth:
+[references/auth-config-testing.md](references/auth-config-testing.md).
 
-## When to Activate
+## When to use
+Building/reviewing a Ktor HTTP server: routing DSL, plugins (Auth, CORS,
+ContentNegotiation, StatusPages, WebSockets), REST APIs, Koin DI,
+kotlinx.serialization, `testApplication` tests, YAML/HOCON configuration.
 
-- Building Ktor HTTP servers
-- Configuring Ktor plugins (Auth, CORS, ContentNegotiation, StatusPages)
-- Implementing REST APIs with Ktor
-- Setting up dependency injection with Koin
-- Writing Ktor integration tests with testApplication
-- Working with WebSockets in Ktor
-
-## Application Structure
-
-### Standard Ktor Project Layout
-
-```text
-src/main/kotlin/
-├── com/example/
-│   ├── Application.kt           # Entry point, module configuration
-│   ├── plugins/
-│   │   ├── Routing.kt           # Route definitions
-│   │   ├── Serialization.kt     # Content negotiation setup
-│   │   ├── Authentication.kt    # Auth configuration
-│   │   ├── StatusPages.kt       # Error handling
-│   │   └── CORS.kt              # CORS configuration
-│   ├── routes/
-│   │   ├── UserRoutes.kt        # /users endpoints
-│   │   ├── AuthRoutes.kt        # /auth endpoints
-│   │   └── HealthRoutes.kt      # /health endpoints
-│   ├── models/
-│   │   ├── User.kt              # Domain models
-│   │   └── ApiResponse.kt       # Response envelopes
-│   ├── services/
-│   │   ├── UserService.kt       # Business logic
-│   │   └── AuthService.kt       # Auth logic
-│   ├── repositories/
-│   │   ├── UserRepository.kt    # Data access interface
-│   │   └── ExposedUserRepository.kt
-│   └── di/
-│       └── AppModule.kt         # Koin modules
-src/test/kotlin/
-├── com/example/
-│   ├── routes/
-│   │   └── UserRoutesTest.kt
-│   └── services/
-│       └── UserServiceTest.kt
+## Project layout and entry point
 ```
-
-### Application Entry Point
-
+src/main/kotlin/com/example/
+  Application.kt        # main() + Application.module()
+  plugins/              # Serialization, Security, Routing, CORS, DI, StatusPages
+  features/users/       # routes + service + models per feature
+  features/auth/
+  db/                   # database setup, repositories
+src/main/resources/application.yaml
+src/test/kotlin/...     # testApplication tests mirroring features
+```
+`main()` starts the embedded server (Netty/CIO) or `EngineMain` reads
+`application.yaml` modules list. `Application.module()` installs plugins in
+a deliberate order — DI and serialization before routing that depends on
+them, StatusPages early so plugin errors are also formatted:
 ```kotlin
-// Application.kt
-fun main() {
-    embeddedServer(Netty, port = 8080, module = Application::module).start(wait = true)
-}
-
 fun Application.module() {
+    configureDI()
     configureSerialization()
     configureAuthentication()
     configureStatusPages()
     configureCORS()
-    configureDI()
+    configureWebSockets()
     configureRouting()
 }
 ```
+Each `configureX()` is an `Application` extension in `plugins/`, keeping
+`module()` a readable table of contents.
 
 ## Routing DSL
+- Group with `route("/users") { get { }; post { }; route("/{id}") { ... } }`;
+  feature route functions are `Route` extensions (`fun Route.userRoutes()`)
+  composed inside `routing { }`.
+- Read path params `call.parameters["id"]`, query
+  `call.request.queryParameters["q"]`, headers via `call.request.headers`.
+  Convert and validate immediately (`toLongOrNull() ?: throw
+  BadRequestException(...)`) — never let a raw string id reach the service.
+- Body: `call.receive<CreateUserRequest>()`; respond
+  `call.respond(HttpStatusCode.Created, user)` or `call.respondText`.
+  Every branch must respond exactly once; a handler that falls through
+  without responding hangs the client.
+- Authenticated subtrees: `authenticate("jwt") { route("/me") { ... } }` —
+  protection is structural, visible in the route tree, not a check someone
+  can forget inside a handler.
+- Keep handlers thin: no SQL, no business branching beyond request-shape
+  validation. If a handler needs a comment explaining a rule, the rule
+  belongs in the service.
 
-### Basic Routes
+## Content negotiation and serialization
+Install `ContentNegotiation { json(Json { ignoreUnknownKeys = true;
+isLenient = false; encodeDefaults = true }) }` with
+kotlinx.serialization. Models are `@Serializable` data classes; separate
+request/response DTOs from persistence entities so internal fields never
+leak by accident. Custom serializers (`KSerializer<T>`, e.g. `Instant` as
+ISO-8601 string, money as minor units) are registered in the `Json` module
+or annotated `@Serializable(with = ...)`. Decide unknown-key policy
+deliberately: ignoring is forward-compatible; strict catches client bugs.
+Version the API shape consciously — renaming a serialized field is a
+breaking change unless `@SerialName` pins the wire name.
 
-```kotlin
-// plugins/Routing.kt
-fun Application.configureRouting() {
-    routing {
-        userRoutes()
-        authRoutes()
-        healthRoutes()
-    }
-}
+## Authentication (JWT)
+Install `Authentication { jwt("jwt") { realm = ...; verifier(...);
+validate { credential -> ... } } }`: verifier built from issuer/audience/
+secret-or-JWKS from config, `validate` checks claims (subject present,
+audience matches) and returns a principal. Extract identity via a small
+extension (`fun ApplicationCall.userId(): Long`) reading the principal's
+claims — one place, tested, instead of claim-string literals everywhere.
+Auth routes issue tokens after credential verification (password hashing
+with a real KDF — bcrypt/argon2 — never plain or fast-hash storage);
+login failures return a generic 401 that does not reveal whether the user
+exists. Secrets come from environment/config, never source. Short-lived
+access tokens + refresh rotation where the product needs sessions;
+revocation story decided explicitly (stateless JWTs cannot be un-issued).
 
-// routes/UserRoutes.kt
-fun Route.userRoutes() {
-    val userService by inject<UserService>()
+## StatusPages: one error shape
+Install `StatusPages` mapping exception types to a consistent error body:
+`BadRequestException`/validation → 400 with field detail,
+`NotFoundException` → 404, auth failures → 401/403, unexpected → 500 with a
+correlation id and **no** stack trace or internal message in the body
+(log it server-side). Also handle status codes (`status(HttpStatusCode.
+NotFound)`) for unmatched routes so API clients never receive HTML errors.
 
-    route("/users") {
-        get {
-            val users = userService.getAll()
-            call.respond(users)
-        }
+## CORS
+Install `CORS` with explicit allowed hosts/methods/headers for browser
+clients; `anyHost()` is a development convenience, not a production
+setting, and is incompatible with credentialed requests done safely.
+Allow `Authorization` and `Content-Type` headers explicitly; set
+`maxAgeInSeconds` so preflights are cached.
 
-        get("/{id}") {
-            val id = call.parameters["id"]
-                ?: return@get call.respond(HttpStatusCode.BadRequest, "Missing id")
-            val user = userService.getById(id)
-                ?: return@get call.respond(HttpStatusCode.NotFound)
-            call.respond(user)
-        }
+## Koin dependency injection
+Modules declare `single { }` (services, repositories, DB), `factory { }`
+(per-request objects), bound to interfaces where substitution matters.
+Install `Koin { modules(appModule) }` before routing; routes obtain
+dependencies with `by inject<Service>()` or constructor-style parameters
+on the route function — the latter makes tests trivial. Testing: start
+Koin with a test module overriding bindings with fakes/mocks (MockK), or
+use `koinTest`/`checkModules`. Circular dependencies surface at startup —
+treat that as the design feedback it is.
 
-        post {
-            val request = call.receive<CreateUserRequest>()
-            val user = userService.create(request)
-            call.respond(HttpStatusCode.Created, user)
-        }
-
-        put("/{id}") {
-            val id = call.parameters["id"]
-                ?: return@put call.respond(HttpStatusCode.BadRequest, "Missing id")
-            val request = call.receive<UpdateUserRequest>()
-            val user = userService.update(id, request)
-                ?: return@put call.respond(HttpStatusCode.NotFound)
-            call.respond(user)
-        }
-
-        delete("/{id}") {
-            val id = call.parameters["id"]
-                ?: return@delete call.respond(HttpStatusCode.BadRequest, "Missing id")
-            val deleted = userService.delete(id)
-            if (deleted) call.respond(HttpStatusCode.NoContent)
-            else call.respond(HttpStatusCode.NotFound)
-        }
-    }
-}
-```
-
-### Route Organization with Authenticated Routes
-
-```kotlin
-fun Route.userRoutes() {
-    route("/users") {
-        // Public routes
-        get { /* list users */ }
-        get("/{id}") { /* get user */ }
-
-        // Protected routes
-        authenticate("jwt") {
-            post { /* create user - requires auth */ }
-            put("/{id}") { /* update user - requires auth */ }
-            delete("/{id}") { /* delete user - requires auth */ }
-        }
-    }
-}
-```
-
-## Content Negotiation & Serialization
-
-### kotlinx.serialization Setup
-
-```kotlin
-// plugins/Serialization.kt
-fun Application.configureSerialization() {
-    install(ContentNegotiation) {
-        json(Json {
-            prettyPrint = true
-            isLenient = false
-            ignoreUnknownKeys = true
-            encodeDefaults = true
-            explicitNulls = false
-        })
-    }
-}
-```
-
-### Serializable Models
-
-```kotlin
-@Serializable
-data class UserResponse(
-    val id: String,
-    val name: String,
-    val email: String,
-    val role: Role,
-    @Serializable(with = InstantSerializer::class)
-    val createdAt: Instant,
-)
-
-@Serializable
-data class CreateUserRequest(
-    val name: String,
-    val email: String,
-    val role: Role = Role.USER,
-)
-
-@Serializable
-data class ApiResponse<T>(
-    val success: Boolean,
-    val data: T? = null,
-    val error: String? = null,
-) {
-    companion object {
-        fun <T> ok(data: T): ApiResponse<T> = ApiResponse(success = true, data = data)
-        fun <T> error(message: String): ApiResponse<T> = ApiResponse(success = false, error = message)
-    }
-}
-
-@Serializable
-data class PaginatedResponse<T>(
-    val data: List<T>,
-    val total: Long,
-    val page: Int,
-    val limit: Int,
-)
-```
-
-### Custom Serializers
-
-```kotlin
-object InstantSerializer : KSerializer<Instant> {
-    override val descriptor = PrimitiveSerialDescriptor("Instant", PrimitiveKind.STRING)
-    override fun serialize(encoder: Encoder, value: Instant) =
-        encoder.encodeString(value.toString())
-    override fun deserialize(decoder: Decoder): Instant =
-        Instant.parse(decoder.decodeString())
-}
-```
-
-## Authentication
-
-### JWT Authentication
-
-```kotlin
-// plugins/Authentication.kt
-fun Application.configureAuthentication() {
-    val jwtSecret = environment.config.property("jwt.secret").getString()
-    val jwtIssuer = environment.config.property("jwt.issuer").getString()
-    val jwtAudience = environment.config.property("jwt.audience").getString()
-    val jwtRealm = environment.config.property("jwt.realm").getString()
-
-    install(Authentication) {
-        jwt("jwt") {
-            realm = jwtRealm
-            verifier(
-                JWT.require(Algorithm.HMAC256(jwtSecret))
-                    .withAudience(jwtAudience)
-                    .withIssuer(jwtIssuer)
-                    .build()
-            )
-            validate { credential ->
-                if (credential.payload.audience.contains(jwtAudience)) {
-                    JWTPrincipal(credential.payload)
-                } else {
-                    null
-                }
-            }
-            challenge { _, _ ->
-                call.respond(HttpStatusCode.Unauthorized, ApiResponse.error<Unit>("Invalid or expired token"))
-            }
-        }
-    }
-}
-
-// Extracting user from JWT
-fun ApplicationCall.userId(): String =
-    principal<JWTPrincipal>()
-        ?.payload
-        ?.getClaim("userId")
-        ?.asString()
-        ?: throw AuthenticationException("No userId in token")
-```
-
-### Auth Routes
-
-```kotlin
-fun Route.authRoutes() {
-    val authService by inject<AuthService>()
-
-    route("/auth") {
-        post("/login") {
-            val request = call.receive<LoginRequest>()
-            val token = authService.login(request.email, request.password)
-                ?: return@post call.respond(
-                    HttpStatusCode.Unauthorized,
-                    ApiResponse.error<Unit>("Invalid credentials"),
-                )
-            call.respond(ApiResponse.ok(TokenResponse(token)))
-        }
-
-        post("/register") {
-            val request = call.receive<RegisterRequest>()
-            val user = authService.register(request)
-            call.respond(HttpStatusCode.Created, ApiResponse.ok(user))
-        }
-
-        authenticate("jwt") {
-            get("/me") {
-                val userId = call.userId()
-                val user = authService.getProfile(userId)
-                call.respond(ApiResponse.ok(user))
-            }
-        }
-    }
-}
-```
-
-## Status Pages (Error Handling)
-
-```kotlin
-// plugins/StatusPages.kt
-fun Application.configureStatusPages() {
-    install(StatusPages) {
-        exception<ContentTransformationException> { call, cause ->
-            call.respond(
-                HttpStatusCode.BadRequest,
-                ApiResponse.error<Unit>("Invalid request body: ${cause.message}"),
-            )
-        }
-
-        exception<IllegalArgumentException> { call, cause ->
-            call.respond(
-                HttpStatusCode.BadRequest,
-                ApiResponse.error<Unit>(cause.message ?: "Bad request"),
-            )
-        }
-
-        exception<AuthenticationException> { call, _ ->
-            call.respond(
-                HttpStatusCode.Unauthorized,
-                ApiResponse.error<Unit>("Authentication required"),
-            )
-        }
-
-        exception<AuthorizationException> { call, _ ->
-            call.respond(
-                HttpStatusCode.Forbidden,
-                ApiResponse.error<Unit>("Access denied"),
-            )
-        }
-
-        exception<NotFoundException> { call, cause ->
-            call.respond(
-                HttpStatusCode.NotFound,
-                ApiResponse.error<Unit>(cause.message ?: "Resource not found"),
-            )
-        }
-
-        exception<Throwable> { call, cause ->
-            call.application.log.error("Unhandled exception", cause)
-            call.respond(
-                HttpStatusCode.InternalServerError,
-                ApiResponse.error<Unit>("Internal server error"),
-            )
-        }
-
-        status(HttpStatusCode.NotFound) { call, status ->
-            call.respond(status, ApiResponse.error<Unit>("Route not found"))
-        }
-    }
-}
-```
-
-## CORS Configuration
-
-```kotlin
-// plugins/CORS.kt
-fun Application.configureCORS() {
-    install(CORS) {
-        allowHost("localhost:3000")
-        allowHost("example.com", schemes = listOf("https"))
-        allowHeader(HttpHeaders.ContentType)
-        allowHeader(HttpHeaders.Authorization)
-        allowMethod(HttpMethod.Put)
-        allowMethod(HttpMethod.Delete)
-        allowMethod(HttpMethod.Patch)
-        allowCredentials = true
-        maxAgeInSeconds = 3600
-    }
-}
-```
-
-## Koin Dependency Injection
-
-### Module Definition
-
-```kotlin
-// di/AppModule.kt
-val appModule = module {
-    // Database
-    single<Database> { DatabaseFactory.create(get()) }
-
-    // Repositories
-    single<UserRepository> { ExposedUserRepository(get()) }
-    single<OrderRepository> { ExposedOrderRepository(get()) }
-
-    // Services
-    single { UserService(get()) }
-    single { OrderService(get(), get()) }
-    single { AuthService(get(), get()) }
-}
-
-// Application setup
-fun Application.configureDI() {
-    install(Koin) {
-        modules(appModule)
-    }
-}
-```
-
-### Using Koin in Routes
-
-```kotlin
-fun Route.userRoutes() {
-    val userService by inject<UserService>()
-
-    route("/users") {
-        get {
-            val users = userService.getAll()
-            call.respond(ApiResponse.ok(users))
-        }
-    }
-}
-```
-
-### Koin for Testing
-
-```kotlin
-class UserServiceTest : FunSpec(), KoinTest {
-    override fun extensions() = listOf(KoinExtension(testModule))
-
-    private val testModule = module {
-        single<UserRepository> { mockk() }
-        single { UserService(get()) }
-    }
-
-    private val repository by inject<UserRepository>()
-    private val service by inject<UserService>()
-
-    init {
-        test("getUser returns user") {
-            coEvery { repository.findById("1") } returns testUser
-            service.getById("1") shouldBe testUser
-        }
-    }
-}
-```
-
-## Request Validation
-
-```kotlin
-// Validate request data in routes
-fun Route.userRoutes() {
-    val userService by inject<UserService>()
-
-    post("/users") {
-        val request = call.receive<CreateUserRequest>()
-
-        // Validate
-        require(request.name.isNotBlank()) { "Name is required" }
-        require(request.name.length <= 100) { "Name must be 100 characters or less" }
-        require(request.email.matches(Regex(".+@.+\\..+"))) { "Invalid email format" }
-
-        val user = userService.create(request)
-        call.respond(HttpStatusCode.Created, ApiResponse.ok(user))
-    }
-}
-
-// Or use a validation extension
-fun CreateUserRequest.validate() {
-    require(name.isNotBlank()) { "Name is required" }
-    require(name.length <= 100) { "Name must be 100 characters or less" }
-    require(email.matches(Regex(".+@.+\\..+"))) { "Invalid email format" }
-}
-```
+## Request validation
+Validate DTOs at the boundary: a `validate()` extension or the
+RequestValidation plugin checking blank names, email shape, ranges,
+collection sizes; failures throw/return 400 with per-field messages.
+Validation of *shape* in the route/DTO; validation of *state* (email
+already taken, insufficient balance) in the service, mapped to 409/422.
+Never trust client-supplied ids/roles in the body — identity comes from
+the token.
 
 ## WebSockets
-
-```kotlin
-fun Application.configureWebSockets() {
-    install(WebSockets) {
-        pingPeriod = 15.seconds
-        timeout = 15.seconds
-        maxFrameSize = 64 * 1024 // 64 KiB — increase only if your protocol requires larger frames
-        masking = false // Server-to-client frames are unmasked per RFC 6455; client-to-server are always masked by Ktor
-    }
-}
-
-fun Route.chatRoutes() {
-    val connections = Collections.synchronizedSet<Connection>(LinkedHashSet())
-
-    webSocket("/chat") {
-        val thisConnection = Connection(this)
-        connections += thisConnection
-
-        try {
-            send("Connected! Users online: ${connections.size}")
-
-            for (frame in incoming) {
-                frame as? Frame.Text ?: continue
-                val text = frame.readText()
-                val message = ChatMessage(thisConnection.name, text)
-
-                // Snapshot under lock to avoid ConcurrentModificationException
-                val snapshot = synchronized(connections) { connections.toList() }
-                snapshot.forEach { conn ->
-                    conn.session.send(Json.encodeToString(message))
-                }
-            }
-        } catch (e: Exception) {
-            logger.error("WebSocket error", e)
-        } finally {
-            connections -= thisConnection
-        }
-    }
-}
-
-data class Connection(val session: DefaultWebSocketSession) {
-    val name: String = "User-${counter.getAndIncrement()}"
-
-    companion object {
-        private val counter = AtomicInteger(0)
-    }
-}
-```
-
-## testApplication Testing
-
-### Basic Route Testing
-
-```kotlin
-class UserRoutesTest : FunSpec({
-    test("GET /users returns list of users") {
-        testApplication {
-            application {
-                install(Koin) { modules(testModule) }
-                configureSerialization()
-                configureRouting()
-            }
-
-            val response = client.get("/users")
-
-            response.status shouldBe HttpStatusCode.OK
-            val body = response.body<ApiResponse<List<UserResponse>>>()
-            body.success shouldBe true
-            body.data.shouldNotBeNull().shouldNotBeEmpty()
-        }
-    }
-
-    test("POST /users creates a user") {
-        testApplication {
-            application {
-                install(Koin) { modules(testModule) }
-                configureSerialization()
-                configureStatusPages()
-                configureRouting()
-            }
-
-            val client = createClient {
-                install(io.ktor.client.plugins.contentnegotiation.ContentNegotiation) {
-                    json()
-                }
-            }
-
-            val response = client.post("/users") {
-                contentType(ContentType.Application.Json)
-                setBody(CreateUserRequest("Alice", "alice@example.com"))
-            }
-
-            response.status shouldBe HttpStatusCode.Created
-        }
-    }
-
-    test("GET /users/{id} returns 404 for unknown id") {
-        testApplication {
-            application {
-                install(Koin) { modules(testModule) }
-                configureSerialization()
-                configureStatusPages()
-                configureRouting()
-            }
-
-            val response = client.get("/users/unknown-id")
-
-            response.status shouldBe HttpStatusCode.NotFound
-        }
-    }
-})
-```
-
-### Testing Authenticated Routes
-
-```kotlin
-class AuthenticatedRoutesTest : FunSpec({
-    test("protected route requires JWT") {
-        testApplication {
-            application {
-                install(Koin) { modules(testModule) }
-                configureSerialization()
-                configureAuthentication()
-                configureRouting()
-            }
-
-            val response = client.post("/users") {
-                contentType(ContentType.Application.Json)
-                setBody(CreateUserRequest("Alice", "alice@example.com"))
-            }
-
-            response.status shouldBe HttpStatusCode.Unauthorized
-        }
-    }
-
-    test("protected route succeeds with valid JWT") {
-        testApplication {
-            application {
-                install(Koin) { modules(testModule) }
-                configureSerialization()
-                configureAuthentication()
-                configureRouting()
-            }
-
-            val token = generateTestJWT(userId = "test-user")
-
-            val client = createClient {
-                install(io.ktor.client.plugins.contentnegotiation.ContentNegotiation) { json() }
-            }
-
-            val response = client.post("/users") {
-                contentType(ContentType.Application.Json)
-                bearerAuth(token)
-                setBody(CreateUserRequest("Alice", "alice@example.com"))
-            }
-
-            response.status shouldBe HttpStatusCode.Created
-        }
-    }
-})
-```
+Install `WebSockets` (ping period/timeout, max frame size). Route with
+`webSocket("/chat") { for (frame in incoming) { ... } }`; track sessions
+in a concurrent collection, broadcast with care for slow consumers, and
+always clean up in `finally` (remove session, close). Authenticate the
+upgrade request (token header/query per your threat model), validate
+frame types (`Frame.Text` vs binary), and cap message size — an unbounded
+frame is a memory DoS. Shared mutable session sets need thread-safe
+structures (`ConcurrentHashMap.newKeySet()`), not a plain `LinkedHashSet`.
 
 ## Configuration
+`application.yaml`: `ktor.application.modules`, `ktor.deployment.port`
+(and host), plus app sections (`jwt.secret/issuer/audience/realm`,
+`database.url/driver/maxPoolSize`). Read via
+`environment.config.property("jwt.issuer").getString()` /
+`propertyOrNull` with explicit defaults only where safe. Environment
+variables override secrets in deployment (`$JWT_SECRET` style substitution
+or your platform's secret injection); fail fast at startup on missing
+required config rather than 500-ing per request.
 
-### application.yaml
+## Testing with testApplication
+`testApplication { application { module() }; client.get("/users") ... }`
+runs the real plugin/route stack in-process. Install `ContentNegotiation`
+on the test client for JSON bodies. Authenticated tests: mint a test JWT
+with the test secret or override the auth config in a test module; assert
+401 without token, 403 wrong role, 200 with. Override Koin bindings with
+fakes so route tests do not need a database. Test the error shape, not
+only status codes.
 
-```yaml
-ktor:
-  application:
-    modules:
-      - com.example.ApplicationKt.module
-  deployment:
-    port: 8080
+## Quick reference
+| Pattern | Use |
+|---|---|
+| `route("/path") { get { } }` | grouped routes |
+| `call.receive<T>()` | deserialize body |
+| `call.respond(status, body)` | respond |
+| `call.parameters["id"]` / `call.request.queryParameters["q"]` | params |
+| `install(Plugin) { }` | plugin setup |
+| `authenticate("name") { }` | protected subtree |
+| `by inject<T>()` | Koin injection |
+| `testApplication { }` | integration tests |
 
-jwt:
-  secret: ${JWT_SECRET}
-  issuer: "https://example.com"
-  audience: "https://example.com/api"
-  realm: "example"
+Ktor is coroutines + DSLs: routes thin, logic in services, DI via Koin,
+proof via `testApplication`.
 
-database:
-  url: ${DATABASE_URL}
-  driver: "org.postgresql.Driver"
-  maxPoolSize: 10
-```
+## Pitfalls
+Blocking JDBC/file IO on the event-loop dispatcher without
+`withContext(Dispatchers.IO)`; catching `CancellationException` and
+swallowing it; `anyHost()` CORS in prod; secrets in `application.yaml`
+committed to Git; DTO = entity leakage; handlers that sometimes don't
+respond; WebSocket sessions never removed.
 
-### Reading Config
-
-```kotlin
-fun Application.configureDI() {
-    val dbUrl = environment.config.property("database.url").getString()
-    val dbDriver = environment.config.property("database.driver").getString()
-    val maxPoolSize = environment.config.property("database.maxPoolSize").getString().toInt()
-
-    install(Koin) {
-        modules(module {
-            single { DatabaseConfig(dbUrl, dbDriver, maxPoolSize) }
-            single { DatabaseFactory.create(get()) }
-        })
-    }
-}
-```
-
-## Quick Reference: Ktor Patterns
-
-| Pattern | Description |
-|---------|-------------|
-| `route("/path") { get { } }` | Route grouping with DSL |
-| `call.receive<T>()` | Deserialize request body |
-| `call.respond(status, body)` | Send response with status |
-| `call.parameters["id"]` | Read path parameters |
-| `call.request.queryParameters["q"]` | Read query parameters |
-| `install(Plugin) { }` | Install and configure plugin |
-| `authenticate("name") { }` | Protect routes with auth |
-| `by inject<T>()` | Koin dependency injection |
-| `testApplication { }` | Integration testing |
-
-**Remember**: Ktor is designed around Kotlin coroutines and DSLs. Keep routes thin, push logic to services, and use Koin for dependency injection. Test with `testApplication` for full integration coverage.
+## Verification gate
+- [ ] Route tree shows auth structure; every handler responds once
+- [ ] Error shape consistent incl. 404/500; no internals leaked
+- [ ] Config/secrets from environment; startup fails fast when missing
+- [ ] testApplication covers auth, validation, and happy paths

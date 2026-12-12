@@ -89,3 +89,7 @@ above; human review for the password-storage choice. Report: capability
 A change is eval-verified when: baseline and new results are both recorded
 with versions, regressions meet their threshold on held-out cases, grader
 type is named per case, and cost/latency deltas are in the report.
+
+## Deep-dive references
+
+- `references/eval-mechanics.md`

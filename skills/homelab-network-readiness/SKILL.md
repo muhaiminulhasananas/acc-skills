@@ -107,3 +107,71 @@ when an outage is tolerable — not during someone's work call.
 - Copying commands from another vendor/firmware without checking syntax.
 - Treating "VLANs created" as "network segmented" without firewall rules.
 - Doing the change remotely, through the very connection being reconfigured.
+
+
+## Inventory questions (ask verbatim, record answers)
+
+| Area | Questions |
+|---|---|
+| Internet edge | Modem/ONT model? ISP router bridged or still routing (double NAT)? |
+| Gateway | What routes, firewalls, serves DHCP, terminates VPNs? |
+| Switching | Which ports are uplinks, access, trunks, unmanaged? |
+| Wi-Fi | Which SSIDs map to which networks? APs wired or mesh? |
+| Addressing | Subnets today? Ranges that would conflict with VPN sites? |
+| DNS/DHCP | Which service hands out leases and resolver addresses now? |
+| Management | How does the operator reach gateway/switch/AP after each change? |
+| Recovery | What can be reverted locally if DNS/DHCP/VLAN/VPN breaks? |
+
+No copy-paste router/firewall/VPN configuration until platform, current
+topology, rollback path, console access, and maintenance window are all
+known; no firewall/NAT/VLAN/DHCP/VPN commands without a confirmed platform
+and rollback procedure. Out-of-band or same-room console access is required
+before touching management VLANs, trunk ports, firewall default policies, or
+DHCP/DNS settings. Keep a working path back to the internet before pointing
+the whole network at a new resolver or VPN route, and treat IoT, guest,
+camera, and lab-server networks as distinct trust zones until the operator
+explicitly merges them.
+
+## Zone defaults and capability checks
+
+| Zone | Contents | Default policy |
+|---|---|---|
+| Trusted | laptops, phones, admin workstations | shared services; management only when needed |
+| Servers | NAS, home automation, lab hosts, DNS resolver | narrow inbound flows from trusted clients |
+| IoT | TVs, plugs, cameras, speakers | internet + explicit exceptions only |
+| Guest | visitor devices | internet-only, no LAN reachability |
+| Management | gateway, switches, APs, controllers | trusted admin devices only |
+| VPN | remote clients | same as or narrower than trusted |
+
+Before recommending VLAN IDs/subnets confirm: gateway does inter-VLAN
+routing *and* firewalling; switch supports the needed tagged/untagged port
+behaviour; APs map SSIDs to VLANs; the operator knows which port they are
+connected through during the change; management stays reachable after trunk
+and SSID changes. Moving the admin workstation off the only reachable
+management network is the classic self-lockout.
+
+## DNS and VPN evidence
+
+Resolver introduction order: reserved address → resolves public DNS and
+local `home.arpa` names → gateway/second resolver kept as temporary
+fallback → one client or one VLAN tested → bypass exceptions documented with
+reasons → blocking checked against captive portals, work VPNs, firmware
+updates, medical/security devices. Validation evidence to collect: expected
+DHCP lease; expected resolver handed out; public lookup succeeds; local
+`home.arpa` lookup succeeds; blocked test domain blocked only where
+intended; gateway/DNS admin unreachable from guest and IoT.
+
+VPN modes: split tunnel to one subnet (remote admin for NAS/lab; keep routes
+narrow), split tunnel to trusted services (selected apps by IP/DNS; needs
+precise firewall rules), full tunnel (untrusted networks/travel; more
+bandwidth and DNS responsibility), overlay VPN (identity controls; still
+needs ACL review). Before any port forwarding confirm: endpoint patched and
+maintained; forwarded port reaches only the VPN service, never an admin UI;
+dynamic DNS, public-IP behaviour, and ISP CGNAT status understood; peer
+keys revocable without rebuilding the network; logs/status show who
+connected and when. Options include WireGuard, Tailscale, ZeroTier, OpenVPN,
+and router-native VPN; resolvers include Pi-hole, AdGuard Home, Unbound.
+Anti-patterns: temporary allow-all rules forgotten in place; VPN treated as
+full trusted-LAN access; NAS/DNS/router/hypervisor management published to
+the internet. Neighbours: `homelab-network-setup`,
+`network-config-validation`, `network-interface-health`.

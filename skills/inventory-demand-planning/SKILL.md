@@ -127,3 +127,12 @@ breaching policy.
 - Treating planner overrides as free: log them and measure whether they
   beat the model; unmeasured overrides are superstition.
 - Averaging away intermittency, then wondering why Z items stock out.
+
+## Reference files
+
+Load the reference that matches the sub-task; the main skill above is the map, these carry the depth.
+
+- `references/edge-cases-escalation-kpis.md`
+- `references/forecasting-and-accuracy.md`
+- `references/safety-stock-reorder-promo.md`
+- `references/methods-policy-and-playbooks.md`

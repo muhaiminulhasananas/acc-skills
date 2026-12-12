@@ -86,3 +86,7 @@ assemble, check caption-safe area, deliver with settings and total cost.
 Output inspected at full size (not thumbnail), brief requirements checked
 one by one, cost and settings recorded, licence fit confirmed for the
 intended use.
+
+## Deep reference
+
+See `references/deep-reference.md` for worked examples, decision tables, edge cases, and verification procedures that expand this skill.

@@ -94,3 +94,80 @@ sizes, delivered as one HTML file plus PDF.
 No slide overflows at tested viewports; navigation and print work; density
 budgets respected; deck timed against the slot; assets load offline or
 degrade gracefully.
+
+## Detailed reference index
+
+The reference files below expand every topic of this skill with procedures,
+worked examples, decision tables, edge cases and verification checklists.
+Read the entry for the exact topic you are touching before improvising.
+
+- [references/deep-01.md](references/deep-01.md)
+- [references/deep-02.md](references/deep-02.md)
+- [references/deep-03.md](references/deep-03.md)
+- [references/deep-04.md](references/deep-04.md)
+- [references/deep-05.md](references/deep-05.md)
+
+- [references/core-depth.md](references/core-depth.md) — hand-written core depth: decision tables, worked examples, verification
+
+### Topic coverage
+
+- Frontend Slides
+- When to Activate
+- Non-Negotiables
+- Workflow
+- Detect Mode
+- Discover Content
+- Discover Style
+- Build the Presentation
+- Enforce Viewport Fit
+- Validate
+- Deliver
+- PPT / PPTX Conversion
+- Implementation Requirements
+- HTML / CSS
+- JavaScript
+- Accessibility
+- Content Density Limits
+- Anti-Patterns
+- Related ECC Skills
+- Deliverable Checklist
+- Style Presets Reference
+- Viewport Fit Is Non-Negotiable
+- Golden Rule
+- Density Limits
+- Single-Slide / One-Pager Architecture Mode
+- Mandatory Base CSS
+- Viewport Checklist
+- Mood to Preset Mapping
+- Preset Catalog
+- Bold Signal
+- Electric Studio
+- Creative Voltage
+- Dark Botanical
+- Notebook Tabs
+- Pastel Geometry
+- Split Pastel
+- Vintage Editorial
+- Neon Cyber
+- Terminal Green
+- Swiss Modern
+- Paper & Ink
+- Direct Selection Prompts
+- Animation Feel Mapping
+- CSS Gotcha: Negating Functions
+- Validation Sizes
+- Animation Patterns Reference
+- Effect-to-Feeling Guide
+- Entrance Animations
+- Background Effects
+- Interactive Effects
+- Troubleshooting
+- HTML Presentation Template
+- Base HTML Structure
+- Required JavaScript Features
+- Inline Editing Implementation (Opt-In Only)
+- Image Pipeline (Skip If No Images)
+- Image Processing
+- Image Placement
+- Code Quality
+- File Structure

@@ -50,3 +50,7 @@ Only write files (decision record, plan) when the user asks or the session was c
 ## Anti-patterns
 
 Personas agreeing in four voices · generic advice unmoored from the context summary · QA reduced to "write tests" · synthesis that picks a winner without naming the trade-off · using the format to launder a decision already made.
+
+## Reference
+
+See [references/session-playbook.md](references/session-playbook.md) — role lenses, bounded-context trust boundary, parallel prompt shape, synthesis guardrails, worked example, failure modes. Read it before running this skill on anything non-trivial; the checklist there is part of the procedure, not optional background.

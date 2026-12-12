@@ -117,3 +117,7 @@ old flat SSID available until migration is proven, then retire it.
 - Locking yourself out by moving your admin port/SSID mid-change.
 - Forgetting discovery protocols (mDNS) and blaming devices.
 - Putting the DNS resolver where half the zones cannot reach it.
+
+## Deep reference
+
+See `references/deep-reference.md` for worked examples, decision tables, edge cases, and verification procedures that expand this skill.

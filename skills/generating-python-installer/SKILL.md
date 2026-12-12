@@ -93,3 +93,53 @@ cut one class at a time, verify.
 Clean-VM cycle passes, size/startup measured and recorded, exclusion list
 documented, installer signed (or unsigned state explicitly accepted), and
 the app's core workflows exercised from the installed copy.
+
+## Detailed reference index
+
+The reference files below expand every topic of this skill with procedures,
+worked examples, decision tables, edge cases and verification checklists.
+Read the entry for the exact topic you are touching before improvising.
+
+- [references/deep-01.md](references/deep-01.md)
+- [references/deep-02.md](references/deep-02.md)
+- [references/deep-03.md](references/deep-03.md)
+
+- [references/core-depth.md](references/core-depth.md) — hand-written core depth: decision tables, worked examples, verification
+
+### Topic coverage
+
+- Generating Python Installer (Commercial-Grade)
+- When to Activate
+- How It Works
+- Examples
+- 核心理念
+- 实战参考案例（生产级 PySide2 桌面应用，323 MB，含 OpenCV / Playwright）
+- 项目概况
+- 关键优化策略
+- 体积分布
+- 预期效果对比
+- 核心工作流 (Workflow) - WARNING: 严格执行
+- Nuitka 极限优化编译（基于 参考项目经验）
+- 一、32 位 vs 64 位选择策略
+- 二、模块排除清单（参考项目验证过的）
+- 三、GUI 框架专用优化
+- 四、一键编译脚本模板
+- 五、dist 瘦身脚本（参考项目级别清理）
+- 六、DLL 依赖分析工具
+- 完整优化工作流
+- 步骤 1：修改编译脚本配置
+- 步骤 2：一键编译+瘦身
+- 步骤 3：分析 DLL 依赖
+- 步骤 4：根据分析结果优化
+- VC++ 运行库处理方案
+- 方案一：静态链接（推荐）
+- 方案二：捆绑运行库安装（商业发布推荐）
+- Inno Setup 脚本模板（商业终极版）
+- 占位符说明
+- 常见问题 (FAQ)
+- Q1: 安装后双击程序无反应？
+- Q2: 安装包体积过大？
+- Q3: 杀毒软件误报？
+- Q4: 安装时提示 Windows 已保护你的电脑？
+- 实战问题处理记录（更新 2026-02-07）
+- 优化效果预期

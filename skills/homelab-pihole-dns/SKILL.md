@@ -106,3 +106,7 @@ major upgrades, and back up the config (Teleporter export) first.
 - Single Pi-hole, no fallback plan, household fully dependent.
 - Exposing the admin interface or DNS resolver to the internet (an open
   resolver will be abused for amplification attacks).
+
+## Deep reference
+
+See `references/deep-reference.md` for worked examples, decision tables, edge cases, and verification procedures that expand this skill.

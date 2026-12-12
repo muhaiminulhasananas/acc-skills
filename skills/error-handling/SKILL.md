@@ -98,3 +98,7 @@ endpoint, three different correct behaviours — that is the design work.
 Tests cover: each typed error's code/status, retry stops at the budget and
 skips non-retriable errors, unknown errors return the generic envelope while
 logging detail, and no user-facing string contains internal identifiers.
+
+## Reference
+
+See [references/language-patterns.md](references/language-patterns.md) — TypeScript/Python/Go typed errors, Result pattern, API envelope, boundaries, retry/backoff, circuit breaker, user messages. Read it before running this skill on anything non-trivial; the checklist there is part of the procedure, not optional background.

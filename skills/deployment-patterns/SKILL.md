@@ -57,3 +57,7 @@ Twelve-factor discipline: config from environment, validated at startup with a c
 ## Pitfalls
 
 Rebuilding per environment · `:latest` tags in prod · health checks that lie in either direction · canary without automated comparison · migrations that break the previous version · deploying on Friday with no rollback owner (the day matters less than the owner).
+
+## Deep reference
+
+Read [`references/deep-patterns.md`](references/deep-patterns.md) for the full detail: decision tables, worked examples, edge cases, pitfalls, and verification steps beyond this summary.

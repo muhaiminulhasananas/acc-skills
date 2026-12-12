@@ -1,92 +1,65 @@
 ---
 name: investor-outreach
-description: Draft cold emails, warm intro blurbs, follow-ups, update emails, and investor communications for fundraising. Use when the user wants outreach to angels, VCs, strategic investors, or accelerators and needs concise, personalized, investor-facing messaging.
-metadata:
-  origin: ECC
+description: Draft honest, specific fundraising outreach — cold notes, warm-intro requests, follow-ups, and process updates for angels, VCs, strategics, and accelerators. Use when a founder needs investor-facing messages that are personalized, evidence-based, and easy to answer, without hype or deceptive claims.
 ---
 
 # Investor Outreach
 
-Write investor communication that is short, concrete, and easy to act on.
+An investor note earns a reply by answering three questions fast: why me, why
+now, and what proof exists. Everything else is decoration to cut.
 
-## When to Activate
+## Intake before drafting
+Collect, and flag anything missing rather than inventing it:
+- Company in one plain sentence; stage and amount sought; use of funds.
+- Two or three verifiable proof points (revenue, growth, retention, pilots,
+  shipped product) with dates and definitions.
+- Why this investor: portfolio adjacency, published thesis, a talk/post, or a
+  genuine mutual connection. If none exists, say so — do not fake familiarity.
+- The single next step requested (e.g. "20 minutes Thursday or Friday").
 
-- writing a cold email to an investor
-- drafting a warm intro request
-- sending follow-ups after a meeting or no response
-- writing investor updates during a process
-- tailoring outreach based on fund thesis or partner fit
+## Workflow
+1. **Pick the format.** Cold note (≤125 words), warm-intro request with a
+   forwardable blurb (≤90 words the connector can paste unchanged), follow-up,
+   or post-meeting update.
+2. **Lead with fit, not flattery.** One sentence tying a real portfolio company
+   or stated thesis to this market. Generic praise ("love your portfolio")
+   signals a mass send.
+3. **State the business plainly.** What it does, for whom, why the timing is
+   favorable — no jargon stack.
+4. **Show proof, define metrics.** "ARR $480k, up 3.1x YoY, net revenue
+   retention 118% (trailing 12 months)" beats "rapidly growing, best-in-class".
+   Never annualize a single month or cherry-pick a cohort without saying so.
+5. **One low-friction ask.** A specific duration and two time options, or a
+   yes/no question. Attach a deck only if the recipient's norms allow it;
+   otherwise offer it.
+6. **Follow up with new information, not reminders.** Day 0 initial; ~day 5 one
+   new data point; ~day 12 a brief, gracious close. Then stop unless the
+   investor asked to stay in touch. Honor opt-outs immediately.
 
-## Core Rules
+## Example skeleton (cold note)
+> Subject: [Company] — [metric] in [niche], raising [amount]
+> [Name] — your investment in [adjacent company] is why I'm writing: we sell
+> [product] to [buyer], the same budget line they opened. [Proof sentence with
+> dated numbers.] Raising [amount] to [specific use]. Open to 20 minutes
+> [two options]? Happy to send the deck first. — [Founder, role]
 
-1. Personalize every outbound message.
-2. Keep the ask low-friction.
-3. Use proof instead of adjectives.
-4. Stay concise.
-5. Never send copy that could go to any investor.
+## Ethics and compliance
+- No fabricated traction, logos, "soft-circled" claims, or invented deadlines
+  and competing term sheets. Scarcity pressure must be real or absent.
+- This is communications help, not legal or securities advice; flag that
+  offering terms, accredited-investor rules, and jurisdiction-specific
+  fundraising law need qualified counsel.
+- Personalize from public sources only; do not use leaked or purchased
+  personal data, and never impersonate a mutual connection.
 
-## Voice Handling
+## Pitfalls
+- Burying the ask, or asking for "a chat sometime".
+- Adjective soup ("revolutionary AI platform") with zero numbers.
+- Sending the identical note to a whole fund; partners compare inboxes.
+- Over-long updates: investors want metrics, asks, and bad news stated early.
 
-If the user's voice matters, run `brand-voice` first and reuse its `VOICE PROFILE`.
-This skill should keep the investor-specific structure and ask discipline, not recreate its own parallel voice system.
-
-## Hard Bans
-
-Delete and rewrite any of these:
-- "I'd love to connect"
-- "excited to share"
-- generic thesis praise without a real tie-in
-- vague founder adjectives
-- begging language
-- soft closing questions when a direct ask is clearer
-
-## Cold Email Structure
-
-1. subject line: short and specific
-2. opener: why this investor specifically
-3. pitch: what the company does, why now, and what proof matters
-4. ask: one concrete next step
-5. sign-off: name, role, and one credibility anchor if needed
-
-## Personalization Sources
-
-Reference one or more of:
-- relevant portfolio companies
-- a public thesis, talk, post, or article
-- a mutual connection
-- a clear market or product fit with the investor's focus
-
-If that context is missing, state that the draft still needs personalization instead of pretending it is finished.
-
-## Follow-Up Cadence
-
-Default:
-- day 0: initial outbound
-- day 4 or 5: short follow-up with one new data point
-- day 10 to 12: final follow-up with a clean close
-
-Do not keep nudging after that unless the user wants a longer sequence.
-
-## Warm Intro Requests
-
-Make life easy for the connector:
-- explain why the intro is a fit
-- include a forwardable blurb
-- keep the forwardable blurb under 100 words
-
-## Post-Meeting Updates
-
-Include:
-- the specific thing discussed
-- the answer or update promised
-- one new proof point if available
-- the next step
-
-## Quality Gate
-
-Before delivering:
-- the message is genuinely personalized
-- the ask is explicit
-- the proof point is concrete
-- filler praise and softener language are gone
-- word count stays tight
+## Verification gate
+Before delivering: every number traceable to founder-supplied facts; fit
+sentence could not be sent to a different investor unchanged; one explicit
+ask; word count within limit; no banned hype ("excited to share", "I'd love
+to connect" with nothing after it); missing personalization explicitly noted.

@@ -51,3 +51,10 @@ Log auth events, permission denials, and admin actions — without passwords/tok
 ## Pitfalls
 
 Object fetched by ID without owner scoping · `|safe` on user content · CORS `*` with credentials · secrets in settings.py · security by hidden admin URL.
+
+## Reference files
+
+Load the reference that matches the sub-task; the main skill above is the map, these carry the depth.
+
+- `references/input-uploads-api.md`
+- `references/settings-and-auth.md`

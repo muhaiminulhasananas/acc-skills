@@ -45,3 +45,8 @@ Duplicate delivery test passes · rollback doesn't enqueue · worker kill mid-ta
 ## Pitfalls
 
 Model instances as arguments · calling `.delay()` inside uncommitted transactions · retrying everything forever · one queue for everything · beat duplicated across hosts · tasks doing request/response work synchronously "just this once".
+
+## References
+- `references/setup-and-patterns.md` — install, settings, workers, task patterns, beat, canvas, monitoring, testing matrix.
+- `references/reliability.md` — acks, worker loss, on-commit, outbox, test capture.
+- `references/worked-examples.md` — decision tables, worked flows, failure drills, gate.

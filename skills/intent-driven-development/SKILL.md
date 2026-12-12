@@ -117,3 +117,11 @@ test result that proves it is a claim, not a status.
   data migration — depth must match risk.
 - Treating the brief as frozen; intent clarifies during building, and
   the revision log is how that stays honest.
+
+## Reference files
+
+Load the reference that matches the sub-task; the main skill above is the map, these carry the depth.
+
+- `references/brief-template-and-rubric.md`
+- `references/worked-examples.md`
+- `references/handoff-reconciliation-and-rules.md`

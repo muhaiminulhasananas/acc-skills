@@ -94,3 +94,44 @@ fix, battery second — cheapest reliable kW first.
 Every recommendation shows: load basis, total-cost comparison, risk exposure
 before/after, contract flexibility, and the assumption that would flip the
 decision. If one of those is missing, it is an opinion, not procurement.
+
+## Detailed reference index
+
+The reference files below expand every topic of this skill with procedures,
+worked examples, decision tables, edge cases and verification checklists.
+Read the entry for the exact topic you are touching before improvising.
+
+- [references/deep-01.md](references/deep-01.md)
+- [references/deep-02.md](references/deep-02.md)
+
+- [references/core-depth.md](references/core-depth.md) — hand-written core depth: decision tables, worked examples, verification
+
+### Topic coverage
+
+- Energy Procurement
+- Role and Context
+- When to Use
+- How It Works
+- Examples
+- Core Knowledge
+- Pricing Structures and Utility Bill Anatomy
+- Procurement Strategies
+- Demand Charge Management
+- Renewable Energy Procurement
+- Load Profiling
+- Market Structures
+- Sustainability Reporting
+- Risk Management
+- Decision Frameworks
+- Procurement Strategy Selection
+- PPA Evaluation
+- Demand Charge Mitigation ROI
+- Market Timing
+- Key Edge Cases
+- Communication Patterns
+- Supplier Negotiations
+- Internal Stakeholders
+- Escalation Protocols
+- Escalation Chain
+- Performance Indicators
+- Additional Resources

@@ -128,3 +128,7 @@ a uniform tax on every module.
   one class per use case.
 - Returning ORM entities from use cases "temporarily" — temporary leaks
   become the API.
+
+## Deep-dive reference
+
+See [`references/boundaries-testing-and-migration.md`](references/boundaries-testing-and-migration.md) for boundary rules, slice construction, multi-language mapping, per-layer testing, strangler migration playbook.

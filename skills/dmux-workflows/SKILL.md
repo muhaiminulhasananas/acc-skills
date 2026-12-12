@@ -43,3 +43,7 @@ Name panes by task, keep a scratch file listing pane → branch → status, and 
 ## Verification gate
 
 All branches integrated one at a time with tests green after each merge; no out-of-scope files in any diff; leftover worktrees/panes cleaned; final main state verified as a whole, not per-pane.
+
+## Reference
+
+Detailed patterns, worked examples, and edge cases: [references/patterns-and-orchestration.md](references/patterns-and-orchestration.md).

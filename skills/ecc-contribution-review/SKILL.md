@@ -27,3 +27,81 @@ A contribution packet exists so a maintainer can decide quickly and trust what t
 ## Pitfalls
 
 Packet asserting CI passed when it merely describes CI · generated files committed as source · harness copies drifting from canonical · security review skipped because "it's just markdown" (skill text is instructions to an agent — review it as code) · scope creep smuggled under a small title.
+
+## Detailed reference index
+
+The reference files below expand every topic of this skill with procedures,
+worked examples, decision tables, edge cases and verification checklists.
+Read the entry for the exact topic you are touching before improvising.
+
+- [references/deep-01.md](references/deep-01.md)
+- [references/deep-02.md](references/deep-02.md)
+- [references/deep-03.md](references/deep-03.md)
+- [references/deep-04.md](references/deep-04.md)
+- [references/deep-05.md](references/deep-05.md)
+- [references/deep-06.md](references/deep-06.md)
+
+- [references/core-depth.md](references/core-depth.md) — hand-written core depth: decision tables, worked examples, verification
+
+### Topic coverage
+
+- ECC Skill Contribution Review Packet
+- Workflow
+- Local Contract
+- Implementation unit: source_hashes
+- Implementation unit: validate_report
+- Implementation unit: record
+- Implementation unit: main
+- Command and environment surface of record_security_evidence.py
+- Implementation unit: worked
+- Implementation unit: unsafe
+- Implementation unit: compile_data
+- Implementation unit: ContributionReviewTests
+- Command and environment surface of test_compile_contribution_review.py
+- Implementation unit: PacketReviewFixTests
+- Command and environment surface of test_packet_review_fixes.py
+- Implementation unit: observation
+- Implementation unit: cli_packet
+- Implementation unit: ReviewRegressionTests
+- Command and environment surface of test_review_regressions.py
+- Implementation unit: report
+- Implementation unit: SecurityEvidenceTests
+- Command and environment surface of test_security_evidence.py
+- Implementation unit: run_cli
+- Implementation unit: SecurityRegressionTests
+- Command and environment surface of test_security_regression.py
+- Implementation unit: ValidationFindingsTests
+- Implementation unit: canonical
+- Implementation unit: checksum
+- Implementation unit: reject_nonstandard_json_number
+- Implementation unit: mapping
+- Implementation unit: sequence
+- Implementation unit: _packet_identity
+- Implementation unit: _packet_review
+- Implementation unit: _packet_payload
+- Implementation unit: _packet_evidence
+- Implementation unit: _packet_planes
+- Implementation unit: _packet_memory
+- Implementation unit: _output_receipt
+- Implementation unit: compile_contract
+- Command and environment surface of compile_contribution_review.py
+- Implementation unit: is_sha256
+- Implementation unit: is_finite_number
+- Implementation unit: safe_repo_path
+- Implementation unit: add_issue
+- Implementation unit: _validate_repo
+- Implementation unit: _validate_intent
+- Implementation unit: _validate_surface
+- Implementation unit: _validate_artifacts
+- Implementation unit: _parity_targets_valid
+- Implementation unit: _validate_parity
+- Implementation unit: _validate_catalog
+- Implementation unit: _validate_gates
+- Implementation unit: _validate_tdd
+- Implementation unit: _validate_security
+- Implementation unit: _validate_budget
+- Implementation unit: _validate_commit
+- Implementation unit: _validate_probes
+- Implementation unit: _validate_checkpoint
+- Implementation unit: _validate_runners
+- Implementation unit: _validate_authority

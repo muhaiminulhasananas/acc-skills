@@ -1,152 +1,78 @@
 ---
 name: jpa-patterns
-description: JPA/Hibernate patterns for entity design, relationships, query optimization, transactions, auditing, indexing, pagination, and pooling in Spring Boot. Use when designing JPA entities or relationships, or when a Hibernate query, transaction, or N+1 problem needs fixing.
-metadata:
-  origin: ECC
+description: JPA/Hibernate in Spring Boot — entity design, relationship mapping, N+1 prevention, transaction boundaries, pagination, indexing, connection pooling, caching, and migrations. Use when designing entities or fixing slow queries, lazy-loading errors, or transaction problems.
 ---
 
-# JPA/Hibernate Patterns
+# JPA / Hibernate Patterns
 
-Use for data modeling, repositories, and performance tuning in Spring Boot.
+Most JPA pain is predictable: N+1 queries, oversized transactions, and
+entities used as API DTOs. Design against those three first.
 
-## When to Activate
+## Entity design
+- Surrogate `@Id` with a sane generator; implement `equals`/`hashCode` on a
+  stable business key or id carefully (transient entities must not collide).
+- Prefer `FetchType.LAZY` everywhere; eager fetching is an explicit, justified
+  exception. Never expose entities directly from controllers — map to DTOs so
+  lazy loading and serialization do not leak into the web layer.
+- `@Version` for optimistic locking on concurrently edited aggregates.
+- Audit fields via `@CreatedDate`/`@LastModifiedDate` or Hibernate Envers when
+  history is a requirement, not by default.
 
-- Designing JPA entities and table mappings
-- Defining relationships (@OneToMany, @ManyToOne, @ManyToMany)
-- Optimizing queries (N+1 prevention, fetch strategies, projections)
-- Configuring transactions, auditing, or soft deletes
-- Setting up pagination, sorting, or custom repository methods
-- Tuning connection pooling (HikariCP) or second-level caching
+## Relationships and N+1
+- Own the foreign key on the many side; use `mappedBy` on the inverse side;
+  cascade only where lifecycle truly follows the parent (orphan removal for
+  true compositions).
+- Kill N+1 with fetch joins, `@EntityGraph`, or batch fetching
+  (`@BatchSize` / `hibernate.default_batch_fetch_size`) — chosen per query,
+  not globally eager. Prove it: enable SQL logging or statistics in tests and
+  assert query counts for list endpoints.
+- Beware multiple bag fetches (`MultipleBagFetchException`): fetch one
+  collection per query or use `Set` + separate queries.
 
-## Entity Design
+## Queries and pagination
+- Derived query methods for simple cases; JPQL/Criteria for joins and
+  projections; native SQL only with a comment why. Project DTOs for read
+  models instead of loading full graphs.
+- Paginate with `Pageable` + stable sort (unique tiebreaker); for large/deep
+  paging use keyset (seek) pagination. Never paginate a fetch-joined
+  collection in memory — Hibernate warns and performance collapses.
+- Index foreign keys and columns used in `WHERE`/`ORDER BY` of hot queries;
+  verify with `EXPLAIN` on realistic data volumes.
 
+## Transactions and pooling
+- `@Transactional` on service methods, read-only for queries; keep
+  transactions short, no remote calls inside. Understand self-invocation
+  bypassing the proxy. Choose isolation deliberately; default is usually fine.
+- HikariCP: pool size from database capacity and instance count, not CPU
+  folklore; set timeouts, leak detection in staging. A bigger pool than the
+  DB can serve just moves the queue.
+- Second-level/query cache only with measured need and invalidation plan.
+
+## Migrations and tests
+- Flyway/Liquibase own schema; `ddl-auto=validate` (never `update`) outside
+  throwaway dev. Migrations are append-only once merged.
+- Test data access with Testcontainers against the real database engine;
+  H2 hides dialect and locking bugs.
+
+## Example
 ```java
-@Entity
-@Table(name = "markets", indexes = {
-  @Index(name = "idx_markets_slug", columnList = "slug", unique = true)
-})
-@EntityListeners(AuditingEntityListener.class)
-public class MarketEntity {
-  @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
-  private Long id;
-
-  @Column(nullable = false, length = 200)
-  private String name;
-
-  @Column(nullable = false, unique = true, length = 120)
-  private String slug;
-
-  @Enumerated(EnumType.STRING)
-  private MarketStatus status = MarketStatus.ACTIVE;
-
-  @CreatedDate private Instant createdAt;
-  @LastModifiedDate private Instant updatedAt;
-}
+@EntityGraph(attributePaths = "lines")
+Page<Order> findByCustomerId(Long customerId, Pageable pageable);
 ```
+One query for orders + lines, paginated safely because `lines` is fetched via
+graph with a single collection — verify SQL count in the test.
 
-Enable auditing:
-```java
-@Configuration
-@EnableJpaAuditing
-class JpaConfig {}
-```
+## Pitfalls
+- `LazyInitializationException` "fixed" by Open-EntityManager-In-View instead
+  of fetching properly.
+- Bidirectional associations without syncing both sides.
+- `CascadeType.ALL` on shared reference data (deleting a category deletes
+  products).
 
-## Relationships and N+1 Prevention
+## Verification gate
+SQL logging shows bounded query counts on list endpoints; migrations apply
+cleanly on an empty DB and validate against entities; integration tests on
+the real engine pass; no entity returned from controllers; pool/timeout
+settings reviewed against DB limits.
 
-```java
-@OneToMany(mappedBy = "market", cascade = CascadeType.ALL, orphanRemoval = true)
-private List<PositionEntity> positions = new ArrayList<>();
-```
-
-- Default to lazy loading; use `JOIN FETCH` in queries when needed
-- Avoid `EAGER` on collections; use DTO projections for read paths
-
-```java
-@Query("select m from MarketEntity m left join fetch m.positions where m.id = :id")
-Optional<MarketEntity> findWithPositions(@Param("id") Long id);
-```
-
-## Repository Patterns
-
-```java
-public interface MarketRepository extends JpaRepository<MarketEntity, Long> {
-  Optional<MarketEntity> findBySlug(String slug);
-
-  @Query("select m from MarketEntity m where m.status = :status")
-  Page<MarketEntity> findByStatus(@Param("status") MarketStatus status, Pageable pageable);
-}
-```
-
-- Use projections for lightweight queries:
-```java
-public interface MarketSummary {
-  Long getId();
-  String getName();
-  MarketStatus getStatus();
-}
-Page<MarketSummary> findAllBy(Pageable pageable);
-```
-
-## Transactions
-
-- Annotate service methods with `@Transactional`
-- Use `@Transactional(readOnly = true)` for read paths to optimize
-- Choose propagation carefully; avoid long-running transactions
-
-```java
-@Transactional
-public Market updateStatus(Long id, MarketStatus status) {
-  MarketEntity entity = repo.findById(id)
-      .orElseThrow(() -> new EntityNotFoundException("Market"));
-  entity.setStatus(status);
-  return Market.from(entity);
-}
-```
-
-## Pagination
-
-```java
-PageRequest page = PageRequest.of(pageNumber, pageSize, Sort.by("createdAt").descending());
-Page<MarketEntity> markets = repo.findByStatus(MarketStatus.ACTIVE, page);
-```
-
-For cursor-like pagination, include `id > :lastId` in JPQL with ordering.
-
-## Indexing and Performance
-
-- Add indexes for common filters (`status`, `slug`, foreign keys)
-- Use composite indexes matching query patterns (`status, created_at`)
-- Avoid `select *`; project only needed columns
-- Batch writes with `saveAll` and `hibernate.jdbc.batch_size`
-
-## Connection Pooling (HikariCP)
-
-Recommended properties:
-```
-spring.datasource.hikari.maximum-pool-size=20
-spring.datasource.hikari.minimum-idle=5
-spring.datasource.hikari.connection-timeout=30000
-spring.datasource.hikari.validation-timeout=5000
-```
-
-For PostgreSQL LOB handling, add:
-```
-spring.jpa.properties.hibernate.jdbc.lob.non_contextual_creation=true
-```
-
-## Caching
-
-- 1st-level cache is per EntityManager; avoid keeping entities across transactions
-- For read-heavy entities, consider second-level cache cautiously; validate eviction strategy
-
-## Migrations
-
-- Use Flyway or Liquibase; never rely on Hibernate auto DDL in production
-- Keep migrations idempotent and additive; avoid dropping columns without plan
-
-## Testing Data Access
-
-- Prefer `@DataJpaTest` with Testcontainers to mirror production
-- Assert SQL efficiency using logs: set `logging.level.org.hibernate.SQL=DEBUG` and `logging.level.org.hibernate.orm.jdbc.bind=TRACE` for parameter values
-
-**Remember**: Keep entities lean, queries intentional, and transactions short. Prevent N+1 with fetch strategies and projections, and index for your read/write paths.
+Deep dive: [references/deep-dive.md](references/deep-dive.md) — detail checklist, worked examples, decision tables, verification.

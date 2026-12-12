@@ -109,3 +109,5 @@ actually run with results, and unresolved strings with reasons.
   strings; use proper file editing.
 - Claiming translations are current when no change history exists.
 - Installing hooks, tools, or config as a side effect of a sync task.
+
+Deep dive: [references/deep-dive.md](references/deep-dive.md) — detail checklist, worked examples, decision tables, verification.

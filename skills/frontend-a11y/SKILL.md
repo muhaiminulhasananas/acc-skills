@@ -93,3 +93,7 @@ platform ships.
 Critical flows completable keyboard-only; screen-reader pass recorded;
 automated audit clean or exceptions justified; zoom/reduced-motion checked.
 "Looks fine" is not an accessibility result.
+
+## Deep reference
+
+Read [`references/deep-patterns.md`](references/deep-patterns.md) for the full detail: decision tables, worked examples, edge cases, pitfalls, and verification steps beyond this summary.

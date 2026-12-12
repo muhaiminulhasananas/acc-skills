@@ -176,3 +176,7 @@ for the reported reason before the fix lands.
 - Comparing floats with `==`; use a tolerance helper.
 - `TestMain` doing heavy global setup that makes every package slow.
 - Chasing 100% coverage on `main.go` wiring while domain branches go bare.
+
+## Deep reference
+
+Read [`references/deep-patterns.md`](references/deep-patterns.md) for the full detail: decision tables, worked examples, edge cases, pitfalls, and verification steps beyond this summary.

@@ -84,3 +84,45 @@ Gate demonstrably denies a first-touch edit, accepts a retry with concrete
 facts, exempts only listed paths, always gates destructive commands, and
 can be disabled via the kill switch. Metrics show denials leading to
 changed edits, not just delays.
+
+## Detailed reference index
+
+The reference files below expand every topic of this skill with procedures,
+worked examples, decision tables, edge cases and verification checklists.
+Read the entry for the exact topic you are touching before improvising.
+
+- [references/deep-01.md](references/deep-01.md)
+- [references/deep-02.md](references/deep-02.md)
+
+- [references/core-depth.md](references/core-depth.md) — hand-written core depth: decision tables, worked examples, verification
+
+### Topic coverage
+
+- GateGuard — Fact-Forcing Pre-Action Gate
+- When to Activate
+- Core Concept
+- Evidence
+- Gate Types
+- Edit / MultiEdit Gate (first edit per file)
+- Write Gate (first new file creation)
+- Questions fit the change
+- Questions by target class
+- Destructive Bash Gate (every destructive command)
+- Routine Bash Gate (once per session)
+- Parallel Batches and Partial Application
+- What Counts as Already Done
+- Order of checks
+- Sensitive targets
+- Hard-linked targets
+- Prior-search credit
+- Comment and whitespace-only edits
+- Same-turn sibling creation collapse
+- Canonical path keys
+- In-session counters
+- Compatibility and limits
+- Quick Start
+- Option A: Use the ECC hook (zero install)
+- Option B: Full package with config
+- Anti-Patterns
+- Best Practices
+- Related Skills

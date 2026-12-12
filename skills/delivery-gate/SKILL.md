@@ -53,3 +53,7 @@ The gate enforces the *habit* of touching logs, not the quality of what was writ
 ## Pitfalls
 
 Blocking repeatedly (loop trap) · gating trivial sessions · vague block messages · slow checks on every stop · so many checks that disabling the hook becomes the rational move.
+
+## Reference
+
+See [references/gate-design.md](references/gate-design.md) — exact check semantics, install, learning-library layout, configuration, worked scenarios, limits. Read it before running this skill on anything non-trivial; the checklist there is part of the procedure, not optional background.

@@ -136,3 +136,7 @@ version current enough to receive security fixes.
   iteration.
 - `time.After` in a hot loop leaking timers; reuse a `time.Timer`.
 - JSON tags forgotten on exported fields, silently changing API contracts.
+
+## Deep reference
+
+Read [`references/deep-patterns.md`](references/deep-patterns.md) for the full detail: decision tables, worked examples, edge cases, pitfalls, and verification steps beyond this summary.

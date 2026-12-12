@@ -55,12 +55,27 @@ function main() {
   const root = fs.realpathSync(path.dirname(path.resolve(file)));
   if (!errs.length) {
     for (const r of report.renderedEvidence) {
-      const abs = path.resolve(root, r.artifact);
-      const rel = path.relative(root, abs);
-      if (rel.startsWith('..') || path.isAbsolute(rel)) { errs.push(`artifact escapes report directory: ${r.artifact}`); continue; }
+      // Reject anything that is not a plain relative path inside the report
+      // directory: absolute (POSIX or Windows), drive/ADS colon forms, and
+      // parent-directory segments in either separator style.
+      const segments = r.artifact.split(/[\\/]/);
+      if (path.isAbsolute(r.artifact) || path.win32.isAbsolute(r.artifact)
+          || r.artifact.includes(':') || segments.includes('..')) {
+        errs.push(`artifact must stay inside the report directory: ${r.artifact}`); continue;
+      }
       try {
+        const abs = path.resolve(root, r.artifact);
         const st = fs.lstatSync(abs);
-        if (st.isSymbolicLink() || !st.isFile() || st.size === 0) errs.push(`artifact is not a nonempty regular file: ${r.artifact}`);
+        if (st.isSymbolicLink() || !st.isFile() || st.size === 0) {
+          errs.push(`artifact is not a nonempty regular file: ${r.artifact}`); continue;
+        }
+        // Resolve symlinks in intermediate directories too: the real file
+        // must still live under the real report directory.
+        const real = fs.realpathSync(abs);
+        const rel = path.relative(root, real);
+        if (rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)) {
+          errs.push(`artifact escapes report directory: ${r.artifact}`);
+        }
       } catch { errs.push(`artifact missing: ${r.artifact}`); }
     }
   }

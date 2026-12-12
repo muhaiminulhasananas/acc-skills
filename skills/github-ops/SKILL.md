@@ -116,3 +116,7 @@ deleting the commit alone does not un-leak it.
 - Commenting from a template that asks for info already in the issue body.
 - Chasing a red check that is a known-flaky job while a real failure hides
   in the same run — read all failed jobs, not the first.
+
+## Reference
+
+See [references/ops-runbook.md](references/ops-runbook.md) — untrusted-content rules, triage, PR/stale policy, CI diagnosis, releases, security monitoring; plus references/signed-release-case-study.md for exact-green-main signed-tag releases with registry readback. Read it before running this skill on anything non-trivial; the checklist there is part of the procedure, not optional background.

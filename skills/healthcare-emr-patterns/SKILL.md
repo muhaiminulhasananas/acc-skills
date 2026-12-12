@@ -102,3 +102,5 @@ attached to values, and avoid truncating clinically meaningful text.
 - Silent save failures — if it did not persist, the UI must say so in place.
 - Optimistic UI on signing/orders: show confirmed state only after the
   server confirms.
+
+Deep dive: [references/deep-dive.md](references/deep-dive.md) — detail checklist, worked examples, decision tables, verification.

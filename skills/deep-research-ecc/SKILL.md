@@ -47,3 +47,7 @@ No unsourced numbers/rankings. Date-stamp volatile facts; prefer recent for curr
 ## Pitfalls
 
 One query phrasing inheriting its framing bias · aggregators citing each other in a circle · burying the answer under methodology · vendor marketing treated as neutral evidence about competitors.
+
+## Deep reference
+
+See `references/deep-reference.md` for worked examples, decision tables, edge cases, and verification procedures that expand this skill.
