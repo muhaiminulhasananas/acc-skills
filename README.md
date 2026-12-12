@@ -21,6 +21,15 @@
   <img src="https://img.shields.io/badge/one_command-install-475569?style=flat&labelColor=1f2937" alt="One command install">
 </p>
 
+<p align="center">
+  <img src="https://img.shields.io/badge/675-total-7c3aed?style=flat&labelColor=1f2937" alt="675 total">
+  <img src="https://img.shields.io/badge/free-%26_open_source-059669?style=flat&labelColor=1f2937" alt="Free and open source">
+  <img src="https://img.shields.io/badge/works-offline_after_install-0f766e?style=flat&labelColor=1f2937" alt="Works offline after install">
+  <img src="https://img.shields.io/badge/no-API_key_needed-d97757?style=flat&labelColor=1f2937" alt="No API key needed">
+  <img src="https://img.shields.io/badge/actively-maintained-2563eb?style=flat&labelColor=1f2937" alt="Actively maintained">
+  <img src="https://img.shields.io/badge/multi--agent-ready-9333ea?style=flat&labelColor=1f2937" alt="Multi-agent ready">
+</p>
+
 <p align="center"><strong><kbd>S</kbd> = Skills &nbsp;·&nbsp; <kbd>A</kbd> = Agents &nbsp;·&nbsp; 675 total, one command</strong></p>
 
 <p align="center">
