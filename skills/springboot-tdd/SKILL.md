@@ -1,159 +1,136 @@
 ---
 name: springboot-tdd
-description: Test-driven development for Spring Boot using JUnit 5, Mockito, MockMvc, Testcontainers, and JaCoCo. Use when adding features, fixing bugs, or refactoring.
-metadata:
-  origin: ECC
+description: Test-driven development for Spring Boot with JUnit 5, Mockito, MockMvc slice tests, Testcontainers integration tests, and meaningful JaCoCo coverage. Use when adding features, fixing bugs, or refactoring a Spring service test-first.
 ---
 
-# Spring Boot TDD Workflow
+# Spring Boot TDD
 
-TDD guidance for Spring Boot services with 80%+ coverage (unit + integration).
+The point of test-first in Spring is choosing the cheapest test that can fail
+for the right reason. A full-context test for pure business logic is slow and
+brittle; a mock-heavy unit test for a query is fiction. Match the slice to
+the risk, watch the test fail, then write the smallest code that passes.
 
-## When to Use
+## The loop
 
-- New features or endpoints
-- Bug fixes or refactors
-- Adding data access logic or security rules
+1. **Red:** write one test for the next behavior; run it; confirm it fails
+   for the expected reason (assertion, not context-load error).
+2. **Green:** minimal implementation; no speculative generality.
+3. **Refactor:** clean up with the suite green; re-run.
+4. For bug fixes, the red test is a reproduction first — a fix without a
+   failing-then-passing test is a guess.
 
-## Workflow
+## Choosing the slice
 
-1) Write tests first (they should fail)
-2) Implement minimal code to pass
-3) Refactor with tests green
-4) Enforce coverage (JaCoCo)
+| Risk being tested | Test type | Spring context |
+| --- | --- | --- |
+| Business rules, calculations, branching | Plain unit test, Mockito for collaborators | None |
+| HTTP mapping, validation, status codes, JSON shape | `@WebMvcTest` + MockMvc | Web layer only |
+| Queries, mappings, migrations | `@DataJpaTest` + Testcontainers database | JPA slice |
+| Security rules | `@WebMvcTest` with mock users, plus full-context checks for the real chain | Web / full |
+| Wiring, transactions, end-to-end flow | `@SpringBootTest` | Full — use sparingly |
 
-## Unit Tests (JUnit 5 + Mockito)
+Full-context tests are the slowest and most fragile; reserve them for what
+only they can prove. A suite of hundreds of `@SpringBootTest` cases usually
+means the slices were never learned.
+
+## Unit tests
 
 ```java
 @ExtendWith(MockitoExtension.class)
-class MarketServiceTest {
-  @Mock MarketRepository repo;
-  @InjectMocks MarketService service;
+class PricingServiceTest {
+  @Mock DiscountRepository discounts;
+  @InjectMocks PricingService pricing;
 
   @Test
-  void createsMarket() {
-    CreateMarketRequest req = new CreateMarketRequest("name", "desc", Instant.now(), List.of("cat"));
-    when(repo.save(any())).thenAnswer(inv -> inv.getArgument(0));
-
-    Market result = service.create(req);
-
-    assertThat(result.name()).isEqualTo("name");
-    verify(repo).save(any());
+  void appliesLoyaltyDiscountOverThreshold() {
+    when(discounts.rateFor("gold")).thenReturn(new BigDecimal("0.10"));
+    var total = pricing.total(new Cart("gold", new BigDecimal("200.00")));
+    assertThat(total).isEqualByComparingTo("180.00");
   }
 }
 ```
 
-Patterns:
-- Arrange-Act-Assert
-- Avoid partial mocks; prefer explicit stubbing
-- Use `@ParameterizedTest` for variants
+Arrange–act–assert; stub only what the path uses (strict stubs catch dead
+stubbing); prefer AssertJ for readable failures; parameterize variants with
+`@ParameterizedTest` instead of copy-pasted tests. Do not mock value objects
+or the class under test, and avoid verifying interactions when asserting the
+result proves the behavior — interaction-heavy tests break on every refactor.
 
-## Web Layer Tests (MockMvc)
+## Web slice tests
 
 ```java
-@WebMvcTest(MarketController.class)
-class MarketControllerTest {
-  @Autowired MockMvc mockMvc;
-  @MockBean MarketService marketService;
+@WebMvcTest(OrderController.class)
+class OrderControllerTest {
+  @Autowired MockMvc mvc;
+  @MockBean OrderService orders;
 
   @Test
-  void returnsMarkets() throws Exception {
-    when(marketService.list(any())).thenReturn(Page.empty());
-
-    mockMvc.perform(get("/api/markets"))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.content").isArray());
+  void rejectsEmptyLines() throws Exception {
+    mvc.perform(post("/api/orders").contentType(APPLICATION_JSON)
+            .content("{\"customerRef\":\"c-1\",\"lines\":[]}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.title").exists());
   }
 }
 ```
 
-## Integration Tests (SpringBootTest)
+Cover validation failures, error shape, and authorization denials here —
+they are cheap. Remember `@MockBean` replaces the bean in the slice context;
+security filters may need explicit import or mock-user annotations to behave
+as they do in production.
 
-```java
-@SpringBootTest
-@AutoConfigureMockMvc
-@ActiveProfiles("test")
-class MarketIntegrationTest {
-  @Autowired MockMvc mockMvc;
+## Persistence and integration tests
 
-  @Test
-  void createsMarket() throws Exception {
-    mockMvc.perform(post("/api/markets")
-        .contentType(MediaType.APPLICATION_JSON)
-        .content("""
-          {"name":"Test","description":"Desc","endDate":"2030-01-01T00:00:00Z","categories":["general"]}
-        """))
-      .andExpect(status().isCreated());
-  }
-}
-```
-
-## Persistence Tests (DataJpaTest)
+Use Testcontainers with the real database engine; H2 in compatibility mode
+hides dialect, constraint, and locking bugs that production will find for you.
 
 ```java
 @DataJpaTest
-@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import(TestContainersConfig.class)
-class MarketRepositoryTest {
-  @Autowired MarketRepository repo;
+@AutoConfigureTestDatabase(replace = NONE)
+@Testcontainers
+class OrderRepositoryTest {
+  @Container
+  static PostgreSQLContainer<?> db = new PostgreSQLContainer<>("postgres:16");
 
-  @Test
-  void savesAndFinds() {
-    MarketEntity entity = new MarketEntity();
-    entity.setName("Test");
-    repo.save(entity);
-
-    Optional<MarketEntity> found = repo.findByName("Test");
-    assertThat(found).isPresent();
+  @DynamicPropertySource
+  static void props(DynamicPropertyRegistry r) {
+    r.add("spring.datasource.url", db::getJdbcUrl);
+    r.add("spring.datasource.username", db::getUsername);
+    r.add("spring.datasource.password", db::getPassword);
   }
 }
 ```
 
-## Testcontainers
+Reuse containers across test classes where the setup allows, seed data per
+test (builders beat shared SQL dumps), and keep tests independent of order
+and of each other's rows.
 
-- Use reusable containers for Postgres/Redis to mirror production
-- Wire via `@DynamicPropertySource` to inject JDBC URLs into Spring context
+## Coverage that means something
 
-## Coverage (JaCoCo)
+JaCoCo line coverage is a floor, not a goal: 80% with assertions on behavior
+beats 95% of getter-touching tests. Watch branch coverage on money, auth, and
+state-machine code specifically. Exclude generated code and DTOs from the
+metric so the number stays honest. A coverage gate in CI prevents erosion;
+it does not certify quality.
 
-Maven snippet:
-```xml
-<plugin>
-  <groupId>org.jacoco</groupId>
-  <artifactId>jacoco-maven-plugin</artifactId>
-  <version>0.8.14</version>
-  <executions>
-    <execution>
-      <goals><goal>prepare-agent</goal></goals>
-    </execution>
-    <execution>
-      <id>report</id>
-      <phase>verify</phase>
-      <goals><goal>report</goal></goals>
-    </execution>
-  </executions>
-</plugin>
-```
+## Pitfalls
 
-## Assertions
+- Writing the implementation first and tests that merely describe it.
+- Mocking the repository to test a query — the query never runs.
+- Shared mutable fixtures and test-order dependence; flaky suites get ignored,
+  then deleted.
+- Sleeping in tests for async behavior instead of awaiting conditions.
+- Asserting on log output or internal calls rather than observable results.
 
-- Prefer AssertJ (`assertThat`) for readability
-- For JSON responses, use `jsonPath`
-- For exceptions: `assertThatThrownBy(...)`
+## Verification gate
 
-## Test Data Builders
+- [ ] Each new behavior had a red test first, failing for the right reason
+- [ ] Slice chosen by risk; full-context tests are the minority
+- [ ] Real database via Testcontainers for persistence claims
+- [ ] Negative paths tested: validation, authorization, not-found
+- [ ] Suite deterministic, order-independent, and fast enough to run often
+- [ ] Coverage reviewed by branch on critical code, not just the headline %
 
-```java
-class MarketBuilder {
-  private String name = "Test";
-  MarketBuilder withName(String name) { this.name = name; return this; }
-  Market build() { return new Market(null, name, MarketStatus.ACTIVE); }
-}
-```
+## Reference
 
-## CI Commands
-
-- Maven: `mvn -T 4 test` or `mvn verify`
-- Gradle: `./gradlew test jacocoTestReport`
-
-**Remember**: Keep tests fast, isolated, and deterministic. Test behavior, not implementation details.
+Detailed material: `references/test-recipes.md` — read it when implementing or reviewing in depth.

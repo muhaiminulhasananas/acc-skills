@@ -1,169 +1,108 @@
 ---
 name: team-builder
-description: Interactive picker that discovers available agent personas via the claude agents command and agents/ markdown globs, groups them into domains, has the user select up to five, dispatches them in parallel on one task, and synthesizes agreements and conflicts into a unified report. Use when composing a team of agents, browsing available agent personas, or running several specialist agents in parallel.
-metadata:
-  origin: community
+description: "Discover the agent personas available in this environment, group them by domain, let the user pick a small team (up to five), run them in parallel on one task, and synthesize where they agree and disagree. Use when composing a team of specialist agents or browsing what personas exist."
 ---
 
 # Team Builder
 
-Interactive menu for browsing and composing agent teams on demand. Works with flat or domain-subdirectory agent collections.
+Sometimes one perspective isn't enough: a launch review wants a security eye, a marketing eye, and an engineering eye on the same artifact. This skill assembles that panel from the personas actually installed, rather than inventing roles on the spot.
 
-## When to Use
+## Discover, don't assume
 
-- You have multiple agent personas (markdown files) and want to pick which ones to use for a task
-- You want to compose an ad-hoc team from different domains (e.g., Security + SEO + Architecture)
-- You want to browse what agents are available before deciding
+Find the real roster first:
 
-## Prerequisites
+- If the harness exposes an agents command (e.g. `claude agents`), run it and parse the names/descriptions.
+- Also glob the conventional locations for persona files: `agents/*.md`, `.claude/agents/*.md`, and domain subdirectories (`agents/security/*.md` etc.). Read each file's frontmatter (`name`, `description`) — not the whole body — to build the catalog.
+- Deduplicate by name; if the same persona exists in two places, prefer the project-local one and note the shadow.
 
-Agent files must be markdown files containing a persona prompt (identity, rules, workflow, deliverables). The first `# Heading` is used as the agent name and the first paragraph as the description.
+If discovery finds nothing, say so and offer to proceed with generic roles the user names. Never present a fabricated roster as if it were installed.
 
-Both flat and subdirectory layouts are supported:
+## Present by domain
 
-**Subdirectory layout** — domain is inferred from the folder name:
+Group personas into domains inferred from their descriptions (engineering, security, design, marketing, data, writing, operations…). Show a compact menu: domain, persona name, one-line specialty. Keep it scannable — the user is choosing, not reading documentation.
 
-```
-agents/
-├── engineering/
-│   ├── security-engineer.md
-│   └── software-architect.md
-├── marketing/
-│   └── seo-specialist.md
-└── sales/
-    └── discovery-coach.md
-```
+Ask the user to pick up to five. Five is a ceiling, not a target: three well-chosen specialists beat five overlapping ones. If the user describes the task instead of picking, propose a team with a one-line rationale per member and let them adjust before dispatching.
 
-**Flat layout** — domain inferred from shared filename prefixes. A prefix counts as a domain when 2+ files share it. Files with unique prefixes go to "General". Note: the algorithm splits at the first `-`, so multi-word domains (e.g., `product-management`) should use the subdirectory layout instead:
+## Dispatch in parallel, same brief
 
-```
-agents/
-├── engineering-security-engineer.md
-├── engineering-software-architect.md
-├── marketing-seo-specialist.md
-├── marketing-content-strategist.md
-├── sales-discovery-coach.md
-└── sales-outbound-strategist.md
-```
+Give every selected agent the *same* core brief — the task, the artifact or paths to examine, constraints, and the output shape you want back (findings, severity, recommendations). Add one persona-specific line: the lens to apply. Identical briefs make the outputs comparable; divergent briefs make synthesis guesswork.
 
-## Configuration
+Run them concurrently where the harness allows. Each agent works read-only unless the user explicitly asked for edits — a review panel that silently modifies the thing under review destroys trust in the exercise.
 
-Agents are discovered via two methods, merged and deduplicated by agent name:
+## Synthesize, don't concatenate
 
-1. **`claude agents` command** (primary) — run `claude agents` to get all agents known to the CLI, including user agents, plugin agents (e.g. `ecc:architect`), and built-in agents. This automatically covers ECC marketplace installs without any path configuration.
-2. **File glob** (fallback, for reading agent content) — agent markdown files are read from:
-   - `./agents/**/*.md` + `./agents/*.md` — project-local agents
-   - `~/.claude/agents/**/*.md` + `~/.claude/agents/*.md` — global user agents
+The deliverable is one report, structured as:
 
-Earlier sources take precedence when names collide: user agents > plugin agents > built-in agents. A custom path can be used instead if the user specifies one.
+1. **Consensus** — points multiple personas raised independently. These carry the most weight; say how many raised each.
+2. **Conflicts** — where personas disagree, stated fairly with each side's reasoning, plus your assessment of which argument is stronger and why. Never average a disagreement into mush.
+3. **Unique findings** — important points only one persona caught, attributed by name.
+4. **Recommended actions** — ordered by impact, each traceable to the findings above.
 
-## How It Works
+Attribute claims to personas throughout so the user can drill into the one they trust most. If an agent failed or returned nothing useful, say so in the report rather than padding its section.
 
-### Step 1: Discover Available Agents
+## Example
 
-Run `claude agents` to get the full agent list. Parse each line:
-- **Plugin agents** are prefixed with `plugin-name:` (e.g., `ecc:security-reviewer`). Use the part after `:` as the agent name and the plugin name as the domain.
-- **User agents** have no prefix. Read the corresponding markdown file from `~/.claude/agents/` or `./agents/` to extract the name and description.
-- **Built-in agents** (e.g., `Explore`, `Plan`) are skipped unless the user explicitly asks to include them.
+User: "Review this landing page before launch." Roster includes a security engineer, an SEO specialist, and a conversion copywriter. Brief each with the page URL/files and ask for findings with severity. Synthesis might surface consensus ("no social proof above the fold" from copy + SEO), a conflict (security wants the signup form behind a CAPTCHA; copy warns it will cut conversions — recommend a passive challenge as the compromise), and a unique catch (SEO: missing canonical tag).
 
-For user agents loaded from markdown files:
-- **Subdirectory layout:** extract the domain from the parent folder name
-- **Flat layout:** collect all filename prefixes (text before the first `-`). A prefix qualifies as a domain only if it appears in 2 or more filenames (e.g., `engineering-security-engineer.md` and `engineering-software-architect.md` both start with `engineering` → Engineering domain). Files with unique prefixes (e.g., `code-reviewer.md`, `tdd-guide.md`) are grouped under "General"
-- Extract the agent name from the first `# Heading`. If no heading is found, derive the name from the filename (strip `.md`, replace hyphens with spaces, title-case)
-- Extract a one-line summary from the first paragraph after the heading
+## Verification gate
 
-If no agents are found after running `claude agents` and probing file locations, inform the user: "No agents found. Run `claude agents` to verify your setup." Then stop.
+- Every persona named in the report was actually discovered and actually ran.
+- The synthesis distinguishes consensus, conflict, and single-source findings.
+- No files were modified unless the user asked for edits.
+- Team size ≤ 5, or the user explicitly overrode the cap.
 
-### Step 2: Present Domain Menu
+## Pitfalls
 
-```
-Available agent domains:
-1. Engineering — Software Architect, Security Engineer
-2. Marketing — SEO Specialist
-3. Sales — Discovery Coach, Outbound Strategist
+- Picking five near-identical personas; diversity of lens is the whole value.
+- Letting one agent see another's output before writing its own — independence is what makes consensus meaningful. Share only at synthesis.
+- Reporting raw agent transcripts instead of a synthesis; the user asked for a team, not five essays.
+- Treating persona descriptions as capabilities they don't have (e.g. a "researcher" persona with no browsing tools). Check tool access before promising evidence.
 
-Pick domains or name specific agents (e.g., "1,3" or "security + seo"):
-```
+## Deep reference
 
-- Skip domains with zero agents (empty directories)
-- Show agent count per domain
+### Discovery in detail
 
-### Step 3: Handle Selection
+Sources, in precedence order: (1) harness agents command output (`claude agents` or equivalent) — authoritative for what's spawnable; (2) project persona dirs: `.claude/agents/*.md`, `agents/*.md`, domain subdirs `agents/<domain>/*.md`; (3) user-level dirs: `~/.claude/agents/*.md` and equivalents. Parse frontmatter only for the catalog (`name`, `description`, optionally `tools`/`model`); bodies are read by the spawned agent itself. Handle malformed frontmatter gracefully: list the file as "unparseable, skipped" rather than crashing discovery or inventing a description. Shadowed names (project vs user): project wins, note the shadow. Cache the catalog for the session; rediscover if the user says they added personas.
 
-Accept flexible input:
-- Numbers: "1,3" selects all agents from Engineering and Sales
-- Names: "security + seo" fuzzy-matches against discovered agents
-- "all from engineering" selects every agent in that domain
+Catalog entry: name, domain, one-line specialty (from description, trimmed), source path, tool restrictions if declared. A persona whose description promises capabilities its tool list lacks (researcher without browsing) gets flagged in the menu — choosing it for evidence-gathering would disappoint.
 
-If more than 5 agents are selected, list them alphabetically and ask the user to narrow down: "You selected N agents (max 5). Pick which to keep, or say 'first 5' to use the first five alphabetically."
+### Domain grouping heuristics
 
-Confirm selection:
-```
-Selected: Security Engineer + SEO Specialist
-What should they work on? (describe the task):
-```
+Infer domain from description keywords + directory name: security (audit, threat, vuln), engineering (code, architecture, refactor), design/UX, marketing/growth/SEO, data/analytics, writing/content, operations/devops, product/strategy, QA/testing. Personas spanning domains go in their primary; don't duplicate entries across groups (selection ambiguity). "General" group for true generalists. Menu format: grouped, numbered continuously so the user can reply "2, 5, 9" — numbers beat retyping names.
 
-### Step 4: Spawn Agents in Parallel
+### Selection guidance
 
-1. Read each selected agent's markdown file
-2. Prompt for the task description if not already provided
-3. Spawn all agents in parallel using the Agent tool:
-   - `subagent_type: "general-purpose"`
-   - `prompt: "{agent file content}\n\nTask: {task description}"`
-   - Each agent runs independently — no inter-agent communication needed
-4. If an agent fails (error, timeout, or empty output), note the failure inline (e.g., "Security Engineer: failed — [reason]") and continue with results from agents that succeeded
+Team composition patterns by task:
 
-### Step 5: Synthesize Results
+| Task | Suggested lenses |
+|---|---|
+| Pre-launch review | security, SEO/growth, UX/copy, performance/engineering |
+| Architecture decision | systems engineering, security, data, cost/operations |
+| Content strategy | SEO, copywriting, brand, analytics |
+| Incident postmortem | SRE/operations, security, engineering, support/comms |
+| Pricing change | product, marketing, data, finance-minded analyst |
 
-Collect all outputs and present a unified report:
-- Results grouped by agent
-- Synthesis section highlighting:
-  - Agreements across agents
-  - Conflicts or tensions between recommendations
-  - Recommended next steps
+Diversity check before dispatch: if two selected personas would produce near-identical reports, suggest swapping one. Cap five; if user insists on more, warn about synthesis dilution and proceed on their instruction. If user picks one, that's not a team — just run that persona directly and say so.
 
-If only 1 agent was selected, skip synthesis and present the output directly.
+### Brief construction
 
-## Rules
+Shared core: task statement, artifact/paths/URLs, constraints (read-only unless edits requested, time/scope limits), output format (findings with severity + evidence + recommendation), and "work independently; do not assume other reviewers' conclusions." Persona line: the lens and what to prioritize/ignore. Context budget: give each agent the artifact itself, not your summary of it — summaries smuggle in your framing and destroy independence. Sensitive material: only share what the task needs; personas may run on different models/providers — flag if the artifact is confidential.
 
-- **Dynamic discovery only.** Never hardcode agent lists. New files in the directory auto-appear in the menu.
-- **Max 5 agents per team.** More than 5 produces diminishing returns and excessive token usage. Enforce at selection time.
-- **Parallel dispatch.** All agents run simultaneously — use the Agent tool's parallel invocation pattern.
-- **Parallel Agent calls, not TeamCreate.** This skill uses parallel Agent tool calls for independent work. TeamCreate (a Claude Code tool for multi-agent dialogue) is only needed when agents must debate or respond to each other.
+### Synthesis method in detail
 
-## Examples
+1. Normalize findings: extract each agent's claims into a list with attribution, severity, evidence.
+2. Cluster duplicates: same underlying issue from multiple agents = consensus (count it).
+3. Identify conflicts: directly opposing recommendations, or severity disagreements of 2+ levels. Present both reasonings; adjudicate with evidence from the artifact where possible; where judgment calls remain, say what additional info would decide.
+4. Unique findings: single-source, kept if evidence-backed; flag unverified single-source claims as such.
+5. Actions: ordered, owner-suggested, each traceable to finding IDs.
+6. Gaps: what no persona covered (e.g. nobody checked accessibility) — recommend follow-up rather than implying completeness.
 
-```
-User: team builder
+Report length scales with task; the structure (consensus/conflicts/unique/actions/gaps) doesn't change.
 
-Claude:
-Available agent domains:
-1. Engineering (2) — Software Architect, Security Engineer
-2. Marketing (1) — SEO Specialist
-3. Sales (4) — Discovery Coach, Outbound Strategist, Proposal Strategist, Sales Engineer
-4. Support (1) — Executive Summary
+### Worked example (security + SEO on a landing page)
 
-Pick domains or name specific agents:
+Consensus: missing security headers also hurt trust signals (both flag). Conflict: security wants form CAPTCHA + rate limiting; SEO/growth warns friction kills conversion — synthesis recommends invisible/passive challenge + server-side rate limit as compromise, with conversion monitoring. Unique: SEO finds duplicate H1 and missing canonical; security finds mixed-content script. Actions ordered: fix mixed content (critical, trivial), canonical/H1, headers, passive challenge. Gap: no accessibility review — offer to add that persona next round.
 
-User: security + seo
+### Failure handling
 
-Claude:
-Selected: Security Engineer + SEO Specialist
-What should they work on?
-
-User: Review my Next.js e-commerce site before launch
-
-[Both agents spawn in parallel, each applying their specialty to the codebase]
-
-Claude:
-## Security Engineer Findings
-- [findings...]
-
-## SEO Specialist Findings
-- [findings...]
-
-## Synthesis
-Both agents agree on: [...]
-Tension: Security recommends CSP that blocks inline styles, SEO needs inline schema markup. Resolution: [...]
-Next steps: [...]
-```
+Agent errors/timeouts: report which persona failed and proceed with the rest; offer re-run. Agent returns generic filler: mark its section as low-evidence rather than laundering it into consensus. Agent edits files despite read-only brief: revert/flag immediately, note in report. All agents agree suspiciously: check they actually got the artifact (shared misreading of a summary produces fake consensus).

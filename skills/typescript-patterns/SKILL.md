@@ -1,592 +1,363 @@
 ---
 name: typescript-patterns
-description: TypeScript patterns for strict, type-safe, maintainable code in modern TypeScript and JavaScript applications. Covers strict compiler configuration, type design, narrowing, discriminated unions, generics, async and error handling, module boundaries, dependency hygiene, and type-level testing. Use when writing or reviewing TypeScript or JavaScript code.
-metadata:
-  origin: ECC
+description: "TypeScript patterns for strict, maintainable code: strict compiler settings, discriminated unions, narrowing, branded types, generics, boundary validation, Result-style errors, async concurrency limits, module boundaries, and type-level tests. Use when writing or reviewing TypeScript or JavaScript."
 ---
 
-# TypeScript Development Patterns
+# TypeScript Patterns
 
-TypeScript patterns and best practices for building robust, type-safe, and maintainable applications. The compiler is most useful when it can prove your program's shape, so the guiding principle here is: push the type system to do real work instead of fighting it. This skill is the "how." For the "what" and "when" (the decisions about which pattern to reach for), see the TypeScript rules — `rules/typescript/coding-style.md` and `rules/typescript/patterns.md` in this repository, installed as `rules/ecc/typescript/coding-style.md` and `rules/ecc/typescript/patterns.md`.
+TypeScript pays off when the compiler is allowed to be strict and the types model the domain. It becomes expensive decoration when `any` leaks in and every boundary trusts its input. These patterns keep the compiler working for you.
 
-## When to Activate
-
-- Writing new TypeScript or JavaScript code
-- Reviewing a PR that touches `.ts` or `.tsx` files
-- Refactoring existing TypeScript to remove `any`, tighten types, or add strictness
-- Designing types, generics, or module boundaries for a new feature
-- Setting up a new TypeScript project or upgrading `tsconfig.json`
-- Debugging type errors that cascade through a codebase (usually a design problem, not an annotation problem)
-
-## Core Principles
-
-### 1. Strict Mode Is the Baseline
-
-`strict: true` (which enables `strictNullChecks`, `noImplicitAny`, `strictFunctionTypes`, and the rest) is not optional in a healthy codebase. If a codebase cannot compile under strict, that is a migration task, not an excuse to leave the flag off.
+## Baseline configuration
 
 ```jsonc
-// tsconfig.json — a strict, discriminating baseline
 {
   "compilerOptions": {
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "exactOptionalPropertyTypes": true,
     "noImplicitOverride": true,
-    "noFallthroughCasesInSwitch": true,
-    "noPropertyAccessFromIndexSignature": true,
-    "noUnusedLocals": true,
-    "noUnusedParameters": true,
-    "forceConsistentCasingInFileNames": true,
     "verbatimModuleSyntax": true
   }
 }
 ```
 
-`noUncheckedIndexedAccess` makes array and record access possibly-undefined, which surfaces a whole class of runtime crashes at compile time. If it produces too much noise, this is the pattern to add, not the flag to remove:
+`strict` is non-negotiable for new code. `noUncheckedIndexedAccess` makes `arr[i]` honestly `T | undefined` — the source of a large class of runtime crashes. Turning a flag on in an existing codebase: do it per-flag, fix the fallout in its own PR, don't mix with feature work.
 
-```typescript
-// If you have proven the index exists, lift the element into a local first.
-const [first] = items
-if (first === undefined) {
-  throw new Error("expected at least one item")
-}
+## Model states as discriminated unions
+
+Boolean-flag soup (`isLoading`, `error`, `data` all optional) permits impossible states. A union doesn't:
+
+```ts
+type FetchState<T> =
+  | { status: "loading" }
+  | { status: "error"; error: Error }
+  | { status: "ready"; data: T };
 ```
 
-### 2. `any` Is a Bug, Not a Tool
+Switch on `status` and the compiler narrows each branch; add a `never` check in the default so new variants fail compilation until handled. This is the single highest-value pattern in the language.
 
-`any` disables the type system exactly where a bug is most likely to hide: at the boundary with untrusted or dynamic data. Prefer `unknown` and narrow it. When you truly need a fallback, prefer an explicit loosening with a comment over a silent `any`.
+## `any` is a bug with a deadline
 
-```typescript
-// Bad: any disables checking on the public API
-export function parseConfig(raw: any): Config {
-  return raw.config ?? {}
-}
+`any` disables checking for everything it touches, transitively. Prefer `unknown` for untrusted values and narrow before use. Where `any` is genuinely unavoidable (untyped library, gradual migration), confine it to one adapter module with a comment saying why, and export typed signatures from there. Lint with `@typescript-eslint/no-explicit-any` so new leaks need justification.
 
-interface Config {
-  timeout: number
-  retries: number
-}
+## Validate at the boundary, trust inside
 
-const DEFAULT_CONFIG: Config = { timeout: 30_000, retries: 3 }
+Types are erased at runtime; JSON from the network is `unknown` no matter what the annotation says. Parse external input once, at the edge, with a schema validator (zod, valibot, arktype) or hand-written type guards, and derive the static type from the schema (`z.infer<...>`) so runtime and compile-time can't drift. Inside the boundary, pass typed values and don't re-validate defensively at every function.
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null
-}
+## Branded types for look-alike primitives
 
-function toPositiveInt(value: unknown, field: string): number {
-  if (typeof value !== 'number' || !Number.isInteger(value) || value <= 0) {
-    throw new TypeError(`Expected ${field} to be a positive integer`)
-  }
-  return value
-}
+User IDs and order IDs are both strings until someone swaps them:
 
-// Good: unknown forces safe narrowing at the edge. Every consumed field is
-// validated with an explicit range, and defaults are declared up front.
-export function parseConfig(raw: unknown): Config {
-  if (!isRecord(raw)) return { ...DEFAULT_CONFIG }
-  return {
-    timeout: raw['timeout'] === undefined ? DEFAULT_CONFIG.timeout : toPositiveInt(raw['timeout'], 'timeout'),
-    retries: raw['retries'] === undefined ? DEFAULT_CONFIG.retries : toPositiveInt(raw['retries'], 'retries'),
-  }
-}
+```ts
+type UserId = string & { readonly __brand: "UserId" };
+const asUserId = (s: string): UserId => s as UserId; // validate before branding
 ```
 
-### 3. Public APIs Get Explicit Types, Locals Get Inference
+Brand at the boundary where the value is verified; the rest of the code gets swap-proof signatures for free. Same trick for money amounts, sanitized HTML, validated emails.
 
-TypeScript infers local variables well. Exporting functions whose parameter and return types are implicit leaks inference decisions into every consumer and makes intent unreadable.
+## Generics that earn their keep
 
-```typescript
-// Bad: exported API without explicit types
-export function formatUser(user) {
-  return `${user.firstName} ${user.lastName}`
-}
+A generic should relate two or more positions (`<T>(items: T[], pick: (item: T) => boolean): T[]`). A type parameter used once is usually just `unknown` or a concrete type in disguise. Constrain with `extends` to the minimum capability needed. Prefer inference at call sites; explicit type arguments everywhere signal the signature is fighting the caller.
 
-// Good: explicit public contract, inferred internals
-interface User {
-  firstName: string
-  lastName: string
-}
+Options objects over long positional parameter lists, especially with booleans: `resize(img, { width: 800, keepAspect: true })` reads correctly at the call site; `resize(img, 800, true, false)` doesn't.
 
-export function formatUser(user: User): string {
-  return `${user.firstName} ${user.lastName}`
-}
+## Errors: expected vs exceptional
+
+Expected failures (not found, validation, conflict) are values, not exceptions:
+
+```ts
+type Result<T, E> = { ok: true; value: T } | { ok: false; error: E };
 ```
 
-## Type Design
+Callers must handle both branches — the compiler enforces it. Reserve `throw` for programmer errors and truly exceptional conditions. When rethrowing, preserve context: `throw new Error("loading user failed", { cause: err })`.
 
-### Interfaces vs. Type Aliases
+## Async discipline
 
-`interface` for object shapes that may be extended or implemented; `type` for unions, intersections, tuples, mapped types, and utility types. Prefer string-literal unions over `enum` unless you need runtime value enumeration or interop with code that requires it.
+- Independent work in parallel: `Promise.all` when all-or-nothing, `Promise.allSettled` when partial success is usable.
+- Bound concurrency for fan-out over user-sized lists (a small semaphore or `p-limit`); `Promise.all(users.map(fetch))` with 10,000 users is a self-inflicted DoS.
+- Every network call gets a timeout via `AbortSignal.timeout(ms)` and accepts a caller's signal where cancellation matters.
+- No floating promises: `await`, `return`, or explicitly `void` with a `.catch`. Lint `no-floating-promises` (type-aware) catches these.
 
-```typescript
-interface User {
-  id: string
-  email: string
-}
+## Null discipline
 
-type UserRole = 'admin' | 'member'
-type AdminUser = User & { role: 'admin' }
+Pick `null` or `undefined` for "absent" per codebase convention and stick to it; mixing forces `== null` checks everywhere. Prefer making absence unrepresentable (required fields, unions) over optional-everything. `readonly` by default on data structures; mutation should be a deliberate, visible act.
+
+## Modules
+
+Small named modules, explicit exports, imports flowing one direction (domain ← application ← infrastructure). Barrel files (`index.ts` re-exporting everything) cause circular-import surprises and slow builds in large repos — import from the defining module. `import type` for type-only imports (enforced by `verbatimModuleSyntax`) keeps runtime graphs honest.
+
+## Type-level tests
+
+Where a type is the product (library APIs, complex generics), assert it:
+
+```ts
+import { expectTypeOf } from "expect-type";
+expectTypeOf(parse(input)).toEqualTypeOf<Result<User, ParseError>>();
 ```
 
-### Discriminated Unions Are the Default State Machine
+And use `satisfies` to check a value against a shape while keeping its literal inferred type: `const routes = {...} satisfies Record<string, Route>`.
 
-When a value can be in multiple shapes, model it as a discriminated union with a literal `type`/`kind` field. Exhaustive checking then becomes a free compiler feature: never a runtime fallback, always a compile error on a missing branch.
+## Verification gate
 
-```typescript
-type Transaction =
-  | { kind: 'draft'; id: string }
-  | { kind: 'submitted'; id: string; submittedAt: Date }
-  | { kind: 'paid'; id: string; paidAt: Date; amountCents: number }
+- `tsc --noEmit` clean under the project's strict settings; no new `any` without a justifying comment.
+- Boundary inputs parsed, not asserted (`as User` on network JSON is a red flag in review).
+- Tests pass; type-level assertions included where generics/unions changed.
+- Lint (type-aware rules) clean, including floating promises.
 
-function describe(t: Transaction): string {
-  switch (t.kind) {
-    case 'draft':
-      return 'Saved but not sent'
-    case 'submitted':
-      return `Submitted on ${t.submittedAt.toISOString()}`
-    case 'paid':
-      return `Paid ${t.amountCents} cents on ${t.paidAt.toISOString()}`
-    default:
-      // exhaustive: any new member forces this to fail to compile
-      return assertNever(t)
-  }
-}
+## Pitfalls
 
-function assertNever(value: never): never {
-  throw new Error(`Unhandled member: ${JSON.stringify(value)}`)
-}
-```
-
-### Brands and Nominal Safety Where Structure Is Not Enough
-
-Structural typing cannot tell `CustomerId` from `string`. When an ID or unit must not be confused with another, add a brand (a phantom field with a unique symbol key).
-
-```typescript
-declare const brand: unique symbol
-
-export type CustomerId = string & { [brand]: 'CustomerId' }
-
-function ensureCustomerId(value: string): CustomerId {
-  if (!/^cus_[a-z0-9]+$/.test(value)) {
-    throw new TypeError(`Invalid customer id: ${value}`)
-  }
-  return value as CustomerId
-}
-```
-
-Keep brands internal to a boundary module; never expose the cast helper far from the validation that justifies it.
-
-### Generics Model Caller-Dependent Types
-
-If a value's type depends on what the caller supplies, make it generic rather than flattening to `any` or `unknown` and hand-casting at call sites.
+- `as` casts to silence errors instead of narrowing — each cast is a place the compiler stopped protecting you.
+- Enums where a union of string literals would do; unions serialize, narrow, and tree-shake better.
+- Over-abstracting generics before a second use case exists.
+- Trusting `JSON.parse` output because the variable has a type annotation.
 
-```typescript
-// Bad: caller must cast the result
-export function getCached(key: string): unknown {
-  return cache.get(key)
-}
+## Deep reference
 
-// Good: the caller's type flows through
-export function getCached<T>(key: string, parse: (raw: string) => T): T | undefined {
-  const raw = cache.get(key)
-  if (raw === undefined) return undefined
-  return parse(raw)
-}
-```
-
-Constrain generics so the contract is discoverable: prefer `T extends SomeShape` over free-floating `T` when a shape assumption exists.
+### Interfaces vs type aliases
 
-### Options Objects over Positional Parameters
-
-Functions with more than a couple of knobs should take a single options object. It makes call sites self-documenting and lets new knobs be added without positional churn.
-
-```typescript
-interface FetchOptions {
-  timeoutMs?: number
-  retries?: number
-  signal?: AbortSignal
-}
-
-export async function fetchWithRetry(url: string, options: FetchOptions = {}): Promise<Response> {
-  // ...
-}
-```
-
-## Narrowing and Runtime Safety
-
-### Validate at the Boundary, Trust Inside
-
-Untrusted data enters at I/O boundaries: API handlers, message consumers, file loaders. Parse and validate once with a schema, then carry the refined type through the domain. This is where a validation library (for example, Zod) earns its keep — the schema is both the runtime check and the compile-time type.
-
-```typescript
-import { z } from 'zod'
-
-const userInputSchema = z.object({
-  email: z.string().email(),
-  age: z.number().int().min(0).max(150)
-})
-
-export type UserInput = z.infer<typeof userInputSchema>
-
-// validate once at the edge
-const input: UserInput = userInputSchema.parse(rawBody)
-```
-
-### Type Predicates and Assertion Functions
-
-Prefer type predicates and assertion functions over unchecked casts when guarding shapes. The guard documents the invariant and the compiler checks its usage.
-
-```typescript
-function isConfig(value: unknown): value is Config {
-  if (typeof value !== 'object' || value === null) return false
-  if (!('timeout' in value) || !('retries' in value)) return false
-  const { timeout, retries } = value
-  return (
-    typeof timeout === 'number' && Number.isInteger(timeout) && timeout > 0 &&
-    typeof retries === 'number' && Number.isInteger(retries) && retries > 0
-  )
-}
-```
-
-To fail loudly on a malformed value instead of returning a boolean, use an assertion signature:
-
-```typescript
-function assertIsStringArray(value: unknown): asserts value is string[] {
-  if (!Array.isArray(value)) {
-    throw new TypeError('Expected an array of strings')
-  }
-  // Iteration visits sparse positions as undefined instead of skipping them.
-  for (const item of value) {
-    if (typeof item !== 'string') throw new TypeError('Expected an array of strings')
-  }
-}
-```
-
-### Readonly by Default
-
-Mark array and object parameters `readonly`/`ReadonlyArray` when the function does not mutate them. It prevents accidental mutation and signals intent at the signature. (Per the coding-style rules, prefer the spread operator for immutable updates.)
-
-```typescript
-export function totalAmount(items: readonly LineItem[]): number {
-  return items.reduce((sum, item) => sum + item.amountCents, 0)
-}
-```
-
-Runtime immutability (for example, `Object.freeze`) is for hot application boundaries; `readonly` in type positions is the everyday guard.
-
-## Error Handling
-
-### Fail at the Boundary, Handle at the Edge
-
-The `try/catch` belongs where the caller can act on failure — not wrapped around every internal call in a stack of swallowed errors. Use async/await with `try/catch` and narrow `unknown` errors safely (per the coding-style rules).
-
-This endpoint example accepts non-empty IDs made of ASCII letters, digits, underscores, and hyphens, such as `u_1`. Validate that contract before constructing the path or making a request. Adapt the identifier grammar to the real API.
-
-```typescript
-type User = { id: string; email: string }
-
-function isUser(value: unknown): value is User {
-  if (typeof value !== 'object' || value === null) return false
-  if (!('id' in value) || !('email' in value)) return false
-  const { id, email } = value
-  return (
-    typeof id === 'string' && id.length > 0 &&
-    typeof email === 'string' && email.includes('@')
-  )
-}
-
-function assertUserId(userId: string): void {
-  if (typeof userId !== 'string' || userId.length === 0 || /[^A-Za-z0-9_-]/.test(userId)) {
-    throw new TypeError('Expected a user ID using letters, digits, "_" or "-"')
-  }
-}
-
-async function loadUser(userId: string): Promise<User> {
-  assertUserId(userId)
-  const response = await fetch(`/users/${userId}`)
-  if (!response.ok) {
-    throw new Error(`Failed to load user ${userId}: ${response.status}`)
-  }
-  const data: unknown = await response.json()
-  if (!isUser(data)) {
-    throw new TypeError(`Invalid user payload for ${userId}`)
-  }
-  return data
-}
-
-export async function getUser(userId: string): Promise<User> {
-  try {
-    return await loadUser(userId)
-  } catch (error: unknown) {
-    if (error instanceof Error) {
-      // known failure mode: retry or surface a friendly message
-      throw new Error(`user lookup failed: ${error.message}`, { cause: error })
-    }
-    throw new TypeError('unknown error shape')
-  }
-}
-```
-
-### Result Types for Expected Failures
-
-For expected business failures (validation, not-found, conflict), a discriminated `Result` union makes failure explicit in the type instead of hiding it in the exception flow.
-
-```typescript
-type Result<T, E> = { ok: true; value: T } | { ok: false; error: E }
-
-function createUser(input: UserInput): Result<User, ValidationIssue[]> {
-  const issues = validate(input)
-  if (issues.length > 0) {
-    return { ok: false, error: issues }
-  }
-  return { ok: true, value: { id: generateId(), ...input } }
-}
-```
-
-Reserve exceptions for the unexpected. Expected outcomes belong in the return type.
-
-### Preserve Error Context
-
-Use `new Error(message, { cause })` (available since ES2022) so the original failure chain survives rewrapping. Never stringify errors into a message and lose the cause.
-
-## Async Patterns
-
-### Prefer `Promise.allSettled` for Independent Fan-Out
-
-When results are independent and one failure must not drop the others, use `Promise.allSettled` and handle the per-promise outcomes.
-
-```typescript
-const results: PromiseSettledResult<number>[] = await Promise.allSettled(
-  sourceIds.map((id) => fetchCount(id))
-)
-
-const total = results.reduce((sum, result) => {
-  if (result.status === 'fulfilled') {
-    return sum + result.value
-  }
-  log.warn('count fetch failed', result.reason)
-  return sum
-}, 0)
-```
-
-Use `Promise.all` when you want fail-fast semantics — genuinely all-or-nothing work.
-
-### Avoid Unbounded Concurrency
-
-Fanning out hundreds of promises at once overwhelms connections and event loop. Bound the concurrency with a small pool.
-
-```typescript
-async function mapWithConcurrency<T, R>(
-  items: readonly T[],
-  limit: number,
-  mapper: (item: T) => Promise<R>
-): Promise<R[]> {
-  if (!Number.isInteger(limit) || limit < 1) {
-    throw new RangeError(`Expected concurrency limit to be a positive integer, got: ${limit}`)
-  }
-  const results: R[] = new Array(items.length)
-  let nextIndex = 0
-
-  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
-    while (true) {
-      const index = nextIndex++
-      if (index >= items.length) return
-      // Required under noUncheckedIndexedAccess: the index is proven
-      // in-bounds above, but the compiler still types this T | undefined.
-      // Skip only genuine sparse-array holes, mirroring Array.prototype.map:
-      // a present `undefined` element is a legitimate value and must still
-      // reach the mapper.
-      if (!Object.hasOwn(items, index)) continue
-      // Presence is proven above, so the indexed access is in-bounds and
-      // filled — never a hole and never the compiler's speculative undefined.
-      results[index] = await mapper(items[index]!)
-    }
-  })
-
-  // One worker rejecting rejects the whole pool: Promise.all propagates the
-  // first rejection to the caller (fail-fast). That is rejection, not
-  // cancellation — the other workers keep running and may settle more of
-  // their remaining items after the pool has already rejected. Use
-  // Promise.all only when leaving that in-flight work running is acceptable;
-  // otherwise use allSettled or thread an AbortSignal through the mapper.
-  await Promise.all(workers)
-  return results
-}
-```
-
-### Timeouts and Cancellation
-
-Always thread `AbortSignal` through long-running or outbound work so callers can cancel; pair it with `Promise.race` for hard timeouts where the underlying operation cannot be aborted.
-
-```typescript
-function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error(`Timed out after ${ms}ms`)), ms)
-    promise.then(
-      (value) => {
-        clearTimeout(timer)
-        resolve(value)
-      },
-      (reason) => {
-        clearTimeout(timer)
-        reject(reason)
-      }
-    )
-  })
-}
-```
-
-## Null and Undefined Discipline
-
-Prefer a discriminated approach over mixing sentinel values. Where "not found" or "absent" is a legitimate state, use `T | undefined` and check explicitly; avoid deeply nesting `?.` chains followed by silent fallbacks that hide bugs.
-
-```typescript
-function findUser(id: string): User | undefined {
-  return users.get(id)
-}
-
-const user = findUser('u_1')
-if (user === undefined) {
-  return notFound()
-}
-// from here on, `user` is narrowed to User
-```
-
-Avoid truthiness checks that silently accept wrong types (`if (result)` when `result` may be `0` or `''`). Compare against `undefined`/`null` explicitly.
-
-## Module Boundaries and Exports
-
-### Small, Named Modules
-
-Expose a deliberate surface at each module's boundary. Prefer explicit named exports over default exports, and re-export at the public edge so consumers import from the module that owns the type — not from deep internals that can be refactored.
-
-```typescript
-// user/model.ts — internal types
-export interface UserAccount {
-  id: string
-  email: string
-  role: UserRole
-}
-
-// user/index.ts — public surface
-export { type UserAccount, type UserRole } from './model'
-export { createUser, findUser, updateUser } from './service'
-```
-
-### Avoid Barrel Bloat and Circular Imports
-
-Do not create barrels that import everything at module load (they defeat tree-shaking and grow cold-start). Import concrete paths. Circular imports signal a submission boundary that should fold upward; the type that both sides need belongs in a shared module neither imports.
-
-### Split by Dependency Direction
-
-Let the type graph point the way: types that cross boundaries go in a contract module; implementations import the contract; nothing imports implementations from contracts. In a node/backend codebase that means roughly: `domain` (pure types and rules) → `application` (use cases) → `infrastructure` (adapters), with dependencies pointing only inward.
-
-## Dependencies and Build
-
-### Diagnose, Then Add Dependencies
-
-Prefer built-in `Array`, `Map`, `Promise`, and `Intl` over pulling in utilities for every small operation. A tiny inline function beats a dependency that must be upgraded, audited, and kept compatible. (The Go idiom "a little copying is better than a little dependency" applies to TypeScript too.)
-
-### Runtime Validation, Not Type-of-Trust
-
-Schemas that validate at runtime (Zod, validators, or hand-written guards) are the bridge between untrusted data and compile-time types. Library approaches differ (Zod and other schema-first libraries derive the type from the schema; validators in some ecosystem patterns are type-first with the runtime check derived). Pick one model and be consistent across the codebase.
-
-### Keep the Compiler Incremental and Fast
-
-Large codebases benefit from `composite: true` with project references, an `incremental` build cache, and `moduleResolution: bundler` where the bundler supports it. Slow type-checking is a workflow problem that pushes developers off the type system — invest in narrowing the checked surface over relaxing it.
-
-## Performance
-
-### Types Are Free, Structures Are Not
-
-Type-level gymnastics (mapped types, conditional types, template literal types) cost nothing at runtime but can cost a lot of developer clarity. Keep complex type machinery inside boundary modules; do not export type circus acts as the public API.
-
-### Avoid Unnecessary Object Renaming
-
-Copying and spreading large nested objects repeatedly has real cost in hot paths. Prefer immutable updates with spread at the point of change, but avoid defensive re-copying of unchanged structures (for example, in render paths or per-message handlers).
-
-### Memoize Idempotent Computation
-
-Pure, expensive derivations belong behind a cache if they repeat with the same inputs. Use `Map`-based caches with explicit lifetime instead of ad-hoc global caches that never clear.
-
-## Type-Level Testing
-
-### Assert the Types, Not Just the Runtime
-
-Behavior tests prove runtime behavior; dedicated type tests lock in the public API contract. A type that silently loosens is a regression.
-
-```typescript
-import { expectTypeOf } from 'vitest'
-
-expectTypeOf<Result<User, ValidationIssue[]>>().toEqualTypeOf<
-  | { ok: true; value: User }
-  | { ok: false; error: ValidationIssue[] }
->()
-```
-
-### Use `satisfies` to Preserve Intent
-
-`satisfies` checks a value against a shape without widening it to that shape — the ideal way to keep literal types while still validating structure.
-
-```typescript
-const statusByAction = {
-  new: 'open',
-  reopen: 'open',
-  close: 'closed'
-} as const satisfies Record<Action, Status>
-```
-
-## TypeScript Tooling Integration
-
-### Essential Commands
+Use `interface` for object shapes that may be extended/implemented (public APIs, class contracts) — declaration merging and better error messages. Use `type` for unions, intersections, tuples, mapped/conditional types, and aliases of primitives. Consistency within a codebase beats the distinction; pick a house rule (common: interface for objects, type for everything else) and lint it if the team cares. Extending: `interface Admin extends User {}` vs `type Admin = User & {}` — intersections of conflicting properties produce `never` silently; interfaces error loudly. Prefer interfaces where conflict should be an error.
+
+### Narrowing toolbox
+
+- `typeof`, `instanceof`, `in` operator, equality checks — built-in narrowing.
+- Discriminant checks on unions (the workhorse).
+- Type predicates: `function isUser(x: unknown): x is User` — you are asserting; the implementation must actually check every field you claim. A predicate that checks one field and claims the whole type is a lie the compiler believes.
+- Assertion functions: `function assertUser(x: unknown): asserts x is User` — throws or narrows; good at boundaries.
+- Exhaustiveness: `const _exhaustive: never = value` in default branches; adding a union member then breaks compilation at every unhandled site. This is a feature — it's your refactor checklist.
+
+### Readonly and immutability
+
+`readonly` properties, `ReadonlyArray<T>`/`readonly T[]`, `as const` for literal objects/tuples. `Readonly<T>` is shallow — nested objects remain mutable; deep-readonly mapped types exist but slow the compiler and complicate ergonomics; apply at API surfaces, not everywhere. Prefer returning new objects over mutating inputs; when mutation is the point (builders, performance hot paths), make it obvious in the name/signature.
+
+### Generics in depth
+
+- Constraints: `<T extends { id: string }>` — minimum capability.
+- Defaults: `<T = string>` for optional type params.
+- `keyof` + indexed access for type-safe property access: `function get<T, K extends keyof T>(obj: T, key: K): T[K]`.
+- Conditional types for return-type branching: `type Unwrap<T> = T extends Promise<infer U> ? U : T`. Powerful, easily abused — if a conditional type needs a comment to explain, consider overloads instead.
+- Mapped types for transformations: `{ [K in keyof T]: T[K] | null }`, with modifiers (`-readonly`, `?`/`-?`) and key remapping (`as`).
+- Template literal types for string patterns: `` type EventName = `on${Capitalize<string>}` `` — great for event maps, dangerous for unbounded string math.
+- Variance: function parameters are contravariant under `strictFunctionTypes`; method syntax is bivariant (unsound but convenient). Prefer function-type properties in strict APIs.
+
+### Utility types worth knowing cold
+
+`Partial`, `Required`, `Pick`, `Omit`, `Record`, `Exclude`, `Extract`, `NonNullable`, `ReturnType`, `Parameters`, `Awaited`, `NoInfer` (TS 5.4+, blocks inference from a position). Derive types from values where possible: `type Config = typeof defaultConfig` keeps one source of truth. `Omit` on unions distributes poorly — use a distributive omit (`type DistOmit<T, K> = T extends unknown ? Omit<T, K> : never`) when needed.
+
+### Error handling patterns
+
+- Result type for expected failures (above); discriminated error unions for rich handling: `type ApiError = { kind: "not-found" } | { kind: "rate-limited"; retryAfter: number }`.
+- Custom error classes: extend `Error`, set `name`, fix prototype chain if targeting ES5 (`Object.setPrototypeOf`). `instanceof` checks need the class, not just the name.
+- Never throw strings/objects; always `Error` (or subclass) so stack traces exist.
+- `cause` chaining for context preservation.
+- At process boundaries (HTTP handler, queue consumer): catch, log with context, map to status/response. Inside: let unexpected errors propagate; catching to rethrow unchanged is noise.
+
+### Async patterns in depth
+
+- Sequential vs parallel: `for…of` with await = sequential (sometimes intended: rate limits, ordering); `Promise.all(map)` = parallel unbounded; bounded concurrency via semaphore/`p-limit` for large fan-out.
+- Cancellation: `AbortController`/`AbortSignal` threaded through fetch and long operations; check `signal.aborted` in loops; `AbortSignal.timeout()` and `AbortSignal.any()` for composition.
+- Retry with backoff+jitter for transient failures, only on idempotent operations, with a cap and a deadline.
+- Race conditions: last-write-wins tokens for search-as-you-type (increment request id, ignore stale responses).
+- Async iterators/generators for streaming; `for await…of` with cleanup in `finally`.
+
+### Null/undefined discipline
+
+`strictNullChecks` always. Optional chaining `?.` and nullish coalescing `??` — but `??` vs `||` matters: `0 || 10` is 10, `0 ?? 10` is 0. Non-null assertion `!` is a claim; each one needs to be obviously true or replaced by a check. Prefer `T | undefined` returns over throwing for "not found" in lookup functions; document which convention a module uses.
+
+### Module boundaries and build
+
+- `exports` map in package.json for libraries; `types` condition first.
+- ESM vs CJS: know the project's module system; `.js` extensions in relative imports under Node ESM/`NodeNext` resolution; `verbatimModuleSyntax` forces `import type` correctness.
+- Path aliases mirrored in tsconfig + bundler + test runner (three places, all must agree).
+- Circular imports: symptoms are `undefined` at runtime for things that type-check. Fix by extracting shared types/constants to a leaf module or inverting the dependency; `import type` cycles are harmless (erased).
+- `skipLibCheck`: pragmatic for speed, but it hides real conflicts; try turning it off in CI periodically.
+
+### Dependencies and runtime validation
+
+Adding a dependency: check maintenance, size, types included vs `@types/*`, ESM/CJS compatibility. DefinitelyTyped packages can lag the runtime version — pin compatibly. For runtime validation choose one schema library per codebase (zod/valibot/arktype) and derive types from schemas at boundaries. Environment variables: parse once at startup into a typed config object, fail fast with a readable message listing all missing vars.
+
+### Performance notes
+
+Types are erased — type complexity costs compile time, not runtime. Runtime costs hide in: object shape churn (adding properties in different orders defeats hidden classes), megamorphic call sites, unnecessary allocations in hot loops, `structuredClone`/JSON round-trips for copying. Memoize pure expensive functions with bounded caches. Profile before optimizing; TypeScript-specific perf work is usually just JavaScript perf work.
+
+### Compiler speed
+
+`incremental: true`, project references for monorepos, `skipLibCheck` where acceptable, avoid giant union types and deep conditional recursion, use `interface` over intersection chains for object composition (interfaces are cached better). `tsc --extendedDiagnostics` shows where time goes; `--generateTrace` for pathological cases.
+
+### Tooling commands
 
 ```bash
-# Type-check the whole project
-npx tsc --noEmit
-
-# Watch mode for fast feedback
-npx tsc --noEmit --watch
-
-# Run tests (Vitest)
-npx vitest run
-
-# Lint with types-aware rules (typescript-eslint)
-npx eslint .
-
-# Formatting
-npx prettier --write .
+npx tsc --noEmit                 # type-check
+npx tsc --noEmit --watch         # watch
+npx vitest run                   # tests
+npx eslint . --ext .ts,.tsx      # type-aware lint (parserOptions.project)
+npx prettier --check .           # formatting
 ```
 
-### Recommended Linter Baseline
+Type-aware ESLint rules worth enabling: `no-floating-promises`, `no-misused-promises`, `await-thenable`, `no-unnecessary-type-assertion`, `restrict-template-expressions`, `switch-exhaustiveness-check`. They catch bug classes the compiler alone doesn't.
 
-The `typescript-eslint` recommended-type-checked ruleset is the practical default: it promotes `no-unsafe-assignment`, `no-unsafe-member-access`, `no-unsafe-argument`, and `no-unsafe-call` from style noise to compiler-like guarantees. Keep the type-aware config; if it is slow, that is a project-structure signal, not a reason to disable it.
+### Anti-pattern catalog
 
-## Anti-Patterns to Avoid
+`any` leaks · `as` casts to silence · enum where union fits · optional-everything interfaces · boolean flag parameters · throwing strings · floating promises · barrel-file cycles · types duplicated instead of derived · `Function`/`Object`/`{}` types · index signatures where a Record of known keys fits · generics used once · conditional-type cleverness nobody can maintain.
 
-- **`any` as a speed hack** — it converts the compiler's proof into a runtime guess. Reach for `unknown` + narrowing instead.
-- **`as` casts that lie** — a cast that bypasses a check you did not actually perform is where null-pointer and shape bugs are born. Validate, then cast, and keep the cast inside the module that validates.
-- **Deeply nested callbacks / promise chains** — prefer async/await; flat code is narrowable code.
-- **`enum` coercion bugs** — string-literal unions give you the same safety without runtime artifacts or reverse-mapping footguns.
-- **Giant god types** — a single interface that models several unrelated shapes should be a discriminated union or several interfaces.
-- **Optional-only option objects** — `allOptional` config types silently swallow typos at the call site; prefer required fields for the ones the function genuinely depends on.
-- **Silent catch** — `catch {}` or `catch (e) { /* nothing */ }` hides failures the caller assumed were handled.
-- **Mixing sync and async error paths** — an `async` function always surfaces throws as rejections, even before the first `await`. Only a non-`async` function returning a promise can throw synchronously (before returning it), forcing callers to handle two error shapes. Prefer `async` throughout so every failure is a rejection:
+## Worked examples and edge cases
 
-```typescript
-async function asyncFails(): Promise<never> {
-  throw new Error('becomes a rejection, never a sync throw')
-}
+### Example: state machine with discriminated union + exhaustiveness
 
-function lazyFails(): Promise<never> {
-  throw new Error('throws synchronously — needs try/catch AND .catch')
+```ts
+type Order =
+  | { state: "draft"; items: Item[] }
+  | { state: "paid"; items: Item[]; paymentId: string }
+  | { state: "shipped"; items: Item[]; paymentId: string; tracking: string }
+  | { state: "cancelled"; reason: string };
+
+function nextAction(order: Order): string {
+  switch (order.state) {
+    case "draft": return "Pay";
+    case "paid": return "Ship";
+    case "shipped": return `Track ${order.tracking}`;
+    case "cancelled": return "—";
+    default: { const _exhaustive: never = order; return _exhaustive; }
+  }
 }
 ```
 
-**Remember**: the type system is a proof tool, not a paperwork burden. When a type error resists a reasonable annotation, the design — not the compiler — is usually the thing to change. Prefer boring, explicit, well-scoped TypeScript over clever type engines.
+Adding a `refunded` state breaks compilation here and everywhere else handling orders — the compiler produces the work list. Transition functions take the narrow type (`pay(order: Extract<Order, {state:"draft"}>)`) so illegal transitions don't compile.
 
-## Related Skills
+### Example: boundary validation with schema-derived types
 
-- `nestjs-patterns` — NestJS architecture patterns for TypeScript backends (modules, controllers, providers, DTO validation)
-- `frontend-patterns` — React and Next.js component and state patterns
-- TypeScript rules (`rules/typescript/`, installed as `rules/ecc/typescript/`) — the "what" and "when" this skill implements as the "how"
-- `prisma-patterns` — database access patterns used in TypeScript applications
+```ts
+import { z } from "zod";
+const CreateUser = z.object({
+  email: z.string().email(),
+  age: z.number().int().min(0).max(150),
+  role: z.enum(["admin", "member"]).default("member"),
+});
+type CreateUserInput = z.infer<typeof CreateUser>;
+
+export function handler(raw: unknown): Result<User, string> {
+  const parsed = CreateUser.safeParse(raw);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
+  return { ok: true, value: createUser(parsed.data) };
+}
+```
+
+One definition, runtime + static. Schema evolution: add fields optional-first for backward compatibility; version external APIs explicitly.
+
+### Example: branded IDs end-to-end
+
+```ts
+type Brand<T, B> = T & { readonly __brand: B };
+type UserId = Brand<string, "UserId">;
+type OrderId = Brand<string, "OrderId">;
+declare function getOrder(id: OrderId): Promise<Order>;
+// getOrder(userId) // compile error — the bug class is gone
+```
+
+Brand at creation/parse boundaries only; serialization unwraps naturally (it's still a string at runtime).
+
+### Example: bounded concurrency + timeout + cancellation
+
+```ts
+async function fetchAll(urls: string[], signal: AbortSignal): Promise<Settled[]> {
+  const limit = pLimit(8);
+  return Promise.allSettled(urls.map(url => limit(() =>
+    fetch(url, { signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]) })
+      .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
+  )));
+}
+```
+
+Caller cancellation and per-request timeout compose; partial failures are data, not exceptions.
+
+### Generics: inference pitfalls
+
+Inference from multiple positions can widen unexpectedly (`<T>(a: T, b: T)` with different literals → union). `NoInfer<T>` pins inference to one position. Const type parameters (`<const T extends readonly string[]>`, TS 5.0+) preserve literal tuples without `as const` at call sites. Default type parameters must satisfy constraints. Overloads vs conditional return types: overloads read better for 2–3 shapes; conditionals scale but debug worse. Declaration merging surprises with interfaces in libraries — namespace your augmentations.
+
+### tsconfig decision table
+
+| Option | Recommendation | Why |
+|---|---|---|
+| `strict` | true | baseline safety |
+| `noUncheckedIndexedAccess` | true | honest array/record access |
+| `exactOptionalPropertyTypes` | true for new code | distinguishes missing vs undefined |
+| `noImplicitOverride` | true | refactor safety in class hierarchies |
+| `noFallthroughCasesInSwitch` | true | classic bug |
+| `verbatimModuleSyntax` | true | import type correctness, ESM honesty |
+| `erasableSyntaxOnly` | consider (newer TS) | Node type-stripping compatibility |
+| `skipLibCheck` | true for speed, audit periodically | hides lib conflicts |
+| `moduleResolution` | `bundler` for apps, `nodenext` for Node libs | match runtime |
+| `target`/`lib` | match runtime baseline | avoid polyfill surprises |
+
+### Monorepo and project references
+
+`composite: true` + `references` for buildable packages, `tsc -b` incremental builds, path aliases per package. Type-check time is a developer-experience metric; measure with `--extendedDiagnostics` when it regresses. Shared tsconfig bases (`@acme/tsconfig`) versioned like code.
+
+### Migration strategies
+
+JS→TS: allowJs, checkJs on leaf modules first, rename + type boundaries inward. Enabling strict flags: one flag per PR, fix fallout mechanically, no behavior changes mixed in. `any` burn-down: lint ratchet (no new any), type the public surfaces first. Library type upgrades: read changelog, expect inference changes to surface latent bugs — that's the value, budget time for it.
+
+### Testing types
+
+`expectTypeOf`/`tsd` for library APIs; negative tests (`@ts-expect-error` — which itself errors if the line stops erroring, keeping tests honest). Runtime tests still required: types don't validate data. Type-level tests in CI via `tsc --noEmit` including test files.
+
+### Anti-patterns (expanded)
+
+`as unknown as T` double casts · `// @ts-ignore` without issue link (prefer `@ts-expect-error` with reason) · enum + string union mixing · optional chaining hiding real null bugs (`a?.b?.c?.d` everywhere) · `Promise<any>` returns · catch `(e: any)` instead of `unknown` + narrowing · index signatures swallowing typos (`config.usrname` compiles) · Date objects in JSON-typed interfaces.
+
+### Decision tables
+
+**Type or interface?** Object contract that may extend/merge → interface. Union/intersection/tuple/mapped → type. Either works for plain objects; house consistency wins.
+
+**Enum, union, or const object?** String literal union default. Const object (`as const` + `typeof X[keyof typeof X]`) when runtime iteration/values needed. Enum only for interop with existing enum APIs.
+
+**Throw, Result, or null?** Expected domain failure caller must handle → Result. Not-found lookup → `T | undefined` (documented). Programmer error / invariant violation → throw. Infrastructure failure → throw with cause, handled at edge.
+
+**Class or functions+types?** Functions + plain data default. Class when identity/lifecycle/encapsulated mutable state is real (connections, editors). Avoid class-as-namespace and inheritance hierarchies for code reuse — composition + interfaces.
+
+### Edge cases
+
+- `exactOptionalPropertyTypes`: `{a?: string}` vs `{a: string | undefined}` differ; spreading optionals needs care.
+- JSON round-trip loses Date/Map/Set/undefined — types must model wire format, revive explicitly.
+- `Object.keys` returns `string[]`, not `keyof T[]` — cast deliberately or use typed helper.
+- Array `includes` on literal unions needs widening care.
+- `satisfies` + `as const` combo for config objects with literal preservation and shape checking.
+- Declaration files for untyped deps: minimal `declare module` with real signatures, not `any` blanket.
+
+### Worked example: options object + generics
+
+```ts
+interface PaginateOptions<T> {
+  items: readonly T[];
+  page: number;
+  pageSize?: number;
+  key?: (item: T) => string;
+}
+function paginate<T>({ items, page, pageSize = 20 }: PaginateOptions<T>) {
+  const start = (page - 1) * pageSize;
+  return { page, pageSize, total: items.length, data: items.slice(start, start + pageSize) };
+}
+```
+
+Caller-dependent return type, readonly input, defaults in destructuring, no positional booleans. Validate page/pageSize ranges at runtime if they come from users — types don't stop `page = -3` from JSON.
+
+### satisfies example
+
+```ts
+const routes = {
+  home: { path: "/", auth: false },
+  admin: { path: "/admin", auth: true },
+} satisfies Record<string, { path: string; auth: boolean }>;
+// routes.home.path is "/" literal; routes.nope is a compile error
+```
+
+### Decorators and metadata
+
+Stage-3 decorators (TS 5+) vs legacy `experimentalDecorators` (Nest/Angular-era): know which the codebase uses; they are not interchangeable. `emitDecoratorMetadata` + reflect-metadata for DI frameworks. Decorator order and typing (`ClassDecorator`, method decorator contexts) differ between proposals — check framework docs before writing custom decorators.
+
+### Declaration merging and augmentation
+
+Augmenting library types (Express Request, Vue RouteMeta, global Window) via `declare module` in a types file included by tsconfig. Augmentation is global — namespace carefully, document why, prefer wrapper types where augmentation would leak across the codebase.
+
+### Runtime performance patterns
+
+Avoid hidden-class churn in hot objects (consistent property order), megamorphic call sites, and allocation in loops; use typed arrays for numeric bulk data; structuredClone for deep copies over JSON round-trip (preserves Date/Map). Profile with node --prof / browser profiler before micro-optimizing; types don't change runtime cost, data structures do.

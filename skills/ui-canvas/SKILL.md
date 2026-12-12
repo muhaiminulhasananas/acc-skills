@@ -1,234 +1,138 @@
 ---
 name: ui-canvas
-description: Preview a UI component mockup in a local browser canvas where the human directly edits it (move, resize, edit text, delete, restyle), switches mobile/desktop/custom viewports, tests it, chats with you, and clicks Save and Finish. You then turn the exported edited markup into the production component. Use before committing or rebuilding a feature just to check a visual change.
-metadata:
-  origin: ECC
-version: "1.0.0"
+description: "Preview a UI component as an editable local mockup before building it for real: the human moves, resizes, retexts, and restyles elements in a browser canvas across mobile/desktop viewports, chats feedback, then clicks Save and Finish; you port the exported markup into the production component. Use to approve a visual change before committing to a rebuild."
 ---
 
 # UI Canvas
 
-Approve-before-you-build loop for user interface work: you write a quick,
-self-contained HTML mockup of the component, the human opens it in the
-browser and adjusts it by hand like a website builder, and **Save and
-Finish** hands you the exact result to wire into the real code. Nobody has to
-rebuild and rerun the whole app to check a padding change.
+Rebuilding a component to discover the spacing feels wrong is an expensive loop. This skill shortens it: mock the component as standalone HTML, let the human manipulate it directly, and only write production code once the look is approved.
 
-Any component qualifies: a card, a sidebar, a modal, a settings pane, a
-single button state, an animation, a page section. Any harness qualifies:
-the loop is a CLI that prints JSON.
+## When it fits
 
-Shares its server, state, and hooks with `plan-canvas` (inspired by
-[lavish-axi](https://github.com/kunchenguid/lavish-axi) by @kunchenguid).
-Editing conventions follow
-[VisBug](https://github.com/GoogleChromeLabs/ProjectVisBug) and
-[Onlook](https://github.com/onlook-dev/onlook): Enter/Shift+Enter walk the
-tree, Delete removes, an edit/interact mode switch.
+Visual questions — layout, hierarchy, color, copy placement, responsive behavior — where the human's eye is the spec. It does not fit behavior-heavy work (state machines, data fetching, animation timing); mock those in the real stack.
 
-## When to Use
+## Workflow
 
-- The user asks to redesign, restyle, or add a UI component and wants to see
-  it before you commit, rerun, or rebuild.
-- Feedback is visual ("make it tighter", "move that up", "lose the border")
-  and is faster done by hand than typed.
-- Mobile and desktop both matter and the user wants to check the component
-  at exact dimensions.
-- The user asks for `/ui-canvas`, a preview, a mockup, "show me first".
+1. **Write the mockup.** One self-contained HTML file (e.g. `.claude/previews/pricing-card.html`) with inline CSS. Use the project's real design tokens — read them from the codebase (`tokens.css`, theme file, Tailwind config) and reference the same values, so approval of the mockup means approval of something buildable. Use realistic content lengths: the longest plausible headline, real-ish prices, an empty state if one exists. Lorem ipsum hides overflow bugs.
+2. **Open and listen.** Serve/open the canvas and wait for structured feedback events rather than polling the human in chat. Feedback arrives as items: direct edits (element moved, text changed, style adjusted), chat messages anchored to a selector, viewport switches.
+3. **Respond in the mockup.** Apply chat feedback to the HTML file and let the human see the change in place. Each round stays in the cheap medium. If a request can't be represented in static HTML (hover physics, real data), say so and note it for the production pass instead of faking it.
+4. **Finish.** When the human clicks Save and Finish, read the exported edited markup. That export — not your memory of the conversation — is the spec. Port it into the real component: same structure, spacing, and tokens, expressed in the project's framework and conventions. Then show the production result (screenshot or dev server) for a final visual check against the approved mockup.
 
-Do NOT use for: plan or document review (`/plan-canvas`), running the real
-app, remote URLs, or components you cannot render as plain HTML/CSS/JS in one
-file. The canvas serves local files only.
+## What the human can do in the canvas
 
-## How It Works
+Drag elements, resize them, edit text inline, delete elements, adjust styles (color, spacing, typography), switch between mobile / desktop / custom viewport widths, and leave anchored comments. Design the mockup to survive this: semantic-ish structure and stable IDs/classes on major elements make edits and comments mappable back to components.
 
-Invoke the CLI as `ecc-ui-canvas` (bin from the `ecc-universal` package, on
-PATH after a global or plugin install; `node "$CLAUDE_PLUGIN_ROOT/scripts/ui-canvas.js"`
-also works). It runs the same detached loopback server as `plan-canvas`
-(`127.0.0.1:4517`), keyed by artifact path; there are no session ids.
+## Example
 
-### 1. Write the mockup
-
-Write one self-contained `.html` file (for example `.claude/previews/<name>.html`
-or next to the component): markup, a `<style>` block, and any `<script>` the
-component needs to behave (tabs, toggles, open/close, animation). Rules:
-
-- Use the project's real brand tokens, fonts, copy, and realistic data. Read
-  the existing CSS or theme file first; do not invent a palette.
-- Give meaningful elements an `id` or a distinctive class. The canvas records
-  every human edit against a CSS selector; stable names make the export map
-  cleanly back to your code.
-- Keep it faithful to production: same breakpoints, same `max-width`, same
-  states. The canvas renders at true CSS-pixel viewport sizes, so media
-  queries behave exactly as they would in the app.
-- Sibling assets (images, fonts) may sit next to the file and be referenced by
-  relative path; a `data:` URI or an inline SVG also works.
-- Inline only what the component needs. A mockup is a sketch, not the app.
-
-### 2. Open and listen
-
-```bash
-ecc-ui-canvas open .claude/previews/pricing-card.html --viewport desktop --title "Pricing card"
-ecc-ui-canvas await .claude/previews/pricing-card.html   # run in the background; leave it running
-```
-
-`--viewport` takes `mobile` (393×852), `desktop` (fills the window), `custom`,
-or exact `WxH` such as `1024x768`. Run `await` in the background if your
-harness time-limits foreground commands; re-run it if interrupted, queued
-feedback is never lost. While it runs, the canvas shows "<your harness>
-listening" so the human knows you are connected.
-
-### 3. Handle what comes back
-
-`await` prints JSON when the human acts. Items:
-
-```json
-{ "kind": "chat", "text": "change this to dark gray in the brand colors",
-  "anchor": { "selector": "#pricing-card", "tag": "article", "snippet": "Most popular Team plan…", "size": { "width": 720, "height": 388 } },
-  "pendingEdits": ["resized img.art to 220px wide, 220px tall (was 260×260)", "removed button.btn.secondary"] }
-```
-
-- `chat` is a request. `anchor` is the element the human had selected when
-  they sent it; `pendingEdits` summarizes hand edits they have made that are
-  **not yet in your file**. Make the requested change in the mockup file.
-  The preview reloads within a second and re-applies their pending edits on
-  top, so do **not** bake `pendingEdits` into the file yourself: they are
-  context, and doubling them up would misplace things. Answer in the canvas
-  and keep listening with one command:
-
-  ```bash
-  ecc-ui-canvas await <file> --reply "Background is now var(--gray-800) from the brand tokens."
-  ```
-
-  Speed matters here. Run `ecc-ui-canvas typing <file> --state thinking`
-  the moment you start, edit the file, then reply. Under two seconds from
-  request to repaint is the target for a one-property change.
-
-```json
-{ "id": "fb-123", "kind": "edits", "editCount": 3, "edits": [ { "kind": "resize", "selector": "img.art", "width": 220, "height": 220, "before": { "width": 260, "height": 260 } } ],
-  "viewport": { "preset": "mobile", "width": 393, "height": 852 },
-  "exportPath": "/abs/.claude/previews/pricing-card.apply-mf3k2x-9a1c.edited.html", "editsPath": "/abs/.claude/previews/pricing-card.apply-mf3k2x-9a1c.edits.json" }
-```
-
-- `edits` means the human clicked **Apply to file**: they want their hand
-  edits written into the mockup now. Replace the mockup file with the
-  contents of `exportPath` (it is the full DOM they are looking at, with
-  their inline-style changes), tidy it into real CSS if it is messy, keep it
-  self-contained, and reply. Each Apply writes its own
-  `<name>.apply-<batch>.*` pair, so a queued earlier batch keeps its own
-  snapshot. The canvas keeps showing submitted edits until it recognizes the
-  exact exported snapshot or you explicitly acknowledge the incorporated batch.
-  After incorporating a batch, acknowledge its feedback ID with
-  `ecc-ui-canvas await <file> --ack fb-123 --reply "Applied the requested changes."`.
-  Multiple IDs may be comma-separated. Do not acknowledge a queued batch while
-  answering an earlier chat. Exact copies of exported snapshots are recognized
-  automatically; an unrelated file save is not acknowledgment. If a submitted
-  batch no longer matches the file, resolve it before applying more changes.
-
-```json
-{ "kind": "finish", "editCount": 5, "edits": [ "…" ], "viewport": { "preset": "desktop", "width": 1412, "height": 806 },
-  "exportPath": "…/pricing-card.edited.html", "editsPath": "…/pricing-card.edits.json" }
-```
-
-- `finish` means the human clicked **Save and Finish**. The session is over
-  (`sessionEnded: true`). Read `exportPath`, diff it against your original
-  mockup, read `editsPath` for the intent behind each change, and reproduce
-  that exact look in the real component with full functionality: real
-  tokens, responsive rules, accessible markup, the project's framework.
-  Then commit per the repo's rules and report in chat. Do not reopen the
-  canvas.
-
-Edit kinds you will see in `edits`: `text` (before/after, plus `htmlAfter`
-when inline markup was kept), `resize` (border-box px), `move` (from/to
-parent selector and index), `nudge` (dx/dy px offsets the human applied by
-dragging with Alt or arrow keys; translate to margin or alignment, not
-`position: relative`), `remove`, and `style` (`property`, computed `before`,
-`after`; `after: null` means they deleted the property, so border → none,
-box-shadow → none, padding → 0). An edit flagged `stale: true` could not be
-re-applied after one of your reloads; ask about it rather than guessing.
-
-### 4. End
-
-`ecc-ui-canvas end <file>` closes a session you opened and no longer need.
-`{"status":"ended","endedBy":"user"}` means the human closed it without
-saving: stop polling and do not reopen unless asked (`open --reopen`).
-
-## What the Human Can Do
-
-Edit mode (default): click selects, with hover and selection outlines and a
-size badge; double-click edits text; corner and edge handles resize (images
-keep their ratio unless Shift is held); dragging reorders among siblings or
-into another container with an insertion marker; Alt-drag or arrow keys
-nudge (Shift for 10 px); Delete or Backspace removes; Enter steps into the
-first child, Shift+Enter to the parent, Tab between siblings; Cmd/Ctrl+Z and
-Shift+Cmd/Ctrl+Z undo and redo. The inspector shows the selected element's
-breadcrumb and grouped slider rows (size, fill, text, spacing, border,
-effects). Drag a slider, or double-click a value to type one (sanitized and
-clamped; arrow keys step). A color swatch opens hue, saturation, lightness,
-and alpha sliders; the hex field also takes rgb() or a color name; the x
-button clears a property.
-
-Interact mode (Cmd/Ctrl+I): clicks, hovers, and keyboard reach the component
-so they can try the tabs, toggles, and animations exactly as a user would.
-A pause button freezes animations and transitions for inspection.
-
-Viewport bar: desktop (fills the stage), mobile (iPhone-class 393×852 with a
-device frame), or exact width × height; a rotate button swaps the two. The
-preview scales down only when the stage is smaller than the chosen size,
-never the other way, so media queries are honest.
+"Make the pricing card friendlier, show me before you commit." → Write `pricing-card.html` using tokens from `src/styles/tokens.css`. Human drags the CTA above the feature list, softens the background, comments "dark gray from brand colors" anchored to the card. You update the mockup's background to `var(--gray-800)`. Human finishes with 5 edits; export saved. You port the final structure into `src/components/PricingCard.tsx`, run the app, and screenshot it beside the mockup for confirmation.
 
 ## Rules
 
-- One self-contained `.html` file per component. Markdown is not accepted;
-  use `plan-canvas` for documents.
-- Edit the artifact file to revise. The canvas live-reloads on save and
-  restores the human's pending edits, selection, and scroll. Never re-run
-  `open` to refresh.
-- Never apply `pendingEdits` from a `chat` item into the file. Apply edits
-  only from an `edits` or `finish` payload, from `exportPath`.
-- Reply in the canvas (`await --reply`), not only in the terminal, while the
-  session is open.
-- The exported `.edited.html` and `.edits.json` files (including the
-  per-Apply `.apply-<batch>.*` pairs) are review artifacts, not production
-  code. Do not commit them unless the repo keeps previews; delete the
-  `.apply-*` pairs once the mockup is updated.
-- The server is loopback-only, idles out after 30 minutes
-  (`ECC_PLAN_CANVAS_IDLE_MS`), and keeps state in `~/.claude/plan-canvas/`
-  (`ECC_PLAN_CANVAS_STATE_DIR`). `ECC_CANVAS_AGENT` overrides the detected
-  harness name shown in the browser.
+- The mockup is throwaway; the export is the contract. Don't commit preview files unless the project keeps them deliberately.
+- Never silently "improve" the approved design during porting. If production constraints force a deviation (a token doesn't exist, the framework can't do that layout), surface it and get a decision.
+- Check every viewport the human checked, plus one they didn't (usually the awkward in-between width).
+- Accessibility survives the port: the mockup's div-soup becomes real buttons, labels, and heading order in production, with contrast checked against the approved colors.
 
-## Examples
+## Verification gate
 
-**Redesign with preview before commit**
+- Production component visually matches the exported mockup at mobile and desktop widths (side-by-side screenshots).
+- Design tokens used, no hard-coded one-off values that duplicate existing tokens.
+- Interactive states the mockup couldn't show (hover, focus, disabled, loading) are implemented and noted.
+- Preview artifacts cleaned up or intentionally kept, per project convention.
 
-```bash
-# user: "Make the pricing card friendlier, then show me before you commit."
-# → write .claude/previews/pricing-card.html using tokens from src/styles/tokens.css
-ecc-ui-canvas open .claude/previews/pricing-card.html --title "Pricing card"
-ecc-ui-canvas await .claude/previews/pricing-card.html
-# → {"status":"feedback","items":[{"kind":"chat","text":"change this to dark gray in the brand colors","anchor":{"selector":"#pricing-card",…},"pendingEdits":[…]}]}
-ecc-ui-canvas typing .claude/previews/pricing-card.html --state thinking
-# → edit the file: background: var(--gray-800)
-ecc-ui-canvas await .claude/previews/pricing-card.html --reply "Card background is now --gray-800."
-# → {"status":"feedback","sessionEnded":true,"items":[{"kind":"finish","editCount":5,"exportPath":"…/pricing-card.edited.html",…}]}
-# → read the export, port the look into src/components/PricingCard.tsx, commit
+## Pitfalls
+
+- Mocking with idealized content, then production data breaks the approved layout.
+- Approving colors in the mockup that fail contrast in the real theme (dark mode especially) — preview both themes if the product has them.
+- Treating chat feedback as applied when it never made it into the file; the export is the only truth at the end.
+- Spending canvas rounds on pixel trivia while a structural question (what's on the card at all) remains undecided. Settle structure first.
+
+## Deep reference
+
+### Writing a mockup that converts cleanly
+
+Structure the HTML the way the production component will be structured: same nesting, same semantic landmarks (header/main/section/button), class names echoing component parts (`pricing-card__cta` or utility classes mirroring the project's system). When the export comes back, porting becomes translation, not reinterpretation. Inline the project's design tokens as CSS custom properties copied from source (colors, spacing scale, radii, font stacks, shadows) and reference them everywhere — a mockup built on ad-hoc hex values approves a design the token system can't reproduce.
+
+```html
+<style>
+  :root { --gray-800:#1f2937; --brand:#e11d48; --radius:16px; --space-4:16px; }
+  .pricing-card { background: var(--gray-800); border-radius: var(--radius); padding: var(--space-4); }
+</style>
+<section class="pricing-card" id="pricing-card"> … </section>
 ```
 
-**Mobile check of an existing component**
+Content realism rules: longest plausible strings (German-length labels, two-line headlines), real number formats, one item and many items variants if lists are involved, empty state if the component has one, avatar/image placeholders at true aspect ratios. Include every state that affects layout: default, hover (as a static variant or `:hover` CSS), disabled, loading skeleton, error. States discovered during production porting are rework.
 
-```bash
-ecc-ui-canvas open .claude/previews/sidebar.html --viewport mobile
-ecc-ui-canvas await .claude/previews/sidebar.html
-```
+### Viewport matrix
 
-## Anti-Patterns
+Preview at minimum: small phone (360×740), large phone (430×932), tablet (768×1024), laptop (1280×800), desktop (1440×900) — narrowed to the product's actual audience analytics where known. Custom widths for the awkward breakpoint-adjacent sizes (one pixel above/below each media query). The human switching viewports in the canvas is exercising responsive behavior; make sure the mockup's CSS actually responds (fluid units, media queries matching production breakpoints) rather than being a fixed-width poster that merely gets clipped.
 
-- Opening the real app's URL. The canvas serves one local file; mock the
-  component instead.
-- Building the mockup with a framework build step. Plain HTML renders in
-  milliseconds and reloads in under a second; that is the point.
-- Re-applying `pendingEdits` yourself, then watching the canvas apply them
-  again.
-- Polling with `--timeout-ms` in a loop; leave the plain `await` running.
-- Letting a `chat` request sit. The human is watching the preview; signal
-  `typing --state thinking` and move.
-- Committing `*.edited.html` or `*.edits.json`.
+### Feedback event handling
+
+Feedback arrives as structured items; handle each kind explicitly:
+
+| Kind | Meaning | Your move |
+|---|---|---|
+| edit | human moved/resized/retexted/restyled an element | acknowledge; the export will carry it — don't re-apply manually |
+| chat (anchored) | comment tied to a selector | apply to mockup file, show result, confirm in one line |
+| chat (global) | overall direction | apply or clarify if ambiguous |
+| viewport | switched preview size | note which sizes were reviewed (verification input) |
+| finish | Save and Finish clicked, export path given | read export, port to production |
+
+Anchors matter: a comment anchored to `#pricing-card .cta` is about that button, not the card. When applying chat feedback, change the mockup file (not just your mental model) so the human sees it and the export includes it. Batch multiple chat items into one mockup update + one confirmation, rather than a round-trip per item.
+
+### The export as spec
+
+On finish, read the exported edited markup fully before writing production code. Diff it against your original mockup to enumerate exactly what the human changed — that diff is the design decision list. Port each change; if a change can't be reproduced in production (token missing, framework constraint, accessibility conflict), list it as a deviation needing a decision instead of silently approximating. Keep the export file until production is verified, then clean up per project convention.
+
+### Porting checklist
+
+Structure/semantics preserved (headings order, button vs link, list markup) · tokens used, no duplicated hard-coded values · spacing/type scale from system · responsive behavior at all reviewed viewports + breakpoint-adjacent widths · interactive states implemented (hover/focus-visible/active/disabled/loading/error) · keyboard operability and focus order · contrast checked in both themes · motion respects `prefers-reduced-motion` · real data lengths tested (long names, empty lists, huge numbers) · i18n: no fixed-width text containers, RTL check if supported.
+
+### Worked example, second scenario
+
+"Dashboard header feels cramped; explore alternatives." Mock three header variants in one canvas file as separate sections (compact single-row, two-row with search below, sidebar-collapsed). Human deletes variant 2, moves the avatar menu in variant 3, comments "search must stay visible on mobile" anchored to variant 1's search. You update variant 1, human finishes with variant 1 + the avatar change. Port that combination; note variant exploration in the summary so the decision is recorded. Showing variants in-canvas beats describing them in chat — the human edits the winner instead of picking from prose.
+
+### When not to use the canvas
+
+Behavior-first work (complex forms, data grids with real interactions, animation choreography, drag-and-drop logic), design-system token changes (affect everything; review in the system itself), and tiny text tweaks (just make them). Also skip when the human can't open a local browser session — fall back to screenshots + annotated feedback, and say that's the fallback.
+
+### Anti-patterns (expanded)
+
+Lorem-ipsum content hiding overflow · mockup in different fonts than production (metrics differ, layout shifts) · approving in light theme only · pixel-perfect mockup with absolute positioning that production flow layout can't match · treating chat agreement as applied change · porting from memory instead of the export · endless canvas rounds on trivia while structure undecided · committing preview files into the app bundle path.
+
+## Decision tables
+
+### Canvas vs alternatives
+
+| Situation | Tool |
+|---|---|
+| Visual layout/hierarchy/copy placement | UI canvas |
+| Behavior, state, data flow | Real stack prototype |
+| Design-system token change | System docs/storybook review |
+| One-line text/color tweak | Just edit + screenshot |
+| Animation/motion feel | Real stack (canvas can't judge timing) |
+| Human unavailable for live session | Screenshots + annotated async feedback |
+
+### Feedback triage
+
+| Feedback type | Action |
+|---|---|
+| Direct edit in canvas | Carried by export; verify at port |
+| Anchored comment, clear | Apply to mockup, confirm |
+| Anchored comment, ambiguous | Ask one clarifying question with options |
+| Global direction change | Update mockup structure, re-preview |
+| Request canvas can't represent | Note for production pass, tell human |
+| Contradicts earlier approved edit | Surface conflict, human decides |
+
+### Accessibility in the mockup
+
+Semantic elements from the start (button not div-onclick), labels tied to inputs, heading order sane, focus styles visible in mockup CSS, color pairs checked for contrast before human approval — approving an inaccessible palette in canvas guarantees rework at port. Alt text placeholders note intended image meaning.
+
+### Performance of the mockup
+
+Mockup should load instantly: inline CSS, placeholder images sized correctly, no webfont downloads beyond project fonts. A slow canvas breaks the feedback loop's rhythm. Large lists: render representative subset with note, not 500 rows.
+
+### Recording decisions
+
+Canvas exploration produces decisions (variant chosen, alternatives rejected, reasons). Summarize them in the PR/commit description so future readers know the design was explored, not arbitrary. Export file retained until production verified, then cleaned.

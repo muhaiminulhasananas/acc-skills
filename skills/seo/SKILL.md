@@ -1,155 +1,108 @@
 ---
 name: seo
-description: Audit, plan, and implement SEO improvements across technical SEO, on-page optimization, structured data, Core Web Vitals, and content strategy. Use when the user wants better search visibility, SEO remediation, schema markup, sitemap/robots work, or keyword mapping.
-metadata:
-  origin: ECC
+description: Audit and improve search visibility through technical SEO, intent-mapped content, truthful structured data, internal linking, and Core Web Vitals work, with page-specific fixes and measurement. Use for crawl or indexation problems, ranking drops, schema markup, sitemap and robots changes, or planning keyword-to-URL mapping.
 ---
 
 # SEO
 
-Improve search visibility through technical correctness, performance, and content relevance, not gimmicks.
+Search engines reward pages that are crawlable, fast, and unambiguously the
+best answer to one query intent. Work in that order: a brilliant page that is
+blocked, duplicated, or slow will not rank, and no schema trick compensates.
 
-## When to Use
+## Workflow
 
-Use this skill when:
-- auditing crawlability, indexability, canonicals, or redirects
-- improving title tags, meta descriptions, and heading structure
-- adding or validating structured data
-- improving Core Web Vitals
-- doing keyword research and mapping keywords to URLs
-- planning internal linking or sitemap / robots changes
+### 1. Diagnose before prescribing
 
-## How It Works
+Establish the baseline from evidence, not vibes: Search Console coverage and
+queries, analytics landing pages, a crawl of the real site (or the built
+output), and the rendered HTML a crawler sees. Classify the problem first —
+not crawled, crawled not indexed, indexed not ranking, ranking not clicked,
+or clicked not converting. Each has a different fix; "more keywords" answers
+none of them directly.
 
-### Principles
+### 2. Technical foundations
 
-1. Fix technical blockers before content optimization.
-2. One page should have one clear primary search intent.
-3. Prefer long-term quality signals over manipulative patterns.
-4. Mobile-first assumptions matter because indexing is mobile-first.
-5. Recommendations should be page-specific and implementable.
+- **Crawlability:** `robots.txt` blocks only genuinely low-value surfaces
+  (admin, faceted duplicates, internal search); important pages sit within a
+  few clicks of the homepage; no redirect chains over two hops; server errors
+  and soft-404s hunted down.
+- **Indexability:** one canonical URL per piece of content, self-referencing
+  and consistent with sitemap and internal links; `noindex` only where
+  intended; parameter, print, and AMP-style variants canonicalized or blocked;
+  hreflang pairs reciprocal and pointing at indexable URLs.
+- **Sitemaps:** list only canonical, indexable, 200-status URLs; split large
+  sitemaps; keep `lastmod` honest (real change dates, not build time).
+- **Rendering:** critical content and links present in server-rendered HTML;
+  client-only rendering is a risk to verify, not assume away. Mobile layout
+  is the indexed layout — content hidden on mobile is effectively absent.
 
-### Technical SEO checklist
+### 3. Performance (Core Web Vitals)
 
-#### Crawlability
+Targets at the 75th percentile of real users: LCP under 2.5s, INP under
+200ms, CLS under 0.1. Usual wins: preload the hero image/font, size images
+responsively and reserve their space, defer non-critical JS, cut third-party
+scripts that block interaction, and cache HTML/assets sanely. Measure with
+field data where available; a lab score alone can mislead in both directions.
 
-- `robots.txt` should allow important pages and block low-value surfaces
-- no important page should be unintentionally `noindex`
-- important pages should be reachable within a shallow click depth
-- avoid redirect chains longer than two hops
-- canonical tags should be self-consistent and non-looping
+### 4. Intent mapping and on-page work
 
-#### Indexability
+- One primary intent per URL. Map queries to pages in a table; where two
+  pages chase the same intent (cannibalization), merge, differentiate, or
+  canonicalize — do not publish a third.
+- Titles: unique per page, primary topic early, roughly 50–60 characters,
+  written for the click as much as the crawl. Meta descriptions: unique,
+  honest, ~120–160 characters, containing the reason to choose this result.
+- One clear `H1`; heading hierarchy mirrors the content's actual structure.
+  Body copy answers the query completely before it sells; thin or near-
+  duplicate pages get consolidated or genuinely differentiated.
+- Internal links: descriptive anchors from strong, relevant pages to the
+  pages you want to rank; orphan pages get links or get removed. External
+  links go to sources you would defend.
 
-- preferred URL format should be consistent
-- multilingual pages need correct hreflang if used
-- sitemaps should reflect the intended public surface
-- no duplicate URLs should compete without canonical control
+### 5. Structured data — truthful or not at all
 
-#### Performance
+Add schema that matches visible content: `Organization`/`LocalBusiness` on
+the homepage, `Article` on editorial pages, `Product` + `Offer` where price
+and availability are real and current, `BreadcrumbList` for hierarchy,
+`FAQPage` only for genuine on-page Q&A. Validate with the search engine's
+rich-results test. Markup describing content that is not on the page is a
+spam signal, not a shortcut.
 
-- LCP < 2.5s
-- INP < 200ms
-- CLS < 0.1
-- common fixes: preload hero assets, reduce render-blocking work, reserve layout space, trim heavy JS
-
-#### Structured data
-
-- homepage: organization or business schema where appropriate
-- editorial pages: `Article` / `BlogPosting`
-- product pages: `Product` and `Offer`
-- interior pages: `BreadcrumbList`
-- Q&A sections: `FAQPage` only when the content truly matches
-
-### On-page rules
-
-#### Title tags
-
-- aim for roughly 50-60 characters
-- put the primary keyword or concept near the front
-- make the title legible to humans, not stuffed for bots
-
-#### Meta descriptions
-
-- aim for roughly 120-160 characters
-- describe the page honestly
-- include the main topic naturally
-
-#### Heading structure
-
-- one clear `H1`
-- `H2` and `H3` should reflect actual content hierarchy
-- do not skip structure just for visual styling
-
-### Keyword mapping
-
-1. define the search intent
-2. gather realistic keyword variants
-3. prioritize by intent match, likely value, and competition
-4. map one primary keyword/theme to one URL
-5. detect and avoid cannibalization
-
-### Internal linking
-
-- link from strong pages to pages you want to rank
-- use descriptive anchor text
-- avoid generic anchors when a more specific one is possible
-- backfill links from new pages to relevant existing ones
-
-## Examples
-
-### Title formula
+## Example audit output
 
 ```text
-Primary Topic - Specific Modifier | Brand
+[HIGH] 1,240 product URLs canonicalize to the category page
+Evidence: crawl shows rel=canonical to /category/shoes on every product;
+Search Console reports them as "Alternate page with proper canonical tag".
+Fix: self-referencing canonical per product; keep category canonical only on
+filtered variants. Re-crawl and watch coverage for two weeks.
+[MEDIUM] /guides/* LCP 3.8s (field, p75) — hero image unpreloaded, 1.9MB.
+Fix: responsive sizes, preload the LCP image, compress to modern format.
 ```
 
-### Meta description formula
+Every recommendation names the page or template, the evidence, the fix, and
+how success will be observed.
 
-```text
-Action + topic + value proposition + one supporting detail
-```
+## Pitfalls
 
-### JSON-LD example
+- Changing titles, URLs, and internal links simultaneously, then being unable
+  to attribute the movement. Stage changes; log dates.
+- Migrating URLs without a one-to-one redirect map and internal-link update.
+- Keyword stuffing, doorway pages, bought links, and generated thin content —
+  short-term gains with manual-action risk.
+- Treating a ranking dip as an SEO problem when the cause is tracking,
+  seasonality, or a site outage. Check the boring explanations first.
+- Reporting positions without traffic, clicks, or conversions alongside.
 
-```json
-{
-  "@context": "https://schema.org",
-  "@type": "Article",
-  "headline": "Page Title Here",
-  "author": {
-    "@type": "Person",
-    "name": "Author Name"
-  },
-  "publisher": {
-    "@type": "Organization",
-    "name": "Brand Name"
-  }
-}
-```
+## Verification gate
 
-### Audit output shape
+- [ ] Problem classified (crawl / index / rank / click / convert) with evidence
+- [ ] Canonicals, robots, sitemaps, and redirects consistent and re-crawled
+- [ ] CWV measured on field data; fixes tied to the failing metric
+- [ ] Intent map has one owner URL per query; cannibalization resolved
+- [ ] Schema matches visible content and passes validation
+- [ ] Change log started, with a review date and the metric that decides success
 
-```text
-[HIGH] Duplicate title tags on product pages
-Location: src/routes/products/[slug].tsx
-Issue: Dynamic titles collapse to the same default string, which weakens relevance and creates duplicate signals.
-Fix: Generate a unique title per product using the product name and primary category.
-```
+## Reference
 
-## Anti-Patterns
-
-| Anti-pattern | Fix |
-| --- | --- |
-| keyword stuffing | write for users first |
-| thin near-duplicate pages | consolidate or differentiate them |
-| schema for content that is not actually present | match schema to reality |
-| content advice without checking the actual page | read the real page first |
-| generic “improve SEO” outputs | tie every recommendation to a page or asset |
-
-## Related Skills
-
-- `seo-specialist`
-- `frontend-patterns`
-- `brand-voice`
-- `market-research`
+Detailed material: `references/audit-playbook.md` — read it when implementing or reviewing in depth.

@@ -1,167 +1,40 @@
 ---
 name: scientific-pkg-gget
-description: gget CLI and Python workflow for quick genomic database queries, sequence lookup, BLAST-style searches, enrichment checks, and reproducible bioinformatics evidence logs. Use when a task needs quick bioinformatics lookup across genomic reference databases with the gget CLI or Python package.
-metadata:
-  origin: community
+description: Use the gget CLI/Python package for quick genomic lookups — gene and transcript information, sequences, BLAST-style searches, enrichment checks, and reference-database queries — with reproducible evidence logs. Use for fast bioinformatics lookups across genomic databases without writing bespoke API clients.
 ---
 
-# gget
+# gget: Genomic Lookups
 
-Use this skill when a task needs quick bioinformatics lookup across genomic
-reference databases with the `gget` CLI or Python package.
+## What it is for
+gget wraps many genomic reference databases behind one CLI and Python API, so common lookups (gene info, sequences, homologs, enrichment) take one command instead of a new API client each time. Documentation: `https://pachterlab.github.io/gget/` — check it for current module names and options; databases and flags evolve.
 
-## When to Use
+## Setup
+Install in an isolated environment (`pip install gget` in a venv/conda env), record the version (`gget --version` or package metadata) in your log, and confirm network access to the upstream databases. Pin the version for any analysis others must reproduce.
 
-- Finding Ensembl IDs, gene metadata, transcript details, or sequences.
-- Running quick BLAST or BLAT lookups without building a full local pipeline.
-- Fetching reference genome links and annotations from Ensembl.
-- Querying protein structure, pathway, cancer, expression, or disease-association
-  modules through a single interface.
-- Creating a reproducible first-pass evidence log before moving to heavier
-  tools such as Biopython, Snakemake, Nextflow, BLAST+, or database-specific
-  clients.
+## Workflow
+1. **Identify the entity precisely.** Gene symbol vs Ensembl/Entrez id vs transcript id; species matters — the same symbol exists in human and mouse. Resolve ambiguity first (search module) before fetching sequences.
+2. **Query with the narrowest module** for the job: info/search for metadata, sequence retrieval for FASTA, BLAST-style search for similarity, enrichment for gene-list over-representation, homolog/ortholog lookup for cross-species work. Run `gget <module> --help` rather than guessing flags.
+3. **Save raw output** (JSON/FASTA/CSV) beside your analysis; parse from the saved file so re-runs do not depend on live databases changing under you.
+4. **Sanity-check results:** species, assembly/genome build, strand, sequence length, and id type all match expectations before downstream use.
 
-Use a dedicated workflow instead of `gget` when the task requires regulated
-clinical interpretation, high-throughput production pipelines, or fine-grained
-control over database versions and local indexes.
+## Python use
+The same modules are importable for notebooks/pipelines; prefer the Python API inside analysis code (typed returns, no shell parsing) and the CLI for one-off checks. Either way, log the exact call.
 
-## Installation
+## Reproducibility log
+Per lookup: date, gget version, module + arguments (or Python call), upstream database if selectable, genome build/species, output file, and result count/ids. Enrichment results additionally need the background gene set and multiple-testing correction used — without them the p-values are uninterpretable.
 
-Use a clean Python environment.
+## Pitfalls
+- Wrong species or assembly silently producing plausible-looking sequences.
+- Gene-symbol collisions and outdated aliases; resolve to stable ids.
+- Treating enrichment hits as proof of mechanism; they are hypotheses with FDR attached.
+- Unpinned versions and live re-queries making results irreproducible months later.
+- Bulk querying upstream databases impolitely; batch and cache.
 
-```bash
-python -m venv .venv
-. .venv/bin/activate
-python -m pip install --upgrade pip
-python -m pip install --upgrade gget
-gget --help
-```
+## Verification gate
+- Ids resolve and species/build verified on the returned records.
+- Raw outputs saved; log suffices to re-run the lookup.
+- Enrichment claims state background set, correction, and effect size, not p-values alone.
 
-If `uv` is available:
+## Deep reference
 
-```bash
-uv venv
-. .venv/bin/activate
-uv pip install gget
-```
-
-Before relying on an older environment, upgrade `gget` and re-check the module
-docs. The upstream databases queried by `gget` change over time.
-
-## Basic Patterns
-
-CLI shape:
-
-```bash
-gget <module> [arguments] [options]
-```
-
-Python shape:
-
-```python
-import gget
-
-result = gget.search(["BRCA1"], species="human")
-print(result)
-```
-
-Common workflow:
-
-1. Identify the species, assembly, gene ID type, and database needed.
-2. Check the current module documentation for arguments.
-3. Run a small query first.
-4. Save output with an explicit filename and date.
-5. Record module name, version, arguments, and database assumptions.
-
-## Common Modules
-
-Use current upstream docs for exact arguments. These modules are common first
-choices:
-
-- `gget search`: find Ensembl IDs from search terms.
-- `gget info`: retrieve metadata for Ensembl, UniProt, or related IDs.
-- `gget seq`: fetch nucleotide or amino-acid sequences.
-- `gget ref`: retrieve reference genome download links.
-- `gget blast`: run a quick BLAST query.
-- `gget blat`: locate a sequence against supported genome assemblies.
-- `gget muscle`: run multiple sequence alignment.
-- `gget diamond`: run local sequence alignment against reference sequences.
-- `gget alphafold` and `gget pdb`: inspect protein-structure references.
-- `gget enrichr`, `gget opentargets`, `gget archs4`, `gget bgee`, `gget cbio`,
-  and `gget cosmic`: explore enrichment, target, expression, cancer, and disease
-  association data.
-
-Do not assume every module supports every Python version or dependency set.
-Some optional scientific dependencies have narrower version support than the
-core package.
-
-## Quick Examples
-
-Find genes:
-
-```bash
-gget search -s human brca1 dna repair -o brca1-search.json
-```
-
-Fetch gene metadata:
-
-```bash
-gget info ENSG00000012048 -o brca1-info.json
-```
-
-Fetch a sequence:
-
-```bash
-gget seq ENSG00000012048 -o brca1-seq.fa
-```
-
-Run a small BLAST query:
-
-```bash
-gget blast "MEEPQSDPSVEPPLSQETFSDLWKLLPEN" -l 10 -o blast-results.json
-```
-
-Python example:
-
-```python
-import gget
-
-genes = gget.search(["BRCA1", "DNA repair"], species="human")
-info = gget.info(["ENSG00000012048"])
-sequence = gget.seq("ENSG00000012048")
-```
-
-## Reproducibility Log
-
-For scientific outputs, include enough metadata to replay the query.
-
-```markdown
-| Date | gget version | Module | Query | Species/assembly | Output | Notes |
-| --- | --- | --- | --- | --- | --- | --- |
-| 2026-05-11 | `gget --version` | search | `BRCA1 DNA repair` | human | `brca1-search.json` | Docs checked before run |
-```
-
-Also record:
-
-- Python version and environment manager.
-- Any optional dependency installed through `gget setup`.
-- Database-specific identifiers returned by the query.
-- Whether output is JSON, CSV, FASTA, or a DataFrame export.
-- Any failures that were resolved by upgrading `gget`.
-
-## Review Checklist
-
-- Did you upgrade or verify the installed `gget` version?
-- Did you check the current upstream module docs before using arguments?
-- Is the species or assembly explicit?
-- Are identifiers preserved exactly, including Ensembl/UniProt prefixes?
-- Is the result labeled as database output rather than clinical interpretation?
-- Is the query reproducible from the saved command or Python snippet?
-- Are optional dependencies installed in an isolated environment?
-
-## References
-
-- [gget documentation](https://pachterlab.github.io/gget/)
-- [gget updates](https://pachterlab.github.io/gget/en/updates.html)
-- [gget GitHub repository](https://github.com/pachterlab/gget)
-- [gget Bioinformatics paper](https://doi.org/10.1093/bioinformatics/btac836)
+See `references/deep-reference.md` for worked examples, decision tables, edge cases, and verification procedures that expand this skill.

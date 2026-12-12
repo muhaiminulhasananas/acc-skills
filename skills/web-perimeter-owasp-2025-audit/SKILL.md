@@ -1,259 +1,176 @@
 ---
 name: web-perimeter-owasp-2025-audit
-description: Passive, non-destructive web perimeter security auditing mapped to OWASP Top 10:2025 surface leads, CDN Unkeyed Header Web Cache Poisoning (X-Forwarded-Host), supply chain manifest exposure, git object dumping prevention (/.git/HEAD), cryptographic headers, and AI crawler boundary governance (llms.txt, robots.txt). Use when auditing production domains, configuring Cloudflare/Vercel/Nginx edge security, or preparing pre-launch perimeter checks.
-metadata:
-  origin: ECC
+description: "Passive, non-destructive audit of a web perimeter you own or are authorized to test, mapped to OWASP Top 10:2025 surface leads: exposed artifacts (.git, manifests), cache-poisoning header handling, security headers, cookie flags, CORS, crawler boundaries (robots.txt/llms.txt), and error disclosure. Use for pre-launch checks and edge/CDN configuration review."
 ---
 
-# Web Perimeter Security Audit (OWASP Top 10:2025 Surface Leads)
+# Web Perimeter Audit (OWASP Top 10:2025 Leads)
 
-Conduct non-destructive, deterministic perimeter security audits against web applications, APIs, and CDN edges. Map observable edge findings to relevant **OWASP Top 10:2025** categories as **perimeter leads**, and verify fixes with reproducible checks before shipping to production.
+A perimeter audit checks what the internet can see and infer about your application without logging in or attacking it. It produces *leads* — surface observations mapped to OWASP categories — not proof of exploitable vulnerabilities. Application-layer issues (authz logic, injection, business rules) need authenticated testing beyond this scope, and the report must say so.
 
-## Scope & Unverified Application-Layer Areas
+## Authorization and safety contract
 
-External HTTP response headers, CDN cache behavior, crawler policies, and disclosure files only inspect the **publicly observable edge perimeter**. Passing this checklist does **not** establish full OWASP Top 10:2025 compliance. Always report the following application-layer areas as **unverified by perimeter probing** unless backed by separate code review and authenticated testing:
+- **Authorized targets only.** Audit domains the user owns or has explicit written permission to test. If ownership/authorization is unclear, stop and ask — "it's a public website" is not authorization for anything beyond viewing it normally.
+- **Passive and non-destructive.** Ordinary GET/HEAD requests to public paths, reading response headers, and reviewing the user's own edge configuration (Cloudflare/Vercel/Nginx/Next.js). No credential guessing, no payload injection, no fuzzing, no load, no bypass attempts. Checking whether `/.git/HEAD` is publicly served is a GET; downloading and reconstructing the repo from it is beyond this audit — report the exposure, don't exploit it.
+- **Rate and footprint:** a handful of requests, identifiable user-agent where practical, no evasion techniques.
+- **External tools** (scanners, third-party header checkers) only with explicit user approval, since they disclose the target domain to a third party and may probe more aggressively than this contract allows.
 
-- **Authorization & Object-Level Access Control (A01:2025):** BOLA/IDOR, tenant isolation, and privilege escalation require authenticated multi-role integration tests ([OWASP Authorization Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html)).
-- **Authentication & Session Lifecycle (A07:2025):** MFA enforcement, credential stuffing defenses, token rotation, and server-side session revocation cannot be proven from `Set-Cookie` flags alone ([OWASP Authentication Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html)).
-- **Injection & Business Logic Processing (A05 / A06:2025):** SQL/NoSQL/command injection, SSRF, and race conditions require source analysis (SAST) and targeted DAST ([OWASP Injection Prevention Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Injection_Prevention_Cheat_Sheet.html)).
-- **Internal Security Logging & Alerting (A09:2025):** Audit trail completeness, tamper resistance, and SIEM alerting must be verified inside the telemetry pipeline ([OWASP Logging Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html)).
+## Audit areas
 
-## Important Safety Contract
+### 1. Exposed artifacts, CORS, cache isolation (A01/A02 leads)
 
-- Never send destructive payloads, brute-force traffic, or unisolated cache-poisoning probes against shared production cache keys.
-- Before sending any `X-Forwarded-Host` or `X-Forwarded-Scheme` probe against a live target, first prove query-key isolation using fresh, validated hexadecimal cache-busters (`set -euo pipefail`, `CB_A=$(openssl rand -hex 8)` and `CB_B=$(openssl rand -hex 8)`):
-  1. Fail closed before sending any request if `CB_A` or `CB_B` is empty, equal, or does not match `^[0-9a-f]{16}$`.
-  2. Send a clean request with `?__cb=${CB_A}` (`--connect-timeout 3 --max-time 5`), repeat the identical `?__cb=${CB_A}` request at most twice (max 3 requests total, `--max-time 5` each) to confirm a cache `HIT`, and then send a single clean request with `?__cb=${CB_B}` (`--max-time 5`) and verify it produces a cache `MISS`.
-  3. If `HIT` followed by `MISS` is not confirmed within those bounded attempts, abort the live probe and run it only against an isolated staging environment.
-- Use a private `mktemp -d` working directory with `trap` cleanup for all captured headers and bodies; never write to predictable shared `/tmp` filenames.
-- Verify real HTTP responses rather than relying on framework defaults; reverse proxies and CDNs frequently strip or override upstream headers.
-- Treat `403 Forbidden` on directory roots (such as `/.git/`) as insufficient unless direct object paths (`/.git/HEAD`, `/.git/config`) also return `404`/`403`.
-- Keep all checks local by default (`curl` / standard system tools). Only invoke external CLIs or remote scorecard APIs when the user explicitly opts in and approves sharing the target hostname.
+- Publicly reachable sensitive paths: `/.git/HEAD`, `/.env`, backup files, `package.json`/lockfiles, source maps in production, directory listings. Any 200 on these is a finding; the fix is denial at the edge/app layer plus rotating anything that was exposed.
+- CORS: `Access-Control-Allow-Origin: *` combined with credentials, or reflection of arbitrary `Origin` values, on API responses.
+- Cache behavior: responses varying on unkeyed headers (e.g. `X-Forwarded-Host` reflected into cached pages — the classic web-cache-poisoning lead). Verify by inspecting headers/config, not by poisoning a shared cache. Authenticated/personalized responses must carry `Cache-Control: private/no-store` and never be shared-cache stored.
 
-## When to Activate
+### 2. Supply chain and integrity (A03/A08 leads)
 
-- Auditing a live domain or staging environment before launch
-- Reviewing Cloudflare, Vercel, AWS CloudFront, Nginx, or Next.js middleware security configurations
-- Investigating CDN Web Cache Poisoning (`X-Forwarded-Host`, `X-Forwarded-Scheme`) or CORS origin reflection
-- Hardening supply chain artifacts (`package-lock.json`, `/.npmrc`, `/.yarnrc.yml`, source maps) and AI crawler boundaries (`llms.txt`, `robots.txt`, `security.txt`)
+- Exposed dependency manifests revealing exact versions of known-vulnerable packages.
+- Third-party scripts without Subresource Integrity where feasible; scripts loaded over HTTP on HTTPS pages (mixed content).
+- Obvious outdated server banners (`Server: nginx/1.18`) — low severity alone, useful to attackers in aggregate; recommend trimming.
 
-## Perimeter Audit Workflow
+### 3. Transport and browser policy (A04/A05 leads)
 
-### 1. Exposed Artifacts, CORS & Cache Isolation Leads (Related to A01 / A02:2025)
+- HTTPS everywhere, HTTP→HTTPS redirect, HSTS with a sane max-age (includeSubDomains/preload only when the user is sure — preload is hard to undo).
+- Security headers: `Content-Security-Policy` (present? `unsafe-inline`/`unsafe-eval`? report-only vs enforcing), `X-Content-Type-Options: nosniff`, frame protection (`frame-ancestors` or `X-Frame-Options`), `Referrer-Policy`, `Permissions-Policy`.
+- TLS configuration as observable: protocol versions offered, certificate validity/chain. Deep TLS grading belongs to dedicated tools with user approval.
 
-1. **Direct Git Object & Config Artifact Exposure (`git-dumper` vector):**
-   - Disabling directory indexing on `/.git/` (`403 Forbidden`) does **not** prevent repository reconstruction if direct object paths remain readable.
-   - Probe each path using a bounded, file-specific signature (`--connect-timeout 3 --max-time 5`) without printing sensitive contents:
-     - `/.git/HEAD`: check if status is `200` and the first line matches `^ref: refs/` or a 40-character hex SHA (`^[0-9a-f]{40}$`).
-     - `/.git/config`: check if status is `200` and the body contains `[core]` or a `[remote "` section header.
-     - `/docker-compose.yml`: check if status is `200` and the body contains a top-level `services:` block.
-     - Environment configuration paths (such as `/<dotenv-artifact>`): check if status is `200` and lines match `^[A-Z][A-Z0-9_]+=` without `<!DOCTYPE` or `<html`, reporting only a boolean detection signal and never echoing secret values.
-2. **CORS Arbitrary Origin Reflection:**
-   - Send `Origin: https://evil-probe.invalid` with `--connect-timeout 3 --max-time 5`.
-   - If the response reflects `Access-Control-Allow-Origin: https://evil-probe.invalid` together with `Access-Control-Allow-Credentials: true`, record it as a **HIGH-priority perimeter lead**. Verify whether the endpoint serves authenticated or non-public user data in a browser context before escalating to **CRITICAL** (public endpoints that return identical unauthenticated content regardless of cookies are a lower-severity misconfiguration).
-3. **Unkeyed Header Web Cache Poisoning (Bounded Probe & Local Staging Fixture):**
-   - Only after proving query-key isolation (`?__cb=${CB_A}` reaches `HIT` within 3 bounded requests while `?__cb=${CB_B}` returns `MISS`) or on an isolated staging host, run the bounded probe inside a private temporary directory:
-     ```bash
-     set -euo pipefail
-     CB_A="$(openssl rand -hex 8)"
-     CB_B="$(openssl rand -hex 8)"
-     if [[ ! "${CB_A}" =~ ^[0-9a-f]{16}$ ]] || [[ ! "${CB_B}" =~ ^[0-9a-f]{16}$ ]] || [[ "${CB_A}" == "${CB_B}" ]]; then
-       echo "Fail closed: invalid cache-buster entropy" >&2
-       exit 1
-     fi
+### 4. Crawler boundaries and cookies (A06/A07 leads)
 
-     WORK_DIR="$(mktemp -d)"
-     trap 'rm -rf "${WORK_DIR}"' EXIT
+- `robots.txt` / `llms.txt`: do they disclose admin/staging paths you'd rather not advertise (they're hints to crawlers, not access control — anything listed must still require auth)? AI-crawler rules present and intentional?
+- Session/auth cookies: `Secure`, `HttpOnly`, `SameSite` set appropriately; cookie scope not broader than needed.
 
-     TARGET_BASE="https://example.com/"
-     # Step 1: Prove query-key isolation (max 3 attempts for HIT on CB_A, then MISS on CB_B)
-     CACHE_HIT=0
-     for attempt in 1 2 3; do
-       curl -sS --connect-timeout 3 --max-time 5 -D "${WORK_DIR}/iso_a_headers.txt" -o /dev/null "${TARGET_BASE}?__cb=${CB_A}"
-       if grep -Eiq '^(cf-cache-status:\s*HIT|x-cache:\s*Hit|age:\s*[1-9])' "${WORK_DIR}/iso_a_headers.txt"; then
-         CACHE_HIT=1
-         break
-       fi
-     done
-     curl -sS --connect-timeout 3 --max-time 5 -D "${WORK_DIR}/iso_b_headers.txt" -o /dev/null "${TARGET_BASE}?__cb=${CB_B}"
-     if [[ "${CACHE_HIT}" -ne 1 ]] || ! grep -Eiq '^(cf-cache-status:[[:space:]]*MISS([[:space:]]|$)|x-cache:[[:space:]]*Miss([[:space:]]|$))' "${WORK_DIR}/iso_b_headers.txt" || grep -Eiq '^(cf-cache-status:[[:space:]]*HIT|x-cache:[[:space:]]*Hit|age:[[:space:]]*[1-9])' "${WORK_DIR}/iso_b_headers.txt"; then
-       echo "Aborting live probe: query-key cache isolation not proven; use isolated staging." >&2
-       exit 1
-     fi
+### 5. Error surface and disclosure (A09/A10 leads)
 
-     # Step 2: Isolated GET probe on a fresh cache-buster key
-     CB_PROBE="$(openssl rand -hex 8)"
-     [[ "${CB_PROBE}" =~ ^[0-9a-f]{16}$ && "${CB_PROBE}" != "${CB_A}" && "${CB_PROBE}" != "${CB_B}" ]] || exit 1
-     PROBE_URL="${TARGET_BASE}?__cb=${CB_PROBE}"
+- Error pages leaking stack traces, framework versions, internal paths, or SQL details.
+- Verbose API errors distinguishing "user doesn't exist" from "wrong password" (account enumeration lead).
+- Logging/monitoring is mostly invisible from outside; note it as unverified rather than assuming.
 
-     curl -sS --connect-timeout 3 --max-time 5 \
-       -D "${WORK_DIR}/probe_headers.txt" -o "${WORK_DIR}/probe_body.txt" "${PROBE_URL}" \
-       -H "X-Forwarded-Host: cache-probe.invalid" \
-       -H "X-Forwarded-Scheme: nothttps"
+## Method
 
-     # Step 3: Clean follow-up GET to the identical URL without probe headers
-     curl -sS --connect-timeout 3 --max-time 5 \
-       -D "${WORK_DIR}/clean_headers.txt" -o "${WORK_DIR}/clean_body.txt" "${PROBE_URL}"
-     ```
-   - Flag **MEDIUM (Unkeyed Input Reflection)** if `cache-probe.invalid` appears in `${WORK_DIR}/probe_headers.txt` (`Location`) or `${WORK_DIR}/probe_body.txt` on the first request alone.
-   - Escalate to **HIGH (Confirmed Web Cache Poisoning)** only when the subsequent clean follow-up request (`${WORK_DIR}/clean_headers.txt` and `${WORK_DIR}/clean_body.txt`) is served from cache (`CF-Cache-Status: HIT`, `X-Cache: Hit from cloudfront`, or `Age > 0`) **and** replays the injected `cache-probe.invalid` reflection or poisoned `4xx`/`5xx` status.
-   - **Self-Contained Local Staging Fixture (Positive Replay vs. Negative Control):**
-     To validate your detection logic locally without touching external networks, run this loopback fixture:
-     ```bash
-     python3 - << 'EOF'
-     import http.server, threading, urllib.request
+For each area: observe (headers, status codes, config the user provides), record evidence (URL, status, relevant header values — redacting any actual secrets encountered; if you find a live secret, report its existence and location, never reproduce its value), map to the OWASP lead, rate severity conservatively, and give a concrete remediation (edge rule, header value, config snippet for the user's stack, e.g. Next.js `headers()` + middleware path denial, Nginx `location` deny, Cloudflare rules).
 
-     STORE = {}
-     class EdgeFixture(http.server.BaseHTTPRequestHandler):
-         def log_message(self, *args): pass
-         def do_GET(self):
-             mode, _, query = self.path.partition("?")
-             xfh = self.headers.get("X-Forwarded-Host", "clean.example")
-             # /vulnerable caches by query only (unkeyed X-Forwarded-Host)
-             # /safe includes X-Forwarded-Host in the cache key (negative control)
-             key = (mode, query) if mode == "/vulnerable" else (mode, query, xfh)
-             if key in STORE:
-                 body, hit = STORE[key], "HIT"
-             else:
-                 body = f"<link href='https://{xfh}/app.js'>".encode()
-                 STORE[key], hit = body, "MISS"
-             self.send_response(200)
-             self.send_header("CF-Cache-Status", hit)
-             self.end_headers()
-             self.wfile.write(body)
+## Report shape
 
-     srv = http.server.HTTPServer(("127.0.0.1", 0), EdgeFixture)
-     port = srv.server_port
-     threading.Thread(target=srv.serve_forever, daemon=True).start()
-
-     def check_path(path):
-         url = f"http://127.0.0.1:{port}{path}?__cb=deadbeef01234567"
-         req1 = urllib.request.Request(url, headers={"X-Forwarded-Host": "cache-probe.invalid"})
-         urllib.request.urlopen(req1, timeout=3).read()
-         resp2 = urllib.request.urlopen(url, timeout=3)
-         body2 = resp2.read().decode()
-         hit2 = resp2.headers.get("CF-Cache-Status")
-         return hit2 == "HIT" and "cache-probe.invalid" in body2
-
-     assert check_path("/vulnerable") is True, "Expected positive replay detection on /vulnerable"
-     assert check_path("/safe") is False, "Expected negative control to stay clean on /safe"
-     srv.shutdown()
-     print("Staging fixture verified: positive replay detected and negative control clean.")
-     EOF
-     ```
-
-### 2. Software Supply Chain & Integrity Leads (Related to A03 / A08:2025)
-
-1. **Public Lockfile & Registry Config Exposure:**
-   - Verify that `/package.json`, `/package-lock.json`, `/pnpm-lock.yaml`, and `/yarn.lock` return `404` or `403` in production so attackers cannot harvest your exact dependency tree (SBOM).
-   - Explicitly probe `/.npmrc` and `/.yarnrc.yml` using bounded, non-exfiltrating signatures (`--connect-timeout 3 --max-time 5`): check whether HTTP status is `200` and lines match `^(registry|@[a-z0-9_-]+:registry|//[^:]+:_authToken|npmScopes:|npmRegistries:|npmAuthToken:|nodeLinker:)` without `<!DOCTYPE` or `<html`. Report only the HTTP status code and boolean detection result; never print configuration contents or token values.
-2. **Production Source Maps & Subresource Integrity (SRI):**
-   - Check whether production JavaScript bundles expose `.js.map` files containing original TypeScript/business logic.
-   - Require `integrity="sha384-..."` and `crossorigin="anonymous"` on third-party `<script>` tags loaded from external CDNs.
-
-### 3. Transport & Browser Policy Leads (Related to A04 / A05:2025)
-
-1. **Conditional Strict Transport Security (HSTS) & TLS Posture:**
-   - Verify that plain `http://` redirects immediately (`301`/`308`) to `https://` and that HTTPS responses include `Strict-Transport-Security` with an appropriate `max-age` (e.g., `max-age=31536000`).
-   - Treat `includeSubDomains` and `preload` as **conditional deployment decisions**, not universal defaults:
-     - Only add `includeSubDomains` after confirming that **every** subdomain under the registered domain supports valid HTTPS; otherwise browsers will refuse connections to HTTP-only internal or legacy subdomains.
-     - Keep `preload` submission a separate, explicit operational decision after reviewing the [HSTS preload requirements](https://hstspreload.org/), because removal from browser preload lists takes months to propagate.
-2. **Content-Security-Policy (CSP) Evaluation:**
-   - Verify that `Content-Security-Policy` defines `default-src`, `script-src`, `object-src 'none'`, `base-uri 'self'`, and `frame-ancestors`.
-   - Flag `script-src 'unsafe-eval'` **independently** whenever present, because cryptographic nonces (`'nonce-...'`) and hashes (`'sha256-...'`) only neutralize `'unsafe-inline'` and do **not** disable `eval()` or string-to-code execution.
-   - Flag `script-src 'unsafe-inline'` unless accompanied by `'strict-dynamic'` or per-response nonces/hashes (and no `unsafe-inline` fallback in modern browsers).
-
-### 4. Crawler Boundary & Session Cookie Leads (Related to A06 / A07:2025)
-
-1. **AI Crawler & Agentic Boundary Governance:**
-   - Verify whether `robots.txt` explicitly defines rules for AI crawlers (`GPTBot`, `ClaudeBot`, `PerplexityBot`, `Google-Extended`, `CCBot`) and whether `/llms.txt` or `/.well-known/agent.json` declares machine-readable usage policies.
-   - Because attackers routinely spoof `User-Agent: ChatGPT-User` or `Googlebot` to bypass naive WAF rules, never trust `User-Agent` strings alone: verify crawlers using **Forward-Confirmed Reverse DNS (FCrDNS)** (`PTR` lookup on the client IP followed by a forward `A`/`AAAA` lookup confirming the IP matches the official domain), official published IP CIDR lists (e.g., OpenAI/Anthropic IP ranges), or cryptographic HTTP message signatures (`RFC 9421` Web Bot Auth).
-2. **Session Cookie Hardening (Perimeter Surface):**
-   - Every `Set-Cookie` header carrying an authentication or session identifier must include `HttpOnly` and `Secure`.
-   - Evaluate `SameSite` and lifetime against the application's architecture:
-     - Default to `SameSite=Lax` (or `Strict`) for first-party flows; only permit `SameSite=None; Secure` when intentional cross-site embedding/federation is required and explicit anti-CSRF tokens or Fetch Metadata (`Sec-Fetch-Site`) checks are enforced.
-     - Ephemeral browser-session cookies may intentionally omit `Max-Age` and `Expires` so they clear on browser close; persistent cookies must set a bounded `Max-Age` or `Expires` appropriate to the session risk tier.
-
-### 5. Error Surface & Disclosure Policy Leads (Related to A09 / A10:2025)
-
-1. **Fail-Closed Error Handling (No Stack Trace Leaks):**
-   - Request a non-existent route (`/api/__probe_404_<random>`) with `--connect-timeout 3 --max-time 5` and verify that the server returns a clean, minimal JSON or HTML error without leaking stack traces (`java.sql.SQLException`, `PrismaClientKnownRequestError`, `Traceback`, `at Object.<anonymous>`, `/var/task/`, `node_modules/`).
-2. **Vulnerability Disclosure Policy (`/.well-known/security.txt`):**
-   - Verify RFC 9116 compliance (`Contact:` and non-expired `Expires:` fields) at `/.well-known/security.txt`.
-
-## Optional External Verification (Explicit Opt-In Only)
-
-By default, perform all checks locally using the `curl` workflows above so private or staging hostnames never leave the local environment. If the user explicitly authorizes third-party scanning for a public domain, pin the exact CLI package version before execution:
-
-```bash
-# Opt-in only (requires user approval for external package execution / domain disclosure):
-npx @stealthmark/cli@0.1.6 audit https://example.com
+```text
+TARGET / AUTHORIZATION   domain, basis of permission, date, method (passive)
+FINDINGS                 each: title · OWASP lead · severity · evidence · remediation
+CLEAN CHECKS             areas verified with no issue (so absence is meaningful)
+NOT COVERED              authenticated/app-layer testing, anything needing active probing
 ```
 
-## Remediation Reference (Next.js Headers + Path Denial Middleware)
+## Verification gate
 
-`next.config.ts` `headers()` attaches response headers only—it does **not** block access to sensitive paths. Pair `next.config.ts` with edge `middleware.ts` (or upstream Nginx/Cloudflare rules) to deny access to hidden repository metadata and lockfiles while preserving intentional public discovery endpoints:
+- Every finding has observed evidence, not inference from the tech stack.
+- No active exploitation was performed; the report states the passive method.
+- Remediations are specific to the user's stack and safe to apply (no preload/HSTS surprises without warning).
+- Secrets encountered are reported by location only, values never reproduced.
 
-```typescript
-// 1) next.config.ts — baseline perimeter response headers & source map hardening
-import type { NextConfig } from "next";
+## Pitfalls
 
-// Add "; includeSubDomains" only after confirming every subdomain supports HTTPS.
-// Add "; preload" only as an explicit decision per https://hstspreload.org/ requirements.
-const HSTS_POLICY =
-  process.env.HSTS_ENABLE_PRELOAD === "true"
-    ? "max-age=63072000; includeSubDomains; preload"
-    : process.env.HSTS_INCLUDE_SUBDOMAINS === "true"
-      ? "max-age=31536000; includeSubDomains"
-      : "max-age=31536000";
+- Presenting surface leads as confirmed vulnerabilities ("you are vulnerable to cache poisoning" from one header). Language: "lead consistent with…; confirm by…".
+- Auditing a domain because the user mentioned it, without establishing authorization.
+- Recommending header values copy-pasted from a scanner without checking they won't break the app (CSP especially — suggest report-only first).
+- Forgetting the clean checks; a report of only findings can't distinguish "checked, fine" from "never looked."
 
-const securityHeaders = [
-  { key: "Strict-Transport-Security", value: HSTS_POLICY },
-  { key: "X-Content-Type-Options", value: "nosniff" },
-  { key: "X-Frame-Options", value: "DENY" },
-  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
-  { key: "Vary", value: "Accept-Encoding, Origin" },
-];
+## Deep reference: checks, evidence, remediation
 
-const nextConfig: NextConfig = {
-  poweredByHeader: false,
-  productionBrowserSourceMaps: false,
-  async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
-  },
-};
+### OWASP Top 10:2025 mapping used here
 
-export default nextConfig;
-```
+Perimeter-observable leads map roughly: A01 Broken Access Control (exposed paths, CORS), A02 Security Misconfiguration (headers, artifacts, cache), A03 Software Supply Chain Failures (manifests, SRI, outdated banners), A04 Cryptographic Failures (TLS, HSTS, cookie flags), A05 Injection (only error-surface hints — not testable passively), A06 Insecure Design (crawler/AI boundaries as design signals), A07 Authentication Failures (cookie attributes, enumeration hints), A08 Software/Data Integrity (SRI, mixed content), A09 Logging & Monitoring Failures (mostly unverifiable externally — say so), A10 Mishandling of Exceptional Conditions (verbose errors, stack traces). State clearly which categories this audit cannot assess; a perimeter pass is not an OWASP pass.
 
-```typescript
-// 2) middleware.ts — deny dotfiles, git metadata, registry configs, and lockfiles while preserving public /.well-known endpoints
-import { NextResponse, type NextRequest } from "next/server";
+### Exposed artifact checklist (GET, observe status only)
 
-const PUBLIC_WELL_KNOWN_PATHS = new Set([
-  "/.well-known/security.txt",
-  "/.well-known/agent.json",
-]);
+`/.git/HEAD`, `/.git/config`, `/.env`, `/.env.local`, `/.svn/entries`, `/.DS_Store`, `/backup.zip`, `/db.sql`, `/phpinfo.php`, `/server-status`, `/actuator/env` (Spring), `/swagger-ui` & `/openapi.json` (may be intentional — ask), `/graphql` introspection surface (note presence only), `/package.json`, `/composer.json`, lockfiles, `/*.map` source maps referenced by bundles, `/wp-config.php.bak` style backups, directory listing on `/assets/` etc. Interpretation: 200 with real content = finding; 403/404 = clean; soft-404 (200 with SPA shell) = verify body before claiming exposure — SPAs return index.html for everything, the most common false positive in this audit. For each real exposure: deny at edge, remove from deploy artifact, rotate any secret that was reachable, check access logs for prior retrieval if available.
 
-const BLOCKED_PATH_PREFIXES = [
-  "/.git",
-  "/.npmrc",
-  "/.yarnrc.yml",
-  "/package.json",
-  "/package-lock.json",
-  "/pnpm-lock.yaml",
-  "/yarn.lock",
-];
+### Cache poisoning / cache isolation leads
 
-export function middleware(request: NextRequest) {
-  const { pathname } = request.nextUrl;
-  if (
-    (pathname.startsWith("/.") && !PUBLIC_WELL_KNOWN_PATHS.has(pathname)) ||
-    BLOCKED_PATH_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))
-  ) {
-    return new NextResponse(null, { status: 404 });
-  }
-  return NextResponse.next();
-}
-```
+Observe: does the response reflect `X-Forwarded-Host`/`X-Forwarded-For`/`X-Original-URL` into body, redirects, or absolute URLs? Is that response cacheable (`Cache-Control: public`, CDN `cf-cache-status: HIT`, `Age` header)? Reflection + shared caching + unkeyed header = poisoning lead. Also check: personalized pages (account, cart) served with public cache headers; `Vary` header correctness (`Vary: Origin, Accept-Encoding` where relevant); CDN caching error pages or redirects in ways that stick. Verification beyond passive observation (actually attempting to poison) requires explicit authorization and a cache-busting unique URL so no real user receives poisoned content — default is to report the lead with config evidence. Remediation: ignore/strip untrusted forwarded headers at edge unless from known proxies, include reflected headers in cache key or mark responses private, normalize Host handling in app (allowlist of hostnames).
+
+### CORS checks
+
+Send `Origin: https://example.invalid` on a normal GET to API endpoints and observe `Access-Control-Allow-Origin` echo + `Access-Control-Allow-Credentials`. Wildcard `*` without credentials on public data: acceptable. Reflected arbitrary origin with credentials: finding (any site can read authenticated responses). `null` origin allowed with credentials: finding. Preflight behavior noted from config where possible. Remediation: explicit origin allowlist, credentials only for trusted origins, `Vary: Origin`.
+
+### Security headers: values and trade-offs
+
+- `Strict-Transport-Security: max-age=31536000; includeSubDomains` (+`preload` only with full subdomain readiness — preload removal is slow).
+- `Content-Security-Policy`: strongest lever, easiest to break. Audit for presence, `default-src`, script sources, `unsafe-inline`/`unsafe-eval`, `object-src 'none'`, `base-uri`, `frame-ancestors`. Recommend report-only rollout with `report-to` before enforcing.
+- `X-Content-Type-Options: nosniff` — no downside.
+- Frame protection via CSP `frame-ancestors 'self'` (modern) or `X-Frame-Options: SAMEORIGIN` (legacy).
+- `Referrer-Policy: strict-origin-when-cross-origin` (or stricter for sensitive apps).
+- `Permissions-Policy`: disable unused powerful features (`camera=(), microphone=(), geolocation=()` as appropriate).
+- `Cross-Origin-Opener-Policy`/`Cross-Origin-Embedder-Policy` where isolation needed (SharedArrayBuffer, Spectre mitigation) — can break embeds/popups; recommend with testing.
+- Remove/trim `Server`, `X-Powered-By` banners (defense in depth, low severity).
+
+### Cookie audit
+
+For each Set-Cookie observed: `Secure` (HTTPS only), `HttpOnly` (session/auth cookies), `SameSite=Lax` default or `Strict` for sensitive, `Path` scoping, `Domain` not overly broad (parent domain shares with all subdomains — a compromised subdomain then matters), expiry sanity, `__Host-`/`__Secure-` prefixes for session cookies. Session cookie without HttpOnly + any XSS = session theft; rate accordingly.
+
+### TLS observation
+
+Certificate valid, chain complete, hostname match, expiry not imminent; HTTP→HTTPS redirect (301/308, no content served over HTTP); HSTS present (above); protocol floor TLS 1.2+ as observable via config/tooling the user approves. Mixed content: HTTPS pages loading HTTP scripts/images. Deep cipher grading requires external tooling — opt-in only.
+
+### Crawler and AI boundaries
+
+`robots.txt`: disallowed paths are public hints — admin/staging paths listed there must still be authenticated; consider whether listing them helps attackers more than crawlers. `llms.txt`: intentional AI-crawler guidance present/absent; consistency with robots rules for AI agents (GPTBot, ClaudeBot, etc. user-agents) per the user's policy. Sitemap exposure of staging/draft URLs. `X-Robots-Tag: noindex` on staging environments — and staging itself: publicly reachable staging with prod data or weak auth is a top perimeter finding; check for `staging.`/`dev.`/`test.` subdomains only within authorized scope, recommend access control (IP allowlist, basic auth, SSO) + noindex.
+
+### Error and disclosure surface
+
+Trigger benign errors only: nonexistent path (404 page content), malformed query on public page. Observe stack traces, framework/version strings, internal paths, SQL fragments, debug modes (Django DEBUG, Rails detailed errors, Next.js dev overlay in prod). API errors: enumeration-distinguishing messages, verbose validation leaking schema. Health/status endpoints exposing versions/uptime/dependencies. Remediation: generic error pages, debug off in prod, structured errors without internals, log details server-side (A09) instead of returning them.
+
+### Remediation snippets by stack
+
+Next.js: `headers()` in `next.config` for security headers; middleware to deny sensitive paths and set CSP with nonce. Nginx: `location ~ /\.(git|env) { deny all; }`, `add_header` set (remember add_header inheritance quirks — repeat in location blocks). Cloudflare: WAF custom rules / Transform Rules for headers, Cache Rules for private paths, Bot/AI-crawler controls. Vercel: `vercel.json` headers + rewrites; deployment protection for previews. Apache: `.htaccess`/vhost `Header set`, `FilesMatch` deny. Always: test headers after change, CSP report-only first.
+
+### Severity guidance
+
+Critical/High: live secrets or source/.git exposed, reflected CORS with credentials, staging with prod data public, session cookie missing Secure+HttpOnly on auth app. Medium: missing CSP/HSTS, cache-poisoning lead with evidence, verbose errors, manifest exposure. Low: banner disclosure, missing Permissions-Policy, robots hints. Informational: clean checks and hardening opportunities. Justify each rating with exploitability + impact in one sentence; don't inflate.
+
+### Optional external verification (explicit opt-in only)
+
+Third-party header/TLS scanners and package-execution tools disclose the target and may probe beyond passive. Only with user approval naming the tool; record what was sent where. Prefer the user's own edge config + direct observation as primary evidence.
+
+### Report evidence standards
+
+Each finding: URL/path, method, status, the specific header/value observed (secrets redacted to existence+location), timestamp, OWASP lead, severity + rationale, remediation for their stack, and retest instruction ("after fix, GET /.git/HEAD should return 403/404"). Clean checks listed with same specificity. Not-covered section mandatory.
+
+## Worked examples
+
+### Example finding: exposed .git
+
+Evidence: `GET /.git/HEAD` → 200, body `ref: refs/heads/main` (real content, not SPA shell). OWASP lead A02/A01. Severity High: repository history, potentially secrets in past commits, downloadable. Remediation: deny dotfile paths at edge (`location ~ /\.(git|env|svn) { deny all; }` / CDN WAF rule / framework middleware), remove `.git` from deploy artifact, audit history for secrets and rotate any found, check access logs for prior fetches. Retest: `/.git/HEAD` returns 403/404 with generic body.
+
+### Example finding: cache-poisoning lead
+
+Evidence: `GET /` with `X-Forwarded-Host: example.invalid` → canonical/OG URLs in HTML reflect the injected host; response `Cache-Control: public, s-maxage=3600`, CDN cache HIT on second request. Lead A02. Severity Medium-High depending on traffic. Remediation: strip/ignore X-Forwarded-Host at edge unless from trusted proxy, host allowlist in app for absolute URL generation, or include Host in cache key + mark HTML private. Confirm exploitability only with authorization + unique cache-busting URL. Retest: injected host no longer reflected, or response uncacheable.
+
+### Example finding: CORS reflection with credentials
+
+Evidence: `GET /api/me` with `Origin: https://example.invalid` → `Access-Control-Allow-Origin: https://example.invalid` + `Access-Control-Allow-Credentials: true`. Lead A01. Severity High: any website can read authenticated API responses in victim browsers. Remediation: explicit origin allowlist, credentials only for listed origins, `Vary: Origin`. Retest with foreign origin: no ACAO echo.
+
+### Example clean-check entry
+
+"Cookies: session cookie observed with `Secure; HttpOnly; SameSite=Lax; Path=/; __Host-` prefix — clean. HSTS present max-age=31536000 includeSubDomains; HTTP redirects 308 to HTTPS — clean. `/.env`, `/.git/HEAD`, `/package.json` → 404 generic — clean (SPA fallback verified not masking: body checked)."
+
+### Audit execution order
+
+1. Confirm authorization + scope (domains, subdomains in/out, staging included?).
+2. Baseline: homepage headers, TLS, redirects, cookies, robots/llms/sitemap.
+3. Artifact paths checklist (status + body verification).
+4. CORS probe on API-ish endpoints; cache header review + forwarded-header reflection check.
+5. Error surface: bogus path, malformed query.
+6. Config review if provided (edge/framework) against observations.
+7. Report with findings/clean/not-covered; remediation per stack; retest instructions.
+
+Request count stays small (dozens, not thousands); identifiable UA; no authentication attempts; stop and report immediately if a live secret is encountered (location only).
+
+### Subdomain and staging checks (in scope only)
+
+Within authorized scope: staging/dev/preview subdomains publicly reachable? Basic-auth/SSO/IP allowlist present? `noindex` set? Prod data present? Preview deployments (per-PR URLs) protected? Dangling DNS records pointing at deprovisioned services (subdomain takeover lead) — report record + target, never claim the target. Certificate transparency logs reveal subdomain inventory — review what's public by design vs accident.
+
+### Reporting cadence and retest
+
+Perimeter audit at pre-launch, after edge/CDN changes, after framework major upgrades, and quarterly for public prod. Retest findings after remediation with the exact retest instruction from the report; close only on observed fix. Track findings like bugs: owner, severity, due date, verification evidence.
+
+### API surface notes
+
+Public API docs (OpenAPI/Swagger) intentionally published vs accidentally exposed — confirm intent, ensure examples contain no real keys/data, and that try-it consoles don't bypass auth assumptions. GraphQL introspection in prod: confirm intentional. Versioned endpoints: old versions still reachable with weaker controls is a perimeter finding.

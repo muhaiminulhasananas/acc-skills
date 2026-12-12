@@ -1,100 +1,129 @@
 ---
 name: security-bounty-hunter
-description: Hunt for exploitable, bounty-worthy security issues in repositories. Focuses on remotely reachable vulnerabilities that qualify for real reports instead of noisy local-only findings. Use when hunting reportable, remotely reachable vulnerabilities in a repository.
-metadata:
-  version: "1.0.0"
-  origin: ECC direct-port adaptation
+description: Hunt reportable, remotely reachable vulnerabilities in a repository or deployed target you are authorized to test, triaging scanner noise down to provable impact and drafting a responsible-disclosure or bug-bounty report. Use when the question is whether a flaw is real, in scope, and worth submitting — not for a general best-practices review.
 ---
 
 # Security Bounty Hunter
 
-Use this when the goal is practical vulnerability discovery for responsible disclosure or bounty submission, not a broad best-practices review.
+Find the few flaws a program will actually accept. A finding earns a report only
+when four things line up: it is **in scope**, **reachable** by an attacker who
+does not already control the machine, **exploitable** with input that attacker
+controls, and **impactful** beyond the attacker's own account or session.
 
-## When to Use
+## Authorization first — non-negotiable
 
-- Scanning a repository for exploitable vulnerabilities
-- Preparing a Huntr, HackerOne, or similar bounty submission
-- Triage where the question is "does this actually pay?" rather than "is this theoretically unsafe?"
-
-## How It Works
-
-Bias toward remotely reachable, user-controlled attack paths and throw away patterns that platforms routinely reject as informative or out of scope.
-
-## In-Scope Patterns
-
-These are the kinds of issues that consistently matter:
-
-| Pattern | CWE | Typical impact |
-| --- | --- | --- |
-| SSRF through user-controlled URLs | CWE-918 | internal network access, cloud metadata theft |
-| Auth bypass in middleware or API guards | CWE-287 | unauthorized account or data access |
-| Remote deserialization or upload-to-RCE paths | CWE-502 | code execution |
-| SQL injection in reachable endpoints | CWE-89 | data exfiltration, auth bypass, data destruction |
-| Command injection in request handlers | CWE-78 | code execution |
-| Path traversal in file-serving paths | CWE-22 | arbitrary file read or write |
-| Auto-triggered XSS | CWE-79 | session theft, admin compromise |
-
-## Skip These
-
-These are usually low-signal or out of bounty scope unless the program says otherwise:
-
-- Local-only `pickle.loads`, `torch.load`, or equivalent with no remote path
-- `eval()` or `exec()` in CLI-only tooling
-- `shell=True` on fully hardcoded commands
-- Missing security headers by themselves
-- Generic rate-limiting complaints without exploit impact
-- Self-XSS requiring the victim to paste code manually
-- CI/CD injection that is not part of the target program scope
-- Demo, example, or test-only code
+- Test only targets covered by a bounty program's written scope, a signed
+  engagement, or a repository you own / were invited to review.
+- Record the scope card before touching anything: program URL, in-scope assets
+  and versions, excluded vulnerability classes, rate limits, test-account rules,
+  and the disclosure channel. If scope is ambiguous, ask; do not probe to find out.
+- Use your own test accounts and data. Never access, modify, or exfiltrate real
+  user data to "prove" impact; a canary record you created proves the same point.
+- Stop at the minimum proof. No persistence, no lateral movement, no denial of
+  service, no social engineering unless the program explicitly allows it.
 
 ## Workflow
 
-1. Check scope first: program rules, SECURITY.md, disclosure channel, and exclusions.
-2. Find real entrypoints: HTTP handlers, uploads, background jobs, webhooks, parsers, and integration endpoints.
-3. Run static tooling where it helps, but treat it as triage input only.
-4. Read the real code path end to end.
-5. Prove user control reaches a meaningful sink.
-6. Confirm exploitability and impact with the smallest safe PoC possible.
-7. Check for duplicates before drafting a report.
+### 1. Map the attack surface before scanning
 
-## Example Triage Loop
+List entry points where untrusted data enters: HTTP routes, GraphQL resolvers,
+webhooks, file uploads, archive/import parsers, background jobs fed by user
+input, OAuth/SAML callbacks, and admin surfaces reachable by lower roles.
+Note the trust boundary each one crosses (anonymous to user, user to admin,
+tenant A to tenant B, app to internal network).
 
-```bash
-semgrep --config=auto --severity=ERROR --severity=WARNING --json
-```
+### 2. Generate candidates, then distrust them
 
-Then manually filter:
+Static tools (Semgrep, CodeQL, language linters) and dependency audits produce
+leads, not findings. For every hit, answer in writing:
 
-- drop tests, demos, fixtures, vendored code
-- drop local-only or non-reachable paths
-- keep only findings with a clear network or user-controlled route
+1. Where does attacker-controlled data enter?
+2. What transformations, validation, or authorization checks sit on the path?
+3. What dangerous sink does it reach (query, shell, filesystem, URL fetch,
+   template, deserializer, redirect, HTML response)?
+4. What does success give the attacker that they did not already have?
 
-## Report Structure
+If any answer is "unknown", read the code until it is known or drop the lead.
+
+### 3. Prioritize by reachability and impact
+
+Highest value, roughly in order: authentication/authorization bypass and
+broken object-level authorization (IDOR), SQL/NoSQL injection, command
+injection, SSRF into internal services or cloud metadata, path traversal in
+file serving, unsafe deserialization or upload-to-code-execution, stored XSS
+that fires in another user's (especially an admin's) session, and race
+conditions with financial effect.
+
+Usually **not** reportable on their own — skip unless the program says
+otherwise: missing security headers, self-XSS, `eval`/`pickle` reachable only
+from a local CLI or a file the victim must supply themselves, `shell=True` on a
+hardcoded command, generic "no rate limiting", and anything in tests, demos,
+fixtures, or vendored code that never ships.
+
+### 4. Prove it with the smallest safe PoC
+
+- Reproduce on the exact version/commit in scope; note it in the report.
+- Prefer a single request/response pair or a short script against your own
+  test account. Redact tokens and cookies; never paste a real user's data.
+- Show the boundary crossed, e.g. "account B (no shared workspace) reads
+  account A's invoice by changing one path segment", not just "returns 200".
+- Check the negative case too: the same request without the flaw's ingredient
+  should fail. That rules out "it was public anyway".
+
+### 5. Deduplicate and check exclusions
+
+Search the program's disclosed reports, the repo's advisories/CVEs, and open
+issues for the same root cause. A variant of a known issue is a duplicate
+unless it bypasses the shipped fix — then say exactly which fix and how.
+
+## Worked triage example
+
+Scanner flags `requests.get(user_url)` in an image-import endpoint.
+Reachability: authenticated users only, but any free account qualifies.
+Controls: the code checks the scheme is `https` but not the host, and follows
+redirects. Sink: server-side fetch, so an SSRF candidate. Proof: point it at a
+listener you control, confirm the server connects and follows a redirect to a
+second listener; do **not** aim it at cloud metadata or internal hosts unless
+the program explicitly permits that proof — the external-listener result plus
+code reading already establishes the class. Impact statement: an attacker can
+make the server issue requests from inside its network position. That is a
+report. The same call in an offline migration script run by an operator is not.
+
+## Report shape
 
 ```markdown
-## Description
-[What the vulnerability is and why it matters]
-
-## Vulnerable Code
-[File path, line range, and a small snippet]
-
-## Proof of Concept
-[Minimal working request or script]
-
-## Impact
-[What the attacker can achieve]
-
-## Affected Version
-[Version, commit, or deployment target tested]
+Title: <class> in <component> allows <attacker> to <impact>
+Scope/version: program asset, version or commit tested, test accounts used
+Summary: two or three sentences — flaw, boundary crossed, impact
+Steps: numbered, minimal, with redacted request/response excerpts
+Code reference: file and line range, and why existing checks do not stop it
+Impact: what the attacker gains; who else is affected
+Suggested fix: the smallest correct change (allowlist, ownership check,
+parameterization), not a rewrite
 ```
 
-## Quality Gate
+## Pitfalls
 
-Before submitting:
+- **Scanner-count reporting.** Ten weak leads submitted fast burn reputation;
+  one proven chain builds it.
+- **Confusing presence with reachability.** A dangerous function behind an
+  admin-only, feature-flagged, or dead code path is usually informative at best.
+- **Over-proving.** Reading a real user's records or hitting metadata endpoints
+  can turn a valid report into a scope violation.
+- **Chaining without labeling.** If impact needs two flaws, present the chain
+  explicitly; programs may only pay for the weakest required link.
+- **Testing production load.** Fuzzing, brute force, and race-condition loops
+  need explicit permission and tight rate limits.
 
-- The code path is reachable from a real user or network boundary
-- The input is genuinely user-controlled
-- The sink is meaningful and exploitable
-- The PoC works
-- The issue is not already covered by an advisory, CVE, or open ticket
-- The target is actually in scope for the bounty program
+## Verification gate — before submitting
+
+- [ ] Target, version, and vulnerability class are inside written scope
+- [ ] Entry point, attacker control, sink, and impact are each demonstrated
+- [ ] PoC is minimal, uses only my accounts/data, and includes a negative case
+- [ ] Duplicate/advisory search done; fix-bypass claims name the fix
+- [ ] Secrets and third-party data redacted; disclosure stays private until
+      the program's timeline allows publication
+
+## Reference
+
+Detailed material: `references/triage-catalog.md` — read it when implementing or reviewing in depth.

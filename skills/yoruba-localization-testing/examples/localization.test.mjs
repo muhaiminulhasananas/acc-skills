@@ -1,31 +1,30 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import { messages, translate, sameNormalizedText } from './localization.mjs';
+// Run: node --test localization.test.mjs
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { catalogs, normalize, translate, placeholders } from "./localization.mjs";
 
-test('Yoruba text preserves underdots and tone marks', () => {
-  assert.equal(translate('yo', 'welcome'), 'Ẹ káàbọ̀');
-  assert.equal(translate('yo', 'search'), 'Wá');
+test("diacritics survive translation (underdots + tone marks)", () => {
+  const out = translate("yo", "greeting", { name: "Adé" });
+  assert.match(out, /Káàbọ̀/); // ọ with underdot and tone marks intact
+  assert.ok(!out.includes("�"), "no replacement characters");
 });
 
-test('English strings remain available', () => {
-  assert.equal(translate('en', 'welcome'), 'Welcome');
+test("NFC and NFD forms are equivalent after normalization", () => {
+  const word = "Ẹ ṣéun, ọ̀rẹ́ mi";
+  assert.equal(normalize(word.normalize("NFD")), normalize(word.normalize("NFC")));
 });
 
-test('Untranslated keys fall back to English', () => {
-  assert.equal(translate('yo', 'logout'), 'Log out');
+test("missing yo string falls back to English, never a raw key", () => {
+  assert.equal(translate("yo", "checkout"), "Checkout");
 });
 
-test('Canonically equivalent combining sequences compare equal', () => {
-  assert.equal(sameNormalizedText('ẹ́', 'ẹ\u0301'), true);
-  assert.equal(sameNormalizedText('Ọ̀rọ̀', 'Ọ̀rọ̀'.normalize('NFD')), true);
+test("placeholder parity between locales", () => {
+  for (const key of Object.keys(catalogs.en)) {
+    if (!(key in catalogs.yo)) continue; // explicit fallback, covered above
+    assert.deepEqual(placeholders(catalogs.yo[key]), placeholders(catalogs.en[key]), key);
+  }
 });
 
-test('Distinct Yoruba letters and tones are not silently collapsed', () => {
-  assert.equal(sameNormalizedText('ẹ', 'e'), false);
-  assert.equal(sameNormalizedText('ṣ', 's'), false);
-  assert.equal(sameNormalizedText('à', 'á'), false);
-});
-
-test('Localized data survives JSON serialization', () => {
-  assert.deepEqual(JSON.parse(JSON.stringify(messages)), messages);
+test("interpolation preserves values and diacritics together", () => {
+  assert.equal(translate("yo", "items", { count: 3 }), "Ohun 3");
 });

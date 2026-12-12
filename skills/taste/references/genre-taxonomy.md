@@ -1,87 +1,149 @@
-# Visual-Genre Taxonomy
+# Visual Genre Taxonomy (taste reference)
 
-The named-genre catalog distilled from the reference corpus (a tour through a large
-generative visual-style library, plus a set of saved angelcore/hyperpop reels). Each
-name is effectively a **complete prompt-and-grade preset**: picking one inherits its
-palette, texture, lighting, and subject matter as a unit.
-
-Use this as a picker. Choose **one primary** genre and **at most one accent**. The main
-`SKILL.md` groups these into families and maps them to the current music-video project.
+Named genres are prompt-and-grade presets: choosing one inherits palette,
+texture, lighting, and subject matter as a unit. Pick **one primary** and
+**at most one accent** per piece (or per section, with deliberate contrast).
+Names below are working vocabulary, not canonical IDs — spellings vary by
+source library; families are the durable layer.
 
 ## Families and members
 
-### Ethereal / divine — *weightless, holy, glowing, soft*
-- **spiritualism** — religious iconography, halos, god-rays, devotional
-- **glacial folk** — cold blue + bone white, crystalline, minimal, calm
-- **beacons** — single light source in darkness, signal, hope
-- **zen core** — empty space, stillness, balance, muted
-- **fairy tale** — storybook, illustrated, soft enchantment
-- **cozy blanket** — warm, tactile, soft-focus comfort
+### Ethereal / divine — weightless, holy, glowing, soft
+spiritualism (halos, god-rays, devotional iconography) · glacial folk
+(cold blue + bone white, crystalline, calm) · beacons (single light in
+darkness) · zen core (empty space, stillness) · fairy tale (storybook
+enchantment) · cozy blanket (warm tactile soft-focus)
 
-### Hyperpop / Y2K-cyber — *glossy, chrome, neon, kawaii-cyber*
-- **cyberdelia** — psychedelic cyber, saturated, melting digital
-- **acid house** — rave graphics, smileys, high-saturation acid color
-- **acid nora** — acid-toned painterly, warped
-- **neo aggressano** — aggressive maximal hyperpop, clashing color
-- **new liquid** — wet chrome, liquid metal, glossy reflection
-- **8-bit / pixel** — retro game pixels, dithered, lo-fi digital
+### Hyperpop / Y2K-cyber — glossy, chrome, neon
+cyberdelia (saturated melting digital) · acid house (rave graphics, acid
+color) · acid-toned painterly warp · neo-aggressano (maximal clashing
+hyperpop) · new liquid (wet chrome, liquid metal) · pixel/8-bit (dithered
+retro digital) · candy-cyber portrait (pink hair, chrome, blue sky)
 
-### Dark / occult — *high-contrast, ominous, grain*
-- **dark academia** — moody scholarly, sepia, candlelit, gothic
-- **smoke nostalgia** — hazy, smoky, faded memory
-- **communist core** — red star, propaganda poster, bold red/black
-- **abstract tech** — schematic, cold, technical abstraction
-- **microzoathic** — strange organic-dark microscopic forms
+### Dark / occult — high contrast, ominous, grain
+dark academia (candlelit, sepia, gothic) · smoke nostalgia (hazy faded
+memory) · propaganda-poster red/black · abstract tech (cold schematic) ·
+micro-organic dark forms · hero-on-black macro (single object, black void)
 
-### Retro / print — *flat, graphic, halftone, nostalgic*
-- **retro surfers** — 60s–70s surf, sun-faded, beachy
-- **art deco** — geometric gold, 1920s elegance, symmetry
-- **adventure pulp** — pulp comic covers, dramatic, vintage
-- **classic advertising** — mid-century ad illustration
-- **magazine collage** — cut-paper, editorial collage, layered
-- **bumper stickers** — sticker-bomb, kitsch, layered decals
-- **retro print / riso** — limited-palette print, halftone, misregistration
-- **neo lisboa** — tiled, azulejo-inspired, Mediterranean print
-- **factory pomo** — postmodern industrial graphic
-- **2026 austurbano** — near-future urban editorial
+### Retro / print — flat, graphic, nostalgic
+retro surfers (sun-faded 60s–70s) · art deco (geometric gold symmetry) ·
+adventure pulp (comic covers) · classic advertising (mid-century) ·
+magazine collage (cut-paper editorial) · bumper stickers (sticker-bomb
+kitsch) · riso print (limited palette, halftone, misregistration) ·
+azulejo tile print · factory pomo (industrial graphic)
 
-### Organic / textural — *tactile, macro, woven, wet*
-- **microbiology core** — cells, micro-organic, petri textures
-- **weaving patterns** — woven fiber, textile, interlace
-- **fruitage retro** — fruit/produce, saturated, glossy still-life
-- **pacific punk wave** — wet, oceanic, washed graphic
-- **shape design** — bold flat shapes, Bauhaus-ish forms
-- **colour fusion** — blended gradients, color-field
+### Organic / textural — tactile, macro, wet
+microbiology core (cells, petri textures) · weaving patterns (fiber,
+interlace) · fruitage retro (glossy still-life) · pacific punk wave (wet
+oceanic graphic) · shape design (bold flat forms) · colour fusion
+(gradient color-fields)
 
-### Systemic / data — *gridded, generative, schematic*
-- **numbers** — numeric typography, ledgers, counting
-- **mazes** — labyrinth, path, grid puzzle
-- **code web** — node graphs, network, connections
-- **heatmap** — thermal color mapping, data gradients
-- **the builds** — constructed/blueprint, architectural systems
-- **multilayer** — stacked transparent layers, depth
-- **scrapbooking** — assembled keepsakes, layered ephemera
+### Systemic / data — gridded, generative, schematic
+numbers (numeric typography) · mazes · code web (node graphs) · heatmap ·
+blueprint/builds · multilayer (stacked transparency) · scrapbooking
+(layered ephemera)
 
-### Cultural / kitsch — *loud, specific, referential*
-- **catholic kitsch** — devotional kitsch, gilded saints
-- **mexendero / megadero / cubanista** — Latin-American vernacular graphic
-- **asian chic / asian store** — East-Asian retail/pop vernacular
-- **battle of culture** — clashing cultural motifs
-- **premium brands** — luxury packaging, refined commercial
-- **pro collectibles** — trading-card / collectible framing
-- **diaper design / suburbia / ivy league / sharp preppy** — Americana suburban/preppy
-- **carnival difference** — festival, maximal celebration
-- **men x soft club / faces** — portrait-forward, soft club
-- **gomu / proteum aero / ice core / visual hex / vidcoms / anti-ai / photo-first** — misc presets observed
+### Cultural / kitsch — loud, specific, referential
+catholic kitsch (gilded devotional) · Latin-American vernacular graphic ·
+East-Asian retail pop · battle of culture (clashing motifs) · premium
+brands (luxury packaging) · trading-card collectibles · Americana
+suburbia/preppy · carnival maximalism · soft-club portrait
 
-> The exact spelling/membership of some preset names is transcribed from low-resolution
-> screen frames and may vary slightly from the source app's labels. The **families** are the
-> durable, reusable layer; treat individual names as inspiration tags, not canonical IDs.
+## Using a genre as a preset
+1. Match genre to the section's emotional job (see shot-plan table in SKILL.md).
+2. Translate to a generation prompt: palette + texture + subject + light +
+   camera motion + global suffix (aspect, cinematic, grain, no text).
+3. One accent color per shot; generate 6–10, keep 2–3.
+4. Never mix more than primary + accent in one section.
+5. When a measured grade will be applied downstream, strip color language
+   from prompts and let the pack supply it (taste-distillation/application).
 
-## How to use a genre as a preset
+## Pairings that work (examples)
+- Ethereal + hyperpop: holy light and crystalline bloom punctuated by
+  chrome/neon — the angelcore/cloud-trance brief.
+- Dark/occult + retro/print: candlelit grain with halftone poster graphics.
+- Organic + systemic: macro biology under data overlays (heatmap, grids).
+- Glacial folk alone: cold minimal outro/ambient pieces.
+Pairings fail when both families demand the accent role in the same shot;
+assign each family its sections or its layer (subject vs background).
 
-1. Pick the genre that matches the section's emotional job (see the shot plan in `SKILL.md`).
-2. Translate it into a fal.ai prompt by combining: *its palette + its texture + its subject*,
-   then append the project's global suffix (`9:16, cinematic, film grain, volumetric light, no text`).
-3. Keep one accent color; render 6–10; keep 2–3.
-4. Never mix more than primary + one accent across a single section, or the edit loses coherence.
+## Reference annotation template
+```text
+Reference: <clip/still, timestamp>
+Take: <palette / light / texture / motion / subject — be specific>
+Leave: <typography / UI chrome / subject matter not wanted>
+Maps to: <section of the song/piece>
+```
+Unannotated references produce arguments; annotated ones produce direction.
+
+## Beat-mapped production example (138 BPM track, ~2:05)
+
+Constants: beat 0.4348s; at 30fps 13.04 frames/beat, bar 52.2 frames,
+8-bar phrase 13.91s. Structure intro → verse → drop → bridge → drop → outro.
+
+| Section | Lean | Grammar | Shots |
+| --- | --- | --- | --- |
+| Intro | ethereal, near-black | slow push, no cuts | ember bloom, gold shaft, dust rising |
+| Verse | dark macro hero-on-black | hard cuts every 2 beats | key, eye, gear, water drop, petal |
+| Drop | hyperpop crystalline | speed-ramp in, cut on the one | candy-pink figure, chrome, iridescent bokeh, ascension |
+| Bridge | spiritualism, weightless | one held shot, color-pop | clouds + halo, single red accent |
+| Drop 2 | intensified drop | flash blooms on transients | wings open, glitter burst, light leaks |
+| Outro | glacial folk | slow fade to black | crystal dissolving, ember dying |
+
+Prompt presets for this brief (append global suffix: 9:16, vertical,
+cinematic, film grain, volumetric light, no text, no watermark):
+- Divine void / macro hero / crystalline bloom / candy-cyber portrait /
+  winged ascension / cold outro — full texts in SKILL.md step 5.
+Generate 6–10 per preset, keep 2–3; animate stills or generate short clips
+with slow camera language stated.
+
+## Assembly recipes
+```bash
+# Reframe landscape/raw to 9:16 center crop
+ffmpeg -i in.mp4 -vf "crop=ih*9/16:ih,scale=1080:1920" v.mp4
+# Cut exactly N beats (2 beats at 138 BPM = 0.8696s) — re-encode for accuracy
+ffmpeg -i in.mp4 -t 0.8696 -c:v libx264 -c:a aac beat2.mp4
+# Concatenate selects (same codec/params required for stream copy)
+for f in selects/*.mp4; do echo "file '$f'"; done > concat.txt
+ffmpeg -f concat -safe 0 -i concat.txt -c copy verse.mp4
+# Strip capture UI chrome (crop top/bottom bands; verify per source)
+ffmpeg -i reel.mp4 -vf "crop=iw:ih-300:0:150" clean.mp4
+```
+
+## Programmatic composition skeleton (Remotion shape)
+```tsx
+const FPS = 30, BPM = 138;
+const beat = (n: number) => Math.round(n * (60 / BPM) * FPS);
+// Verse: macro inserts, hard cut every 2 beats
+<Sequence from={beat(0)} durationInFrames={beat(2)}><Video src="/selects/key.mp4" /></Sequence>
+<Sequence from={beat(2)} durationInFrames={beat(2)}><Video src="/selects/eye.mp4" /></Sequence>
+// Drop: crystalline bloom + flash on the one
+<Sequence from={beat(8)} durationInFrames={beat(16)}><Video src="/selects/crystalline.mp4" /></Sequence>
+<Sequence from={beat(8)} durationInFrames={beat(1)}><Bloom /></Sequence>
+```
+Bloom/flash: radial gradient, screen blend, opacity keyframed 0→1→0 over
+~12 frames. Render with the composition tool's CLI; bind the audio track;
+export per platform with cover frame chosen deliberately.
+
+## Pipeline layering
+Direction (this skill) → song structure map → b-roll generation → beat-cut
+assembly → composition/overlays/lyrics → motion timing (easing, particles,
+transitions) → transition audio (risers/impacts) → grade + pacing → platform
+versions/captions/cover. Skipping the direction layer makes every later
+layer guess; skipping review against the brief makes taste drift invisible.
+
+## Caption and typography rules by family
+- Ethereal/hyperpop lyric sections: all-caps, keyword highlight in accent,
+  synced to vocal; pure visualizers carry no captions.
+- Retro/print: typography is part of the genre — halftone, poster type,
+  collage labels — but generated text garbles; set type in the composer.
+- Systemic/data: numeric/mono type as texture; keep real data honest if
+  numbers imply facts.
+- Dark/occult: sparse serif or archival type, low frequency, high contrast.
+
+## Sound-design pairing
+Transition risers/impacts sell beat cuts; bloom flashes pair with transient
+hits; bridge holds breathe with pad swells; outro fades audio and image
+together. Generated transition audio is an ingredient, not the track; the
+track's own arrangement remains the timeline authority. Loudness-normalize
+exports per platform and check on phone speakers — sub-heavy mixes vanish.

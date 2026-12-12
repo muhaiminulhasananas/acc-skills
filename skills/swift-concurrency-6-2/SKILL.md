@@ -1,216 +1,111 @@
 ---
 name: swift-concurrency-6-2
-description: Swift 6.2 Approachable Concurrency — single-threaded by default, @concurrent for explicit background offloading, isolated conformances for main actor types. Use when adopting Swift 6.2 concurrency — offloading with @concurrent or resolving main-actor isolation.
+description: Adopt Swift 6.2 approachable concurrency — main-actor-by-default code, async functions that stay on the caller's actor, isolated protocol conformances, and explicit @concurrent offloading for heavy work. Use when migrating a Swift project to 6.2, resolving data-race diagnostics, or deciding where code should run.
 ---
 
 # Swift 6.2 Approachable Concurrency
 
-Patterns for adopting Swift 6.2's concurrency model where code runs single-threaded by default and concurrency is introduced explicitly. Eliminates common data-race errors without sacrificing performance.
+Swift 6.2 reverses the old default. Instead of async code implicitly hopping
+to background threads (and producing data-race errors in code that looked
+safe), code stays on the caller's actor — typically the main actor for app
+code — and parallelism becomes an explicit, deliberate choice. Most app code
+is naturally single-threaded; the model finally admits it.
 
-## When to Activate
+Verify the exact build settings and availability against your Xcode/Swift
+version before applying snippets: approachable-concurrency features are
+opt-in per target (main-actor default isolation and nonisolated-nonsending
+behavior are separate switches), and library targets should adopt more
+cautiously than app targets.
 
-- Migrating Swift 5.x or 6.0/6.1 projects to Swift 6.2
-- Resolving data-race safety compiler errors
-- Designing MainActor-based app architecture
-- Offloading CPU-intensive work to background threads
-- Implementing protocol conformances on MainActor-isolated types
-- Enabling Approachable Concurrency build settings in Xcode 26
+## The mental model
 
-## Core Problem: Implicit Background Offloading
-
-In Swift 6.1 and earlier, async functions could be implicitly offloaded to background threads, causing data-race errors even in seemingly safe code:
+- **Default: main actor.** With default isolation enabled for an app target,
+  types are main-actor isolated unless marked otherwise, globals are safe,
+  and async functions resume on the actor they were called from.
+- **Suspension is not parallelism.** `await` on a network call frees the main
+  actor while waiting; it does not need a background thread. Only CPU-bound
+  work (image processing, compression, heavy parsing) benefits from leaving.
+- **Offloading is explicit.** Mark genuinely heavy, self-contained work
+  `@concurrent` (on a `nonisolated` type/function) and `await` it from the
+  main actor. Inputs and outputs crossing that boundary must be `Sendable`.
 
 ```swift
-// Swift 6.1: ERROR
 @MainActor
-final class StickerModel {
-    let photoProcessor = PhotoProcessor()
+final class PhotoModel {
+    private(set) var thumbnail: Image?
 
-    func extractSticker(_ item: PhotosPickerItem) async throws -> Sticker? {
-        guard let data = try await item.loadTransferable(type: Data.self) else { return nil }
-
-        // Error: Sending 'self.photoProcessor' risks causing data races
-        return await photoProcessor.extractSticker(data: data, with: item.itemIdentifier)
-    }
-}
-```
-
-Swift 6.2 fixes this: async functions stay on the calling actor by default.
-
-```swift
-// Swift 6.2: OK — async stays on MainActor, no data race
-@MainActor
-final class StickerModel {
-    let photoProcessor = PhotoProcessor()
-
-    func extractSticker(_ item: PhotosPickerItem) async throws -> Sticker? {
-        guard let data = try await item.loadTransferable(type: Data.self) else { return nil }
-        return await photoProcessor.extractSticker(data: data, with: item.itemIdentifier)
-    }
-}
-```
-
-## Core Pattern — Isolated Conformances
-
-MainActor types can now conform to non-isolated protocols safely:
-
-```swift
-protocol Exportable {
-    func export()
-}
-
-// Swift 6.1: ERROR — crosses into main actor-isolated code
-// Swift 6.2: OK with isolated conformance
-extension StickerModel: @MainActor Exportable {
-    func export() {
-        photoProcessor.exportAsPNG()
-    }
-}
-```
-
-The compiler ensures the conformance is only used on the main actor:
-
-```swift
-// OK — ImageExporter is also @MainActor
-@MainActor
-struct ImageExporter {
-    var items: [any Exportable]
-
-    mutating func add(_ item: StickerModel) {
-        items.append(item)  // Safe: same actor isolation
-    }
-}
-
-// ERROR — nonisolated context can't use MainActor conformance
-nonisolated struct ImageExporter {
-    var items: [any Exportable]
-
-    mutating func add(_ item: StickerModel) {
-        items.append(item)  // Error: Main actor-isolated conformance cannot be used here
-    }
-}
-```
-
-## Core Pattern — Global and Static Variables
-
-Protect global/static state with MainActor:
-
-```swift
-// Swift 6.1: ERROR — non-Sendable type may have shared mutable state
-final class StickerLibrary {
-    static let shared: StickerLibrary = .init()  // Error
-}
-
-// Fix: Annotate with @MainActor
-@MainActor
-final class StickerLibrary {
-    static let shared: StickerLibrary = .init()  // OK
-}
-```
-
-### MainActor Default Inference Mode
-
-Swift 6.2 introduces a mode where MainActor is inferred by default — no manual annotations needed:
-
-```swift
-// With MainActor default inference enabled:
-final class StickerLibrary {
-    static let shared: StickerLibrary = .init()  // Implicitly @MainActor
-}
-
-final class StickerModel {
-    let photoProcessor: PhotoProcessor
-    var selection: [PhotosPickerItem]  // Implicitly @MainActor
-}
-
-extension StickerModel: Exportable {  // Implicitly @MainActor conformance
-    func export() {
-        photoProcessor.exportAsPNG()
-    }
-}
-```
-
-This mode is opt-in and recommended for apps, scripts, and other executable targets.
-
-## Core Pattern — @concurrent for Background Work
-
-When you need actual parallelism, explicitly offload with `@concurrent`:
-
-> **Important:** This example requires Approachable Concurrency build settings — SE-0466 (MainActor default isolation) and SE-0461 (NonisolatedNonsendingByDefault). With these enabled, `extractSticker` stays on the caller's actor, making mutable state access safe. **Without these settings, this code has a data race** — the compiler will flag it.
-
-```swift
-nonisolated final class PhotoProcessor {
-    private var cachedStickers: [String: Sticker] = [:]
-
-    func extractSticker(data: Data, with id: String) async -> Sticker {
-        if let sticker = cachedStickers[id] {
-            return sticker
-        }
-
-        let sticker = await Self.extractSubject(from: data)
-        cachedStickers[id] = sticker
-        return sticker
+    func load(data: Data) async {
+        // Stays on the main actor across the await; state access is safe.
+        thumbnail = await Self.makeThumbnail(data)  // heavy part offloaded
     }
 
-    // Offload expensive work to concurrent thread pool
     @concurrent
-    static func extractSubject(from data: Data) async -> Sticker { /* ... */ }
+    nonisolated static func makeThumbnail(_ data: Data) async -> Image {
+        // CPU-bound decode/resize on the concurrent pool.
+        Image(decoding: data).resized(to: 256)
+    }
 }
-
-// Callers must await
-let processor = PhotoProcessor()
-processedPhotos[item.id] = await processor.extractSticker(data: data, with: item.id)
 ```
 
-To use `@concurrent`:
-1. Mark the containing type as `nonisolated`
-2. Add `@concurrent` to the function
-3. Add `async` if not already asynchronous
-4. Add `await` at call sites
+## Isolated conformances
 
-## Key Design Decisions
+A main-actor type can conform to a protocol with its isolation attached —
+`extension Model: @MainActor Exportable` — and the compiler then only allows
+that conformance to be used from the main actor. This replaces the old
+workarounds (`nonisolated` methods reaching into isolated state, unchecked
+`Sendable` claims) with a checked guarantee. If a nonisolated context needs
+the conformance, that is a design signal: split the protocol or move the
+requirement, do not silence the diagnostic.
 
-| Decision | Rationale |
-|----------|-----------|
-| Single-threaded by default | Most natural code is data-race free; concurrency is opt-in |
-| Async stays on calling actor | Eliminates implicit offloading that caused data-race errors |
-| Isolated conformances | MainActor types can conform to protocols without unsafe workarounds |
-| `@concurrent` explicit opt-in | Background execution is a deliberate performance choice, not accidental |
-| MainActor default inference | Reduces boilerplate `@MainActor` annotations for app targets |
-| Opt-in adoption | Non-breaking migration path — enable features incrementally |
+## Migration workflow
 
-## Migration Steps
+1. **Inventory the current state:** Swift language mode per target, existing
+   `@MainActor` annotations, `DispatchQueue` usage, `@unchecked Sendable`.
+2. **Enable settings incrementally**, one target at a time, app targets
+   first. Fix diagnostics by understanding them: each one marks a real
+   isolation question, and the fix is usually "this belongs on the main
+   actor" or "this value must be `Sendable`", rarely "add an annotation to
+   make it quiet".
+3. **Remove now-redundant annotations** where default isolation covers them;
+   keep explicit isolation at module boundaries where it documents intent.
+4. **Profile before offloading.** Use Instruments/signposts to find actual
+   main-thread stalls; add `@concurrent` only there. Offloading everything
+   reintroduces the complexity the model removed, plus context-switch cost.
+5. **Test under stress:** thread sanitizer where applicable, rapid
+   navigation/cancellation paths, and background/foreground transitions.
 
-1. **Enable in Xcode**: Swift Compiler > Concurrency section in Build Settings
-2. **Enable in SPM**: Use `SwiftSettings` API in package manifest
-3. **Use migration tooling**: Automatic code changes via swift.org/migration
-4. **Start with MainActor defaults**: Enable inference mode for app targets
-5. **Add `@concurrent` where needed**: Profile first, then offload hot paths
-6. **Test thoroughly**: Data-race issues become compile-time errors
+## Decision guide
 
-## Best Practices
+| Situation | Choice |
+| --- | --- |
+| UI state, view models, app logic | Main actor (default) |
+| Waiting on network/disk | `async` on the caller's actor |
+| CPU-bound transform of `Sendable` data | `@concurrent` |
+| Shared mutable state with its own lifecycle | A dedicated `actor` |
+| Legacy queue-based code that works | Leave it; migrate when touched |
 
-- **Start on MainActor** — write single-threaded code first, optimize later
-- **Use `@concurrent` only for CPU-intensive work** — image processing, compression, complex computation
-- **Enable MainActor inference mode** for app targets that are mostly single-threaded
-- **Profile before offloading** — use Instruments to find actual bottlenecks
-- **Protect globals with MainActor** — global/static mutable state needs actor isolation
-- **Use isolated conformances** instead of `nonisolated` workarounds or `@Sendable` wrappers
-- **Migrate incrementally** — enable features one at a time in build settings
+## Pitfalls
 
-## Anti-Patterns to Avoid
+- Marking everything `@concurrent` "for performance" without profiling —
+  most async code is waiting, not computing.
+- `nonisolated` or `@unchecked Sendable` used to silence diagnostics whose
+  underlying race is real.
+- Assuming async means background: in this model it means the opposite, and
+  code that secretly relied on background execution will now block the UI —
+  find those spots by profiling, not by guessing.
+- Enabling default isolation in a library target and changing its public
+  contract for every consumer.
+- Mutable global state outside any actor; protect it or eliminate it.
 
-- Applying `@concurrent` to every async function (most don't need background execution)
-- Using `nonisolated` to suppress compiler errors without understanding isolation
-- Keeping legacy `DispatchQueue` patterns when actors provide the same safety
-- Skipping `model.availability` checks in concurrency-related Foundation Models code
-- Fighting the compiler — if it reports a data race, the code has a real concurrency issue
-- Assuming all async code runs in the background (Swift 6.2 default: stays on calling actor)
+## Verification gate
 
-## When to Use
+- [ ] Build settings confirmed against the actual toolchain, per target
+- [ ] Diagnostics fixed by isolation decisions, not suppression annotations
+- [ ] `@concurrent` only on profiled CPU-bound work with `Sendable` boundaries
+- [ ] Isolated conformances used instead of unchecked workarounds
+- [ ] Cancellation, rapid navigation, and lifecycle transitions tested
+- [ ] No new `@unchecked Sendable` without a written justification
 
-- All new Swift 6.2+ projects (Approachable Concurrency is the recommended default)
-- Migrating existing apps from Swift 5.x or 6.0/6.1 concurrency
-- Resolving data-race safety compiler errors during Xcode 26 adoption
-- Building MainActor-centric app architectures (most UI apps)
-- Performance optimization — offloading specific heavy computations to background
+## Reference
+
+Detailed material: `references/migration-details.md` — read it when implementing or reviewing in depth.

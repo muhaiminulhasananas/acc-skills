@@ -1,315 +1,134 @@
 ---
 name: springboot-patterns
-description: Spring Boot architecture patterns, REST API design, layered services, data access, caching, async processing, and logging. Use for Java Spring Boot backend work. Use when building or reviewing a Spring Boot backend — REST layer, services, data access, caching, or async work.
-metadata:
-  origin: ECC
+description: Design and review Spring Boot backends — layered architecture, REST endpoints with validation and ProblemDetail errors, transactions, Spring Data access without N+1 traps, caching, async work, and observability. Use when building or refactoring a Java Spring Boot service or API.
 ---
 
-# Spring Boot Development Patterns
+# Spring Boot Patterns
 
-Spring Boot architecture and API patterns for scalable, production-grade services.
+Spring Boot rewards boring structure: thin controllers, services that own
+transactions and rules, repositories that only fetch and store, and errors
+shaped in one place. Most production pain comes from violating those seams —
+logic in controllers, transactions spanning network calls, entities leaking
+into API responses, and queries that work in tests and melt under load.
 
-## When to Activate
+## Layering
 
-- Building REST APIs with Spring MVC or WebFlux
-- Structuring controller → service → repository layers
-- Configuring Spring Data JPA, caching, or async processing
-- Adding validation, exception handling, or pagination
-- Setting up profiles for dev/staging/production environments
-- Implementing event-driven patterns with Spring Events or Kafka
+```text
+Controller  HTTP concerns only: parse, validate shape, map to DTOs, status codes
+Service     business rules, transaction boundaries, orchestration
+Repository  persistence only; no business decisions
+Domain/DTO  records for requests/responses; entities never serialized directly
+```
 
-## REST API Structure
+Constructor injection everywhere; field injection hides dependencies and
+breaks plain unit tests. Keep packages by feature (`orders/`, `billing/`)
+rather than by layer once the service grows past a handful of classes.
+
+## REST endpoints
 
 ```java
 @RestController
-@RequestMapping("/api/markets")
-@Validated
-class MarketController {
-  private final MarketService marketService;
+@RequestMapping("/api/orders")
+class OrderController {
+  private final OrderService orders;
 
-  MarketController(MarketService marketService) {
-    this.marketService = marketService;
-  }
+  OrderController(OrderService orders) { this.orders = orders; }
 
   @GetMapping
-  ResponseEntity<Page<MarketResponse>> list(
-      @RequestParam(defaultValue = "0") int page,
-      @RequestParam(defaultValue = "20") int size) {
-    Page<Market> markets = marketService.list(PageRequest.of(page, size));
-    return ResponseEntity.ok(markets.map(MarketResponse::from));
+  Page<OrderSummary> list(@PageableDefault(size = 20) Pageable page) {
+    return orders.list(page);
   }
 
   @PostMapping
-  ResponseEntity<MarketResponse> create(@Valid @RequestBody CreateMarketRequest request) {
-    Market market = marketService.create(request);
-    return ResponseEntity.status(HttpStatus.CREATED).body(MarketResponse.from(market));
+  ResponseEntity<OrderSummary> create(@Valid @RequestBody CreateOrder req) {
+    var created = orders.create(req);
+    return ResponseEntity.created(URI.create("/api/orders/" + created.id()))
+        .body(created);
   }
+}
+
+record CreateOrder(
+    @NotBlank @Size(max = 120) String customerRef,
+    @NotEmpty List<@Valid Line> lines) {
+  record Line(@NotBlank String sku, @Min(1) int quantity) {}
 }
 ```
 
-## Repository Pattern (Spring Data JPA)
+- Validate at the boundary with Bean Validation; re-check invariants that
+  depend on state (stock, ownership) in the service.
+- Cap page size server-side; an unbounded `size=100000` is a self-DoS.
+- Return `201` with a `Location` for creation, `204` for empty success, and
+  consistent error bodies via `ProblemDetail` (RFC 9457) from one
+  `@RestControllerAdvice`. Never leak stack traces or SQL messages.
 
-```java
-public interface MarketRepository extends JpaRepository<MarketEntity, Long> {
-  @Query("select m from MarketEntity m where m.status = :status order by m.volume desc")
-  List<MarketEntity> findActive(@Param("status") MarketStatus status, Pageable pageable);
-}
-```
+## Transactions
 
-## Service Layer with Transactions
+- `@Transactional` on service methods, `readOnly = true` for queries.
+- Keep transactions short and free of remote calls: an HTTP request inside a
+  transaction holds a database connection hostage to another system's latency.
+  Persist intent, commit, then call out (or use an outbox for reliability).
+- Remember self-invocation bypasses the proxy: calling a `@Transactional`
+  method from the same class silently runs without a transaction. Split the
+  bean or restructure.
+- Choose isolation deliberately for money/inventory paths; optimistic locking
+  (`@Version`) beats long pessimistic locks for most contention patterns.
 
-```java
-@Service
-public class MarketService {
-  private final MarketRepository repo;
+## Data access without the traps
 
-  public MarketService(MarketRepository repo) {
-    this.repo = repo;
-  }
+- Derived queries and `@Query` with bound parameters only — string-built
+  JPQL/SQL is an injection hole and a plan-cache killer.
+- Fetch associations intentionally: entity graphs or fetch joins for known
+  access patterns; watch logs for N+1 (one query, then hundreds). Test with
+  realistic row counts, not three seed rows.
+- Project to DTOs in queries for list endpoints instead of loading entities.
+- Migrations (Flyway/Liquibase) are code: reviewed, forward-only in
+  production, and tested against a production-like schema.
 
-  @Transactional
-  public Market create(CreateMarketRequest request) {
-    MarketEntity entity = MarketEntity.from(request);
-    MarketEntity saved = repo.save(entity);
-    return Market.from(saved);
-  }
-}
-```
+## Caching and async
 
-## DTOs and Validation
+- Cache at the service layer with explicit keys and TTLs; cache stampedes
+  and stale-after-write are the usual failures. Evict or update on write in
+  the same flow, and never cache per-user data under a shared key.
+- `@Async` needs a configured executor with bounded queues and a rejection
+  policy; the default unbounded setup hides overload until memory runs out.
+  Async work must be idempotent — retries and restarts will replay it.
+- Scheduled jobs: guard against multi-instance double-runs (locking or
+  leader election) and make each run safe to repeat.
 
-```java
-public record CreateMarketRequest(
-    @NotBlank @Size(max = 200) String name,
-    @NotBlank @Size(max = 2000) String description,
-    @NotNull @FutureOrPresent Instant endDate,
-    @NotEmpty List<@NotBlank String> categories) {}
+## External calls
 
-public record MarketResponse(Long id, String name, MarketStatus status) {
-  static MarketResponse from(Market market) {
-    return new MarketResponse(market.id(), market.name(), market.status());
-  }
-}
-```
+Set connect/read timeouts on every client; retry only idempotent operations
+with backoff and jitter; add a circuit breaker where a dependency's failure
+should degrade rather than cascade. Log the dependency, duration, and outcome
+— not payloads containing personal data.
 
-## Exception Handling
+## Observability and configuration
 
-```java
-@ControllerAdvice
-class GlobalExceptionHandler {
-  @ExceptionHandler(MethodArgumentNotValidException.class)
-  ResponseEntity<ApiError> handleValidation(MethodArgumentNotValidException ex) {
-    String message = ex.getBindingResult().getFieldErrors().stream()
-        .map(e -> e.getField() + ": " + e.getDefaultMessage())
-        .collect(Collectors.joining(", "));
-    return ResponseEntity.badRequest().body(ApiError.validation(message));
-  }
+- Structured logs with a correlation id propagated across services; metrics
+  via Micrometer; health endpoints that distinguish liveness from readiness.
+- Profiles per environment; secrets from environment/secret store, never in
+  `application.yml` committed to git. Fail fast at startup on missing config.
+- Connection pool sized from load evidence, with timeouts; virtual threads
+  (where the Boot/Java version supports them) change the calculus — verify
+  against your versions rather than assuming.
 
-  @ExceptionHandler(AccessDeniedException.class)
-  ResponseEntity<ApiError> handleAccessDenied() {
-    return ResponseEntity.status(HttpStatus.FORBIDDEN).body(ApiError.of("Forbidden"));
-  }
+## Pitfalls
 
-  @ExceptionHandler(Exception.class)
-  ResponseEntity<ApiError> handleGeneric(Exception ex) {
-    // Log unexpected errors with stack traces
-    return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-        .body(ApiError.of("Internal server error"));
-  }
-}
-```
+- Entities as API responses: lazy-loading explosions and accidental field exposure.
+- `@Transactional` on controllers, or transactions spanning remote calls.
+- Pagination without a stable sort — pages overlap and skip rows.
+- Caching before measuring; the cache becomes the bug.
+- Catching `Exception` and returning 200 with an error string.
 
-## Caching
+## Verification gate
 
-Requires `@EnableCaching` on a configuration class.
+- [ ] Controllers thin; rules and transactions in services; DTOs at the edge
+- [ ] Validation, capped pagination with stable sort, ProblemDetail errors
+- [ ] No N+1 on list paths under realistic data; parameters bound everywhere
+- [ ] Cache keys/TTL/eviction and async idempotency reasoned through
+- [ ] Timeouts, retries, and pool sizes set from evidence, not defaults
+- [ ] Logs structured with correlation ids; no secrets or PII in logs/config
 
-```java
-@Service
-public class MarketCacheService {
-  private final MarketRepository repo;
+## Reference
 
-  public MarketCacheService(MarketRepository repo) {
-    this.repo = repo;
-  }
-
-  @Cacheable(value = "market", key = "#id")
-  public Market getById(Long id) {
-    return repo.findById(id)
-        .map(Market::from)
-        .orElseThrow(() -> new EntityNotFoundException("Market not found"));
-  }
-
-  @CacheEvict(value = "market", key = "#id")
-  public void evict(Long id) {}
-}
-```
-
-## Async Processing
-
-Requires `@EnableAsync` on a configuration class.
-
-```java
-@Service
-public class NotificationService {
-  @Async
-  public CompletableFuture<Void> sendAsync(Notification notification) {
-    // send email/SMS
-    return CompletableFuture.completedFuture(null);
-  }
-}
-```
-
-## Logging (SLF4J)
-
-```java
-@Service
-public class ReportService {
-  private static final Logger log = LoggerFactory.getLogger(ReportService.class);
-
-  public Report generate(Long marketId) {
-    log.info("generate_report marketId={}", marketId);
-    try {
-      // logic
-    } catch (Exception ex) {
-      log.error("generate_report_failed marketId={}", marketId, ex);
-      throw ex;
-    }
-    return new Report();
-  }
-}
-```
-
-## Middleware / Filters
-
-```java
-@Component
-public class RequestLoggingFilter extends OncePerRequestFilter {
-  private static final Logger log = LoggerFactory.getLogger(RequestLoggingFilter.class);
-
-  @Override
-  protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
-      FilterChain filterChain) throws ServletException, IOException {
-    long start = System.currentTimeMillis();
-    try {
-      filterChain.doFilter(request, response);
-    } finally {
-      long duration = System.currentTimeMillis() - start;
-      log.info("req method={} uri={} status={} durationMs={}",
-          request.getMethod(), request.getRequestURI(), response.getStatus(), duration);
-    }
-  }
-}
-```
-
-## Pagination and Sorting
-
-```java
-PageRequest page = PageRequest.of(pageNumber, pageSize, Sort.by("createdAt").descending());
-Page<Market> results = marketService.list(page);
-```
-
-## Error-Resilient External Calls
-
-```java
-public <T> T withRetry(Supplier<T> supplier, int maxRetries) {
-  int attempts = 0;
-  while (true) {
-    try {
-      return supplier.get();
-    } catch (Exception ex) {
-      attempts++;
-      if (attempts >= maxRetries) {
-        throw ex;
-      }
-      try {
-        Thread.sleep((long) Math.pow(2, attempts) * 100L);
-      } catch (InterruptedException ie) {
-        Thread.currentThread().interrupt();
-        throw ex;
-      }
-    }
-  }
-}
-```
-
-## Rate Limiting (Filter + Bucket4j)
-
-**Security Note**: The `X-Forwarded-For` header is untrusted by default because clients can spoof it.
-Only use forwarded headers when:
-1. Your app is behind a trusted reverse proxy (nginx, AWS ALB, etc.)
-2. You have registered `ForwardedHeaderFilter` as a bean
-3. You have configured `server.forward-headers-strategy=NATIVE` or `FRAMEWORK` in application properties
-4. Your proxy is configured to overwrite (not append to) the `X-Forwarded-For` header
-
-When `ForwardedHeaderFilter` is properly configured, `request.getRemoteAddr()` will automatically
-return the correct client IP from the forwarded headers. Without this configuration, use
-`request.getRemoteAddr()` directly—it returns the immediate connection IP, which is the only
-trustworthy value.
-
-```java
-@Component
-public class RateLimitFilter extends OncePerRequestFilter {
-  private final Map<String, Bucket> buckets = new ConcurrentHashMap<>();
-
-  /*
-   * SECURITY: This filter uses request.getRemoteAddr() to identify clients for rate limiting.
-   *
-   * If your application is behind a reverse proxy (nginx, AWS ALB, etc.), you MUST configure
-   * Spring to handle forwarded headers properly for accurate client IP detection:
-   *
-   * 1. Set server.forward-headers-strategy=NATIVE (for cloud platforms) or FRAMEWORK in
-   *    application.properties/yaml
-   * 2. If using FRAMEWORK strategy, register ForwardedHeaderFilter:
-   *
-   *    @Bean
-   *    ForwardedHeaderFilter forwardedHeaderFilter() {
-   *        return new ForwardedHeaderFilter();
-   *    }
-   *
-   * 3. Ensure your proxy overwrites (not appends) the X-Forwarded-For header to prevent spoofing
-   * 4. Configure server.tomcat.remoteip.trusted-proxies or equivalent for your container
-   *
-   * Without this configuration, request.getRemoteAddr() returns the proxy IP, not the client IP.
-   * Do NOT read X-Forwarded-For directly—it is trivially spoofable without trusted proxy handling.
-   */
-  @Override
-  protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
-      FilterChain filterChain) throws ServletException, IOException {
-    // Use getRemoteAddr() which returns the correct client IP when ForwardedHeaderFilter
-    // is configured, or the direct connection IP otherwise. Never trust X-Forwarded-For
-    // headers directly without proper proxy configuration.
-    String clientIp = request.getRemoteAddr();
-
-    Bucket bucket = buckets.computeIfAbsent(clientIp,
-        k -> Bucket.builder()
-            .addLimit(Bandwidth.classic(100, Refill.greedy(100, Duration.ofMinutes(1))))
-            .build());
-
-    if (bucket.tryConsume(1)) {
-      filterChain.doFilter(request, response);
-    } else {
-      response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
-    }
-  }
-}
-```
-
-## Background Jobs
-
-Use Spring’s `@Scheduled` or integrate with queues (e.g., Kafka, SQS, RabbitMQ). Keep handlers idempotent and observable.
-
-## Observability
-
-- Structured logging (JSON) via Logback encoder
-- Metrics: Micrometer + Prometheus/OTel
-- Tracing: Micrometer Tracing with OpenTelemetry or Brave backend
-
-## Production Defaults
-
-- Prefer constructor injection, avoid field injection
-- Enable `spring.mvc.problemdetails.enabled=true` for RFC 7807 errors (Spring Boot 3+)
-- Configure HikariCP pool sizes for workload, set timeouts
-- Use `@Transactional(readOnly = true)` for queries
-- Enforce null-safety via `@NonNull` and `Optional` where appropriate
-
-**Remember**: Keep controllers thin, services focused, repositories simple, and errors handled centrally. Optimize for maintainability and testability.
+Detailed material: `references/implementation-details.md` — read it when implementing or reviewing in depth.

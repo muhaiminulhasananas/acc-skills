@@ -1,64 +1,63 @@
-# tinystruct @Action Routing Reference
+# tinystruct @Action Routing
 
-## When to Use
-
-Use the `@Action` annotation in your applications to define routes for both CLI commands and HTTP endpoints. It is appropriate whenever you need to map logic to a specific path, handle parameterized requests, or restrict execution to specific HTTP methods while maintaining a consistent command structure across environments.
-
-## How It Works
-
-The `ActionRegistry` parses `@Action` annotations to build a routing table. For parameterized methods, the framework automatically maps Java parameter types to corresponding regex segments.
-
-### Regex Generation Rules
-- `getUser(int id)` → pattern: `^/?user/(-?\d+)$`
-- `search(String query)` → pattern: `^/?search/([^/]+)$`
-
-Supported parameter types: `String`, `int/Integer`, `long/Long`, `float/Float`, `double/Double`, `boolean/Boolean`, `char/Character`, `short/Short`, `byte/Byte`, `Date` (parsed as `yyyy-MM-dd HH:mm:ss`).
-
-### Mode Values
-
-| Mode | When it triggers |
-|---|---|
-| `DEFAULT` | Both CLI and HTTP (GET, POST, etc.) |
-| `CLI` | CLI dispatcher only |
-| `HTTP_GET` | HTTP GET only |
-| `HTTP_POST` | HTTP POST only |
-| `HTTP_PUT` | HTTP PUT only |
-| `HTTP_DELETE` | HTTP DELETE only |
-| `HTTP_PATCH` | HTTP PATCH only |
-
-> **Note:** You can map HTTP method names to `Mode` using `Action.Mode.fromName(String methodName)`. Unknown or null values return `Mode.DEFAULT`.
-
-## Examples
-
-### Basic Action Declaration
-```java
-@Action(
-    value = "path/subpath",          // required: URI segment or CLI command
-    description = "What it does",    // shown in --help output
-    mode = Mode.DEFAULT,             // default: Mode.DEFAULT
-    example = "bin/dispatcher path/subpath/42"
-)
-public String myAction(int id) { ... }
-```
-
-### Parameterized Paths
-```java
-@Action("user/{id}")
-public String getUser(int id) { ... }
-// → CLI: bin/dispatcher user/42
-// → HTTP: /?q=user/42
-```
-
-### Dependency Injection
-`ActionRegistry` automatically injects `Request` and/or `Response` from `Context` if they are parameters:
+## Defining actions
 
 ```java
-@Action(value = "upload", mode = Mode.HTTP_POST)
-public String upload(Request<?, ?> req, Response<?, ?> res) throws ApplicationException {
-    // Access raw request/response if needed
-    return "ok";
+public class UserService extends Application {
+    @Override public void init() { setTemplateRequired(false); }
+
+    @Action("users/list")
+    public Builders list() { /* ... */ }
+
+    @Action("users/get")
+    public Builder get(String id) { /* ... */ }
+
+    @Action(value = "users/create", method = "POST")  // restrict HTTP method for mutations
+    public Builder create(String name, String email) { /* ... */ }
 }
 ```
 
-### Path Matching Priority
-If two methods share the same path, the framework uses the first match in the `ActionRegistry`. Use explicit `Mode` values to disambiguate (e.g., separating a GET for a form and a POST for submission).
+Verify annotation attributes against your tinystruct version. Path naming: lowercase, slash-separated, stable — paths are API surface for both CLI (`bin/dispatcher users/list`) and HTTP (`GET /users/list`). Renaming a path breaks both transports and any scripts/bookmarks; treat like an API change.
+
+## Parameter binding
+
+Method parameters bind from CLI flags/positional args and HTTP query/form parameters by name/type. Supported conversions (strings, numbers, booleans) happen in the framework; complex input arrives as JSON parsed into `Builder`. Validate everything: binding success ≠ validity (ranges, formats, authorization). Missing required parameters and type mismatches should produce clear errors (CLI: message + non-zero exit; HTTP: 400 with JSON error), not stack traces.
+
+## Context access
+
+Actions needing more than parameters (headers, session, CLI flags, request metadata) take/access `Context`. CLI flags appear as `"--flag"` keys. Transport detection: inspect context/request type explicitly when behavior differs:
+
+```java
+@Action("login")
+public Builder login(String user, String pass) {
+    Builder result = authenticate(user, pass);
+    if (isHttpRequest()) { /* set session cookie via context */ }
+    return result;  // CLI prints token JSON
+}
+```
+
+One action, explicit branch, shared core logic. Duplicating login into `login-cli`/`login-web` guarantees drift.
+
+## HTTP method discipline
+
+Reads via GET, mutations via POST/PUT/DELETE with method restriction on the annotation. State-changing GET actions get triggered by crawlers, prefetchers, and link scanners. Return status codes deliberately: 200/201 success, 400 validation, 401/403 auth, 404 missing, 409 conflict, 500 unexpected (logged, generic body).
+
+## Return values
+
+String (text/HTML), `Builder`/`Builders` (JSON), template views, or framework response types for redirects/downloads/streaming. Consistent error shape for APIs: `{ "error": "...", "code": "..." }` with matching HTTP status; CLI prints the same JSON and exits non-zero on failure so scripts can branch.
+
+## Registration and discovery
+
+Classes imported via `--import` (one per flag) or `default.import.applications`. `bin/dispatcher --help`/listing shows registered actions — first debugging step when an action 404s. Registration conflicts (two actions same path): last-registered wins or error, depending on version — avoid by naming discipline; check listing after adding applications.
+
+## Auth and cross-cutting concerns
+
+No magic filter chain assumed: implement auth checks in a shared base application/helper invoked at action start, or framework hooks if your version provides them. Session lookup, role checks, rate limiting, audit logging belong in that shared layer, not copy-pasted per action. Public actions (health, login) explicitly allowlisted.
+
+## Testing routes
+
+Invoke actions through the registry in tests (see testing.md); test both transports' binding for dual-mode actions; assert error shapes/status for invalid input; verify method restriction (GET on POST-only action rejected).
+
+## Pitfalls
+
+Unstable/renamed paths · mutation via GET · trusting bound parameters without validation · implicit transport branching · duplicate path registration · stack traces as error responses · auth checks forgotten on new actions (shared layer + allowlist prevents).

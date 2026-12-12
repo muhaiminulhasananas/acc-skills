@@ -1,230 +1,50 @@
-# Search & Indexing Guide
+# VideoDB Search and Indexing Guide
 
-Search allows you to find specific moments inside videos using natural language queries, exact keywords, or visual scene descriptions.
+## Prerequisite: index before search
 
-## Prerequisites
+Videos must be indexed before searching — spoken-word index for speech, scene index for visuals. Indexing once per video per type; reuse existing indexes (spoken: force flag exists; scenes: reuse ID from error/existing). Searching unindexed/in-progress media yields errors or empty results that look like "not present" — verify index status first.
 
-Videos **must be indexed** before they can be searched. Indexing is a one-time operation per video per index type.
+## Spoken-word search
 
-## Indexing
-
-### Spoken Word Index
-
-Index the transcribed speech content of a video for semantic and keyword search:
+Semantic queries ("where do they discuss pricing?") and keyword queries (exact terms, names, numbers). Semantic finds paraphrases; keyword finds exact mentions. Combine: semantic for discovery, keyword for verification (names/figures must match exactly). Results are shots: start/end timestamps, transcript text, relevance score, playable stream of matched moments.
 
 ```python
-video = coll.get_video(video_id)
-
-# force=True makes indexing idempotent — skips if already indexed
-video.index_spoken_words(force=True)
-```
-
-This transcribes the audio track and builds a searchable index over the spoken content. Required for semantic search and keyword search.
-
-**Parameters:**
-
-| Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `language_code` | `str\|None` | `None` | Language code of the video |
-| `segmentation_type` | `SegmentationType` | `SegmentationType.sentence` | Segmentation type (`sentence` or `llm`) |
-| `force` | `bool` | `False` | Set to `True` to skip if already indexed (avoids "already exists" error) |
-| `callback_url` | `str\|None` | `None` | Webhook URL for async notification |
-
-### Scene Index
-
-Index visual content by generating AI descriptions of scenes. Like spoken word indexing, this raises an error if a scene index already exists. Extract the existing `scene_index_id` from the error message.
-
-```python
-import re
-from videodb import SceneExtractionType
-
-try:
-    scene_index_id = video.index_scenes(
-        extraction_type=SceneExtractionType.shot_based,
-        prompt="Describe the visual content, objects, actions, and setting in this scene.",
-    )
-except Exception as e:
-    match = re.search(r"id\s+([a-f0-9]+)", str(e))
-    if match:
-        scene_index_id = match.group(1)
-    else:
-        raise
-```
-
-**Extraction types:**
-
-| Type | Description | Best For |
-|------|-------------|----------|
-| `SceneExtractionType.shot_based` | Splits on visual shot boundaries | General purpose, action content |
-| `SceneExtractionType.time_based` | Splits at fixed intervals | Uniform sampling, long static content |
-| `SceneExtractionType.transcript` | Splits based on transcript segments | Speech-driven scene boundaries |
-
-**Parameters for `time_based`:**
-
-```python
-video.index_scenes(
-    extraction_type=SceneExtractionType.time_based,
-    extraction_config={"time": 5, "select_frames": ["first", "last"]},
-    prompt="Describe what is happening in this scene.",
-)
-```
-
-## Search Types
-
-### Semantic Search
-
-Natural language queries matched against spoken content:
-
-```python
-from videodb import SearchType
-
-results = video.search(
-    query="explaining the benefits of machine learning",
-    search_type=SearchType.semantic,
-)
-```
-
-Returns ranked segments where the spoken content semantically matches the query.
-
-### Keyword Search
-
-Exact term matching in transcribed speech:
-
-```python
-results = video.search(
-    query="artificial intelligence",
-    search_type=SearchType.keyword,
-)
-```
-
-Returns segments containing the exact keyword or phrase.
-
-### Scene Search
-
-Visual content queries matched against indexed scene descriptions. Requires a prior `index_scenes()` call.
-
-`index_scenes()` returns a `scene_index_id`. Pass it to `video.search()` to target a specific scene index (especially important when a video has multiple scene indexes):
-
-```python
-from videodb import SearchType, IndexType
-from videodb.exceptions import InvalidRequestError
-
-# Search using semantic search against the scene index.
-# Use score_threshold to filter low-relevance noise (recommended: 0.3+).
-try:
-    results = video.search(
-        query="person writing on a whiteboard",
-        search_type=SearchType.semantic,
-        index_type=IndexType.scene,
-        scene_index_id=scene_index_id,
-        score_threshold=0.3,
-    )
-    shots = results.get_shots()
-except InvalidRequestError as e:
-    if "No results found" in str(e):
-        shots = []
-    else:
-        raise
-```
-
-**Important notes:**
-
-- Use `SearchType.semantic` with `index_type=IndexType.scene` — this is the most reliable combination and works on all plans.
-- `SearchType.scene` exists but may not be available on all plans (e.g. Free tier). Prefer `SearchType.semantic` with `IndexType.scene`.
-- The `scene_index_id` parameter is optional. If omitted, the search runs against all scene indexes on the video. Pass it to target a specific index.
-- You can create multiple scene indexes per video (with different prompts or extraction types) and search them independently using `scene_index_id`.
-
-### Scene Search with Metadata Filtering
-
-When indexing scenes with custom metadata, you can combine semantic search with metadata filters:
-
-```python
-from videodb import SearchType, IndexType
-
-results = video.search(
-    query="a skillful chasing scene",
-    search_type=SearchType.semantic,
-    index_type=IndexType.scene,
-    scene_index_id=scene_index_id,
-    filter=[{"camera_view": "road_ahead"}, {"action_type": "chasing"}],
-)
-```
-
-See the [scene_level_metadata_indexing cookbook](https://github.com/video-db/videodb-cookbook/blob/main/quickstart/scene_level_metadata_indexing.ipynb) for a full example of custom metadata indexing and filtered search.
-
-## Working with Results
-
-### Get Shots
-
-Access individual result segments:
-
-```python
-results = video.search("your query")
-
+results = video.search("quarterly revenue guidance")
 for shot in results.get_shots():
-    print(f"Video: {shot.video_id}")
-    print(f"Start: {shot.start:.2f}s")
-    print(f"End: {shot.end:.2f}s")
-    print(f"Text: {shot.text}")
-    print("---")
+    print(f"{shot.start:.1f}-{shot.end:.1f}s  {shot.text}")
+print(results.play())
 ```
 
-### Play Compiled Results
+No-results raises InvalidRequestError — wrap and treat as empty. Tune with known-answer queries: pick moments you know exist, confirm search finds them at expected timestamps before trusting absence results.
 
-Stream all matching segments as a single compiled video:
+## Scene search
 
-```python
-results = video.search("your query")
-stream_url = results.compile()
-results.play()  # opens compiled stream in browser
-```
+Visual queries: "whiteboard with diagram", "person holding product", "aerial shot of coastline". Scene index required. Score threshold filters noise — start 0.3, raise for precision, lower for recall; calibrate per collection with labeled examples. Scene shots may lack transcript text; evidence is the playable segment.
 
-### Extract Clips
+## Collection search
 
-Download or stream specific result segments:
+Search across all videos in a collection for archive/meeting-library use cases. Results must retain source video identity + timestamps for citation. Rank across videos carefully — scores comparable within index type; deduplicate near-identical moments (same meeting uploaded twice).
 
-```python
-for shot in results.get_shots():
-    stream_url = shot.generate_stream()
-    print(f"Clip: {stream_url}")
-```
+## Query craft
 
-## Cross-Collection Search
+Specific beats generic: "CEO announces layoffs" > "announcement". Include names/terms likely spoken. For highlights: multiple targeted queries (key topics, decisions, Q&A) then merge/dedupe shots by timestamp overlap. For compliance review: keyword lists (profanity, claims, competitor names) + semantic sweeps.
 
-Search across all videos in a collection:
+## Evidence discipline
 
-```python
-coll = conn.get_collection()
+Every search-derived claim cites video ID + start/end + transcript snippet, and spot-checks by playing the segment. Search is retrieval, not truth: ASR errors (names, numbers, accents) and scene mislabels happen; verify load-bearing quotes against audio.
 
-# Search across all videos in the collection
-results = coll.search(
-    query="product demo",
-    search_type=SearchType.semantic,
-)
+## Pitfalls
 
-for shot in results.get_shots():
-    print(f"Video: {shot.video_id} [{shot.start:.1f}s - {shot.end:.1f}s]")
-```
+Searching before indexing completes · treating no-results exception as crash · threshold 0 noise floods · semantic search for exact figures · citing search results without playing them · indexing everything "just in case" (cost).
 
-> **Note:** Collection-level search only supports `SearchType.semantic`. Using `SearchType.keyword` or `SearchType.scene` with `coll.search()` will raise `NotImplementedError`. For keyword or scene search, use `video.search()` on individual videos instead.
+## Advanced retrieval patterns
 
-## Search + Compile
+Hybrid: semantic recall + keyword precision filter; scene + spoken intersection (moments where X shown AND Y said — timestamp overlap join in app code). Temporal queries: first/last mention, mentions after timestamp, frequency over time (counts per chapter). Speaker-filtered search where diarization available. Multilingual content: index language awareness, query in content language, translate results for display with original snippet retained.
 
-Index, search, and compile matching segments into a single playable stream:
+## Evaluation
 
-```python
-video.index_spoken_words(force=True)
-results = video.search(query="your query", search_type=SearchType.semantic)
-stream_url = results.compile()
-print(stream_url)
-```
+Labeled query set with expected moments; measure recall@k and timestamp accuracy after indexing changes, threshold tuning, or SDK upgrades. Regression set from real user queries (privacy-reviewed). Search quality is a product metric, not a demo impression.
 
-## Tips
+## Caching and performance
 
-- **Index once, search many times**: Indexing is the expensive operation. Once indexed, searches are fast.
-- **Combine index types**: Index both spoken words and scenes to enable all search types on the same video.
-- **Refine queries**: Semantic search works best with descriptive, natural language phrases rather than single keywords.
-- **Use keyword search for precision**: When you need exact term matches, keyword search avoids semantic drift.
-- **Handle "No results found"**: `video.search()` raises `InvalidRequestError` when no results match. Always wrap search calls in try/except and treat `"No results found"` as an empty result set.
-- **Filter scene search noise**: Semantic scene search can return low-relevance results for vague queries. Use `score_threshold=0.3` (or higher) to filter noise.
-- **Idempotent indexing**: Use `index_spoken_words(force=True)` to safely re-index. `index_scenes()` has no `force` parameter — wrap it in try/except and extract the existing `scene_index_id` from the error message with `re.search(r"id\s+([a-f0-9]+)", str(e))`.
+Cache frequent query results + stream URLs within validity; precompute chapter/topic indexes for archive UIs; paginate collection results; timeout + partial results for large collections rather than hanging UI.

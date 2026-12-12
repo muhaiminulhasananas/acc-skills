@@ -1,337 +1,111 @@
 ---
 name: video-editing
-description: AI-assisted video editing workflows for cutting, structuring, and augmenting real footage. Covers the full pipeline from raw capture through FFmpeg, Remotion, ElevenLabs, fal.ai, and final polish in Descript or CapCut. Use when the user wants to edit video, cut footage, create vlogs, or build video content.
-metadata:
-  origin: ECC
+description: "Edit real footage end to end: organize and transcribe raw capture, make deterministic cuts with FFmpeg, compose overlays and motion graphics programmatically (e.g. Remotion), generate voiceover/music/SFX assets, reframe for social formats, and polish in a timeline editor. Use for vlogs, tutorials, demos, and cutting long recordings into shorts."
 ---
 
 # Video Editing
 
-AI-assisted editing for real footage. Not generation from prompts. Editing existing video fast.
+This is editing existing footage, not generating video from prompts. The craft is structure first, tools second: decide what the viewer should feel and know at each minute, then let deterministic tools execute the cuts precisely.
 
-## When to Activate
+## Pipeline overview
 
-- User wants to edit, cut, or structure video footage
-- Turning long recordings into short-form content
-- Building vlogs, tutorials, or demo videos from raw capture
-- Adding overlays, subtitles, music, or voiceover to existing video
-- Reframing video for different platforms (YouTube, TikTok, Instagram)
-- User says "edit video", "cut this footage", "make a vlog", or "video workflow"
+1. **Capture/ingest** — gather raw footage, note resolution/frame rate/audio sources.
+2. **Organize** — transcribe, log selects, build an edit decision list (EDL).
+3. **Deterministic cuts** — FFmpeg executes trims/concats exactly.
+4. **Composition** — overlays, captions, motion graphics, reframing.
+5. **Generated assets** — voiceover, music, SFX, b-roll where footage has gaps.
+6. **Polish** — final pass in a timeline editor (Descript, CapCut, Resolve, Premiere) for feel: pacing, audio mix, color.
 
-## Core Thesis
+Skip stages the project doesn't need; a tutorial may go straight from EDL to captions to export.
 
-AI video editing is useful when you stop asking it to create the whole video and start using it to compress, structure, and augment real footage. The value is not generation. The value is compression.
+## Organize before cutting
 
-## The Pipeline
+Transcribe speech (Whisper or the editor's built-in) and work from the transcript: mark selects by timestamp, find the strongest opening line, note dead air and repeats. An EDL as a simple table — `start, end, label, purpose` — is the contract every later step executes. Editing from the transcript is faster and more ruthless than scrubbing timelines.
 
-For measured reference-driven work, chain `taste-distillation` into
-`taste-application`, then return here for the editor and final-output review.
-The standalone taste skills can use existing footage; generation is optional.
+## FFmpeg: the deterministic layer
 
-Before live editor or DAW changes, save a versioned project checkpoint and
-verify the file exists. Save and verify another checkpoint after the changes.
-An API readback proves the current in-memory state, not that it was saved.
-Keep rendered media, editable projects, and creative approval as separate
-states in the handoff.
-
-For MIDI-driven audio, check pitches against the receiving rack's note mapping
-and audition the result; successful clip creation can still produce silence.
-For reconstructed projects, validate through native load and save, sort events
-in timeline order, verify sample links and mute states, then check and audition
-the exact exported audio for unintended silence. XML parsing alone does not
-prove that the DAW accepted every clip or produced audible output.
-Check a bridge's capability handshake before invoking newer commands. Do not
-enable upload or training-data telemetry as a side effect of a creative task;
-use a supported local control path when consent or capability is absent.
-
-```
-Screen Studio / raw footage
-  → Claude / Codex
-  → FFmpeg
-  → Remotion
-  → ElevenLabs / fal.ai
-  → Descript or CapCut
-```
-
-Each layer has a specific job. Do not skip layers. Do not try to make one tool do everything.
-
-## Layer 1: Capture (Screen Studio / Raw Footage)
-
-Collect the source material:
-- **Screen Studio**: polished screen recordings for app demos, coding sessions, browser workflows
-- **Raw camera footage**: vlog footage, interviews, event recordings
-- **Desktop capture via VideoDB**: session recording with real-time context (see `videodb` skill)
-
-Output: raw files ready for organization.
-
-## Layer 2: Organization (Claude / Codex)
-
-Use Claude Code or Codex to:
-- **Transcribe and label**: generate transcript, identify topics and themes
-- **Plan structure**: decide what stays, what gets cut, what order works
-- **Identify dead sections**: find pauses, tangents, repeated takes
-- **Generate edit decision list**: timestamps for cuts, segments to keep
-- **Scaffold FFmpeg and Remotion code**: generate the commands and compositions
-
-```
-Example prompt:
-"Here's the transcript of a 4-hour recording. Identify the 8 strongest segments
-for a 24-minute vlog. Give me FFmpeg cut commands for each segment."
-```
-
-This layer is about structure, not final creative taste.
-
-## Layer 3: Deterministic Cuts (FFmpeg)
-
-FFmpeg handles the boring but critical work: splitting, trimming, concatenating, and preprocessing.
-
-### Extract segment by timestamp
+Extract a segment (stream-copy for speed when keyframes allow, re-encode for frame accuracy):
 
 ```bash
-ffmpeg -i raw.mp4 -ss 00:12:30 -to 00:15:45 -c copy segment_01.mp4
+ffmpeg -ss 00:01:23 -to 00:02:05 -i raw.mp4 -c copy clip1.mp4        # fast, keyframe-bound
+ffmpeg -ss 00:01:23 -to 00:02:05 -i raw.mp4 -c:v libx264 -c:a aac clip1.mp4  # frame-accurate
 ```
 
-### Batch cut from edit decision list
+Batch-cut from the EDL with a small script reading `start,end,label` rows. Concatenate same-format clips with the concat demuxer and a file list. Make proxies (720p, lower bitrate) for smooth editing of 4K footage, and extract audio (`-vn -c:a pcm_s16le`) for transcription. Normalize loudness to a target (e.g. `loudnorm=I=-14:TP=-1.5:LRA=11` for social platforms) so the final mix isn't a volume rollercoaster.
 
-```bash
-#!/bin/bash
-# cuts.txt: start,end,label
-while IFS=, read -r start end label; do
-  ffmpeg -i raw.mp4 -ss "$start" -to "$end" -c copy "segments/${label}.mp4"
-done < cuts.txt
-```
+Detection helpers: scene-change detection (`select='gt(scene,0.3)'`) to find cut points in long recordings; silence detection (`silencedetect=noise=-35dB:d=0.8`) to auto-trim dead air — review its choices, because dramatic pauses are also silence.
 
-### Concatenate segments
+## Composition
 
-```bash
-# Create file list
-for f in segments/*.mp4; do echo "file '$f'"; done > concat.txt
-ffmpeg -f concat -safe 0 -i concat.txt -c copy assembled.mp4
-```
+Programmable composition (Remotion or similar) shines for repeatable graphics: lower thirds, animated captions, data overlays, branded intros — rendered from data, consistent across a series. Use the timeline editor instead for one-off, feel-driven work. Captions are not optional for social: burn in or sidecar (SRT/VTT) depending on platform, styled readable on a phone, timed to speech.
 
-### Create proxy for faster editing
+## Generated assets
 
-```bash
-ffmpeg -i raw.mp4 -vf "scale=960:-2" -c:v libx264 -preset ultrafast -crf 28 proxy.mp4
-```
+Voiceover (ElevenLabs etc.) for narration the footage lacks; generated music/SFX for beds and transitions; generated visuals only where they don't pretend to be real footage. Match levels under dialogue (music ~ -18 to -24 LUFS relative), and check licensing/terms for commercial use. Disclose AI-generated elements where platform policy requires it.
 
-### Extract audio for transcription
+## Reframing for social
 
-```bash
-ffmpeg -i raw.mp4 -vn -acodec pcm_s16le -ar 16000 audio.wav
-```
+16:9 → 9:16 by center-crop (`crop=ih*9/16:ih`) works only when the subject is centered. For talking heads off-center or multi-person shots, use subject-aware reframing (tracking crop, or a service like VideoDB's reframe) or a blurred-background pillarbox. Check the crop at several timestamps, not just the first frame — subjects move. Keep captions and faces inside platform safe zones (top/bottom UI overlays eat ~15% each).
 
-### Normalize audio levels
+## Highlights from long recordings
 
-```bash
-ffmpeg -i segment.mp4 -af loudnorm=I=-16:TP=-1.5:LRA=11 -c:v copy normalized.mp4
-```
+Transcribe → search the transcript for quotable moments, topic shifts, and energy peaks → cut 3–5 candidate shorts → hook in the first 2 seconds (the payoff line first, context after) → captions → export per platform. A short that needs the long video's context to make sense isn't a short yet.
 
-## Layer 4: Programmable Composition (Remotion)
+## Verification gate
 
-Remotion turns editing problems into composable code. Use it for things that traditional editors make painful:
+- Watch the export end-to-end at delivery size (phone for vertical), sound on.
+- Audio: dialogue clear, loudness in platform range, no clipping, music under speech.
+- Captions accurate (names, numbers) and in sync.
+- No accidental content in frame: notifications, private tabs, bystanders who didn't consent, license plates/screens with personal data.
+- Export settings match destination (resolution, frame rate, codec, aspect).
 
-### When to use Remotion
+## Pitfalls
 
-- Overlays: text, images, branding, lower thirds
-- Data visualizations: charts, stats, animated numbers
-- Motion graphics: transitions, explainer animations
-- Composable scenes: reusable templates across videos
-- Product demos: annotated screenshots, UI highlights
+- Cutting before structuring: pretty clips, no story.
+- Stream-copy trims landing on wrong keyframes, leaving half-seconds of the previous scene.
+- Auto-cutting all silence and destroying comedic/dramatic timing.
+- Music mixed for headphones that buries dialogue on phone speakers.
+- Reframing without checking subject position across the whole clip.
 
-### Basic Remotion composition
+## Reference files
 
-```tsx
-import { AbsoluteFill, Sequence, Video, useCurrentFrame } from "remotion";
+- `references/ffmpeg-recipes.md` — trim/concat/proxy/audio/reframe/detection/export recipes
+- `references/composition-and-polish.md` — Remotion-style composition, generated assets, color, Fusion presets, QC
+- `references/workflow-examples.md` — shorts pipeline, tutorial, vlog, demo, EDL example
 
-export const VlogComposition: React.FC = () => {
-  const frame = useCurrentFrame();
+## Tool selection table
 
-  return (
-    <AbsoluteFill>
-      {/* Main footage */}
-      <Sequence from={0} durationInFrames={300}>
-        <Video src="/segments/intro.mp4" />
-      </Sequence>
+| Job | Tool |
+|---|---|
+| Deterministic cuts/concats | FFmpeg from EDL |
+| Transcript-based restructuring | Descript / transcript + EDL |
+| Repeatable branded graphics/captions | Remotion-style composition |
+| Color, multicam, finishing | Resolve/Premiere |
+| Fast social edit | CapCut |
+| Voiceover/music/SFX generation | ElevenLabs/fal.ai-class services |
+| Subject-aware reframe/search | VideoDB (see videodb skill) |
+| Screen demo capture | Playwright recording (see ui-demo skill) |
 
-      {/* Title overlay */}
-      <Sequence from={30} durationInFrames={90}>
-        <AbsoluteFill style={{
-          justifyContent: "center",
-          alignItems: "center",
-        }}>
-          <h1 style={{
-            fontSize: 72,
-            color: "white",
-            textShadow: "2px 2px 8px rgba(0,0,0,0.8)",
-          }}>
-            The AI Editing Stack
-          </h1>
-        </AbsoluteFill>
-      </Sequence>
+## More patterns
 
-      {/* Next segment */}
-      <Sequence from={300} durationInFrames={450}>
-        <Video src="/segments/demo.mp4" />
-      </Sequence>
-    </AbsoluteFill>
-  );
-};
-```
+### Audio editing depth
 
-### Render output
+Dialogue first: intelligibility > music > effects. Room tone under cuts to avoid silence holes. J/L cuts (audio leads/lags picture) for natural conversation. De-essing, EQ (high-pass rumble, presence), compression gentle. Stereo width for music, mono-compatible dialogue centered. Peak ceiling -1.5 dBTP, loudness per platform (-14 LUFS social, -16 podcasts/web, broadcast specs where applicable). Headphone + phone speaker + laptop speaker checks.
 
-```bash
-npx remotion render src/index.ts VlogComposition output.mp4
-```
+### Multicam and sync
 
-See the [Remotion docs](https://www.remotion.dev/docs) for detailed patterns and API reference.
+Sync by timecode/waveform clap; multicam timeline angle switching on speaker/action; cutaways (hands, screen, audience) to hide edits; matched color/exposure across angles before creative grade. Audio from best mic, others muted (room blend only if intentional).
 
-## Layer 5: Generated Assets (ElevenLabs / fal.ai)
+### Screen recording polish
 
-Generate only what you need. Do not generate the whole video.
+Zoom to action, cursor emphasis, keystroke overlays where instructive, hide notifications/personal data, consistent window size, 60fps for smooth motion where platform supports. Speed-ramp waits; chapter markers; captions.
 
-### Voiceover with ElevenLabs
+### Archival and project hygiene
 
-```python
-import os
-import requests
+Project folder: raw/ (untouched), proxies/, assets/ (licensed, with license notes), project files versioned, exports/ dated, EDL/scripts in git where applicable. Backup raw before editing; checksum archive copies. Naming: `YYYY-MM-DD_project_vNN`. Deliverables + project archive handed over per agreement.
 
-resp = requests.post(
-    f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}",
-    headers={
-        "xi-api-key": os.environ["ELEVENLABS_API_KEY"],
-        "Content-Type": "application/json"
-    },
-    json={
-        "text": "Your narration text here",
-        "model_id": "eleven_turbo_v2_5",
-        "voice_settings": {"stability": 0.5, "similarity_boost": 0.75}
-    }
-)
-with open("voiceover.mp3", "wb") as f:
-    f.write(resp.content)
-```
+### Rights and consent
 
-### Music and SFX with fal.ai
-
-Use the `fal-ai-media` skill for:
-- Background music generation
-- Sound effects (ThinkSound model for video-to-audio)
-- Transition sounds
-
-### Generated visuals with fal.ai
-
-Use for insert shots, thumbnails, or b-roll that doesn't exist:
-```
-generate(app_id: "fal-ai/nano-banana-pro", input_data: {
-  "prompt": "professional thumbnail for tech vlog, dark background, code on screen",
-  "image_size": "landscape_16_9"
-})
-```
-
-### VideoDB generative audio
-
-If VideoDB is configured:
-```python
-voiceover = coll.generate_voice(text="Narration here", voice="alloy")
-music = coll.generate_music(prompt="lo-fi background for coding vlog", duration=120)
-sfx = coll.generate_sound_effect(prompt="subtle whoosh transition")
-```
-
-## Layer 6: Final Polish (Descript / CapCut)
-
-The last layer is human. Use a traditional editor for:
-- **Pacing**: adjust cuts that feel too fast or slow
-- **Captions**: auto-generated, then manually cleaned
-- **Color grading**: basic correction and mood
-- **Final audio mix**: balance voice, music, and SFX levels
-- **Export**: platform-specific formats and quality settings
-
-This is where taste lives. AI clears the repetitive work. You make the final calls.
-
-## Social Media Reframing
-
-Different platforms need different aspect ratios:
-
-| Platform | Aspect Ratio | Resolution |
-|----------|-------------|------------|
-| YouTube | 16:9 | 1920x1080 |
-| TikTok / Reels | 9:16 | 1080x1920 |
-| Instagram Feed | 1:1 | 1080x1080 |
-| X / Twitter | 16:9 or 1:1 | 1280x720 or 720x720 |
-
-### Reframe with FFmpeg
-
-```bash
-# 16:9 to 9:16 (center crop)
-ffmpeg -i input.mp4 -vf "crop=ih*9/16:ih,scale=1080:1920" vertical.mp4
-
-# 16:9 to 1:1 (center crop)
-ffmpeg -i input.mp4 -vf "crop=ih:ih,scale=1080:1080" square.mp4
-```
-
-### Reframe with VideoDB
-
-```python
-from videodb import ReframeMode
-
-# Smart reframe (AI-guided subject tracking)
-reframed = video.reframe(start=0, end=60, target="vertical", mode=ReframeMode.smart)
-```
-
-## Scene Detection and Auto-Cut
-
-### FFmpeg scene detection
-
-```bash
-# Detect scene changes (threshold 0.3 = moderate sensitivity)
-ffmpeg -i input.mp4 -vf "select='gt(scene,0.3)',showinfo" -vsync vfr -f null - 2>&1 | grep showinfo
-```
-
-### Silence detection for auto-cut
-
-```bash
-# Find silent segments (useful for cutting dead air)
-ffmpeg -i input.mp4 -af silencedetect=noise=-30dB:d=2 -f null - 2>&1 | grep silence
-```
-
-### Highlight extraction
-
-Use Claude to analyze transcript + scene timestamps:
-```
-"Given this transcript with timestamps and these scene change points,
-identify the 5 most engaging 30-second clips for social media."
-```
-
-## What Each Tool Does Best
-
-| Tool | Strength | Weakness |
-|------|----------|----------|
-| Claude / Codex | Organization, planning, code generation | Not the creative taste layer |
-| FFmpeg | Deterministic cuts, batch processing, format conversion | No visual editing UI |
-| Remotion | Programmable overlays, composable scenes, reusable templates | Learning curve for non-devs |
-| Screen Studio | Polished screen recordings immediately | Only screen capture |
-| ElevenLabs | Voice, narration, music, SFX | Not the center of the workflow |
-| Descript / CapCut | Final pacing, captions, polish | Manual, not automatable |
-
-## Key Principles
-
-1. **Edit, don't generate.** This workflow is for cutting real footage, not creating from prompts.
-2. **Structure before style.** Get the story right in Layer 2 before touching anything visual.
-3. **FFmpeg is the backbone.** Boring but critical. Where long footage becomes manageable.
-4. **Remotion for repeatability.** If you'll do it more than once, make it a Remotion component.
-5. **Generate selectively.** Only use AI generation for assets that don't exist, not for everything.
-6. **Taste is the last layer.** AI clears repetitive work. You make the final creative calls.
-
-## Native Fusion Presets
-
-[ITO Production v1](assets/fusion/ito-production-v1/README.md) provides restrained highlight bloom, opposing RGB spatial offsets and a luminance/edge halo. The exact files passed prior native import, save/reopen and short motion-render checks after two-source visual review. These are starting values requiring shot-specific review; the halo does not detect or track subjects.
-
-[ITO V28](assets/fusion/ito-v28/README.md) contains preserved, native-verified Fusion graph snippets and an idempotent Lua installer. These are technical compatibility examples, **not recommended production defaults**: their documented visual limitations require tuning and taste review before use. See the bundle provenance for the scope of prior import and render checks.
-
-## Related Skills
-
-- `fal-ai-media` — AI image, video, and audio generation
-- `videodb` — Server-side video processing, indexing, and streaming
-- `content-engine` — Platform-native content distribution
+Music/footage/fonts licensed for the use; people on camera consented (releases for commercial); locations/trademarks considered; AI-generated elements disclosed per policy; captions/accessibility included. Editing skill doesn't override rights — flag unclear assets before publish.
+- `references/layers-and-checkpoints.md` — layer discipline, editor/DAW checkpoints, exact FFmpeg forms, generated-asset APIs, platform formats, Fusion bundle provenance
+- `references/fusion-presets.md` — building your own Fusion presets

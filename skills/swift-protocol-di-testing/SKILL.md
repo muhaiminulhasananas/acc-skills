@@ -1,191 +1,141 @@
 ---
 name: swift-protocol-di-testing
-description: Protocol-based dependency injection for testable Swift code — mock file system, network, and external APIs using focused protocols and Swift Testing. Use when Swift code needs testing and file system, network, or external APIs must be mocked.
-metadata:
-  origin: ECC
+description: Make Swift code testable with small protocol seams around file system, network, clock, and other external dependencies, injected with production defaults and replaced by fakes in Swift Testing or XCTest. Use when code touches I/O or system services and its error paths need deterministic tests.
 ---
 
-# Swift Protocol-Based Dependency Injection for Testing
+# Swift Protocol DI for Testing
 
-Patterns for making Swift code testable by abstracting external dependencies (file system, network, iCloud) behind small, focused protocols. Enables deterministic tests without I/O.
+Code that reaches directly for `FileManager`, `URLSession`, `Date()`, or a
+vendor SDK can only be tested by actually doing those things — slowly,
+flakily, and without the failure modes that matter. A narrow protocol at each
+external boundary turns those dependencies into values a test can control.
 
-## When to Activate
+## Design the seam
 
-- Writing Swift code that accesses file system, network, or external APIs
-- Need to test error handling paths without triggering real failures
-- Building modules that work across environments (app, test, SwiftUI preview)
-- Designing testable architecture with Swift concurrency (actors, Sendable)
-
-## Core Pattern
-
-### 1. Define Small, Focused Protocols
-
-Each protocol handles exactly one external concern.
+One protocol per external concern, with only the operations the code uses —
+not a mirror of the whole framework API:
 
 ```swift
-// File system access
-public protocol FileSystemProviding: Sendable {
-    func containerURL(for purpose: Purpose) -> URL?
+protocol FileStoring: Sendable {
+    func read(_ name: String) throws -> Data
+    func write(_ data: Data, to name: String) throws
 }
 
-// File read/write operations
-public protocol FileAccessorProviding: Sendable {
-    func read(from url: URL) throws -> Data
-    func write(_ data: Data, to url: URL) throws
-    func fileExists(at url: URL) -> Bool
-}
-
-// Bookmark storage (e.g., for sandboxed apps)
-public protocol BookmarkStorageProviding: Sendable {
-    func saveBookmark(_ data: Data, for key: String) throws
-    func loadBookmark(for key: String) throws -> Data?
+protocol Clock: Sendable {
+    func now() -> Date
 }
 ```
 
-### 2. Create Default (Production) Implementations
+Production implementations are thin wrappers over the real thing. Injection
+happens in the initializer with production defaults, so call sites stay
+clean and only tests pass substitutes:
 
 ```swift
-public struct DefaultFileSystemProvider: FileSystemProviding {
-    public init() {}
+actor DocumentSync {
+    private let files: FileStoring
+    private let clock: Clock
 
-    public func containerURL(for purpose: Purpose) -> URL? {
-        FileManager.default.url(forUbiquityContainerIdentifier: nil)
-    }
-}
-
-public struct DefaultFileAccessor: FileAccessorProviding {
-    public init() {}
-
-    public func read(from url: URL) throws -> Data {
-        try Data(contentsOf: url)
-    }
-
-    public func write(_ data: Data, to url: URL) throws {
-        try data.write(to: url, options: .atomic)
-    }
-
-    public func fileExists(at url: URL) -> Bool {
-        FileManager.default.fileExists(atPath: url.path)
+    init(files: FileStoring = DiskFileStore(), clock: Clock = SystemClock()) {
+        self.files = files
+        self.clock = clock
     }
 }
 ```
 
-### 3. Create Mock Implementations for Testing
+`Sendable` conformance is required when seams cross actor boundaries; struct
+implementations holding immutable configuration satisfy it naturally.
+
+## Fakes over mocks
+
+Prefer a working fake — an in-memory implementation with the same semantics —
+over a mock that records calls and returns canned answers:
 
 ```swift
-public final class MockFileAccessor: FileAccessorProviding, @unchecked Sendable {
-    public var files: [URL: Data] = [:]
-    public var readError: Error?
-    public var writeError: Error?
+final class InMemoryFileStore: FileStoring, @unchecked Sendable {
+    var contents: [String: Data] = [:]
+    var writeError: Error?          // fault injection for error paths
+    private let lock = NSLock()     // fakes get hit concurrently too
 
-    public init() {}
-
-    public func read(from url: URL) throws -> Data {
-        if let error = readError { throw error }
-        guard let data = files[url] else {
-            throw CocoaError(.fileReadNoSuchFile)
+    func read(_ name: String) throws -> Data {
+        lock.withLock {
+            guard let data = contents[name] else { throw CocoaError(.fileReadNoSuchFile) }
+            return data
         }
-        return data
     }
-
-    public func write(_ data: Data, to url: URL) throws {
-        if let error = writeError { throw error }
-        files[url] = data
-    }
-
-    public func fileExists(at url: URL) -> Bool {
-        files[url] != nil
-    }
-}
-```
-
-### 4. Inject Dependencies with Default Parameters
-
-Production code uses defaults; tests inject mocks.
-
-```swift
-public actor SyncManager {
-    private let fileSystem: FileSystemProviding
-    private let fileAccessor: FileAccessorProviding
-
-    public init(
-        fileSystem: FileSystemProviding = DefaultFileSystemProvider(),
-        fileAccessor: FileAccessorProviding = DefaultFileAccessor()
-    ) {
-        self.fileSystem = fileSystem
-        self.fileAccessor = fileAccessor
-    }
-
-    public func sync() async throws {
-        guard let containerURL = fileSystem.containerURL(for: .sync) else {
-            throw SyncError.containerNotAvailable
+    func write(_ data: Data, to name: String) throws {
+        try lock.withLock {
+            if let writeError { throw writeError }
+            contents[name] = data
         }
-        let data = try fileAccessor.read(
-            from: containerURL.appendingPathComponent("data.json")
-        )
-        // Process data...
     }
 }
 ```
 
-### 5. Write Tests with Swift Testing
+A fake lets tests assert on outcomes ("the document round-trips", "a failed
+write leaves the old version intact") instead of interactions ("write was
+called once"), so refactors do not break tests that still describe correct
+behavior. Configurable error properties make failure paths — disk full,
+corrupt file, missing container, timeout — one line to arrange. Where a fake
+is genuinely impractical, a mock is acceptable; keep it at the boundary.
+
+## What to seam, what to leave alone
+
+Seam: file system, network, clock/time, randomness, location, notifications,
+keychain, vendor SDKs, and anything slow, flaky, or permission-gated.
+Do not seam: pure functions, value types, and your own domain logic — a
+protocol around internal code with no external dependency is ceremony that
+tests then have to maintain. If everything is behind a protocol, nothing is
+actually being tested together; keep integration tests for the real wiring
+of the production implementations, few and focused.
+
+## Tests
 
 ```swift
 import Testing
 
-@Test("Sync manager handles missing container")
-func testMissingContainer() async {
-    let mockFileSystem = MockFileSystemProvider(containerURL: nil)
-    let manager = SyncManager(fileSystem: mockFileSystem)
+@Test("Sync survives a failed write without losing the previous version")
+func failedWriteKeepsOldVersion() async throws {
+    let store = InMemoryFileStore()
+    store.contents["doc.json"] = Data("old".utf8)
+    store.writeError = CocoaError(.fileWriteOutOfSpace)
+    let sync = DocumentSync(files: store, clock: FixedClock(.distantPast))
 
-    await #expect(throws: SyncError.containerNotAvailable) {
-        try await manager.sync()
-    }
-}
-
-@Test("Sync manager reads data correctly")
-func testReadData() async throws {
-    let mockFileAccessor = MockFileAccessor()
-    mockFileAccessor.files[testURL] = testData
-
-    let manager = SyncManager(fileAccessor: mockFileAccessor)
-    let result = try await manager.loadData()
-
-    #expect(result == expectedData)
-}
-
-@Test("Sync manager handles read errors gracefully")
-func testReadError() async {
-    let mockFileAccessor = MockFileAccessor()
-    mockFileAccessor.readError = CocoaError(.fileReadCorruptFile)
-
-    let manager = SyncManager(fileAccessor: mockFileAccessor)
-
-    await #expect(throws: SyncError.self) {
-        try await manager.sync()
-    }
+    await #expect(throws: CocoaError.self) { try await sync.save(Data("new".utf8)) }
+    #expect(store.contents["doc.json"] == Data("old".utf8))
 }
 ```
 
-## Best Practices
+Determinism is the payoff: fixed clocks, seeded randomness, in-memory files,
+scripted network responses. No sleeps, no real network, no dependence on the
+developer's disk. Previews use the same fakes, so SwiftUI previews show
+empty, loaded, and error states without a backend.
 
-- **Single Responsibility**: Each protocol should handle one concern — don't create "god protocols" with many methods
-- **Sendable conformance**: Required when protocols are used across actor boundaries
-- **Default parameters**: Let production code use real implementations by default; only tests need to specify mocks
-- **Error simulation**: Design mocks with configurable error properties for testing failure paths
-- **Only mock boundaries**: Mock external dependencies (file system, network, APIs), not internal types
+## Contract tests
 
-## Anti-Patterns to Avoid
+A fake that drifts from real behavior makes green tests lie. Where semantics
+matter (atomic write, error kinds, ordering), run one shared test suite
+against both the fake and the production implementation (in a temp
+directory) so divergence fails loudly.
 
-- Creating a single large protocol that covers all external access
-- Mocking internal types that have no external dependencies
-- Using `#if DEBUG` conditionals instead of proper dependency injection
-- Forgetting `Sendable` conformance when used with actors
-- Over-engineering: if a type has no external dependencies, it doesn't need a protocol
+## Pitfalls
 
-## When to Use
+- God protocols mirroring an entire framework; every fake must implement
+  thirty methods to test one path.
+- `#if DEBUG` branches instead of injection — untestable in release shape.
+- Fakes that are not thread-safe while the code under test is concurrent.
+- Mocking internal collaborators and asserting call counts; tests ossify the
+  implementation instead of the behavior.
+- Forgetting the production implementation's own integration test.
 
-- Any Swift code that touches file system, network, or external APIs
-- Testing error handling paths that are hard to trigger in real environments
-- Building modules that need to work in app, test, and SwiftUI preview contexts
-- Apps using Swift concurrency (actors, structured concurrency) that need testable architecture
+## Verification gate
+
+- [ ] Seams only at external boundaries; protocols small and `Sendable`
+- [ ] Production defaults in initializers; tests inject fakes
+- [ ] Error paths arranged via fault injection, asserted on outcomes
+- [ ] Clock/randomness controlled; no sleeps or real I/O in unit tests
+- [ ] Contract tests keep fakes honest against production behavior
+- [ ] Previews and tests share the same fakes for empty/error states
+
+## Reference
+
+Detailed material: `references/seam-catalog.md` — read it when implementing or reviewing in depth.

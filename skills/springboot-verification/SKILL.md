@@ -1,232 +1,128 @@
 ---
 name: springboot-verification
-description: Run the full Spring Boot verification loop — Maven or Gradle build, SpotBugs, PMD, and Checkstyle static analysis, unit and Testcontainers integration tests with JaCoCo coverage, OWASP dependency and secret scans, and diff review — producing a pass/fail readiness report. Use when preparing a Spring Boot pull request, validating coverage thresholds, or running pre-deploy verification.
-metadata:
-  origin: ECC
+description: Run a staged verification loop for a Spring Boot service — build, static analysis, unit and Testcontainers tests with coverage, dependency and secret scans, and diff review — ending in a pass/fail readiness report. Use before opening a pull request, after major refactors or dependency upgrades, or ahead of deployment.
 ---
 
 # Spring Boot Verification Loop
 
-Run before PRs, after major changes, and pre-deploy.
+Verification is a pipeline with a verdict, not a pile of command output. Run
+stages in order of cheap-and-fatal first, stop early when a stage invalidates
+later ones, and finish with a report a reviewer can trust without re-running
+anything.
 
-## When to Activate
+## Stages
 
-- Before opening a pull request for a Spring Boot service
-- After major refactoring or dependency upgrades
-- Pre-deployment verification for staging or production
-- Running full build → lint → test → security scan pipeline
-- Validating test coverage meets thresholds
-
-## Phase 1: Build
+### 1. Build
 
 ```bash
-mvn -T 4 clean verify -DskipTests
-# or
-./gradlew clean assemble -x test
+./mvnw -T 4 clean verify -DskipTests   # or: ./gradlew clean assemble -x test
 ```
 
-If build fails, stop and fix.
+Use the project wrapper so the build tool version is the project's, not the
+machine's. A build failure ends the loop: fix it before interpreting any
+other signal. Note the JDK and Boot versions in the report when they changed.
 
-## Phase 2: Static Analysis
+### 2. Static analysis and format
 
-Maven (common plugins):
+Run what the project has configured — SpotBugs, PMD, Checkstyle, Spotless —
+rather than inventing a new rule set mid-review:
+
 ```bash
-mvn -T 4 spotbugs:check pmd:check checkstyle:check
-```
-
-Gradle (if configured):
-```bash
+./mvnw spotbugs:check pmd:check checkstyle:check
 ./gradlew checkstyleMain pmdMain spotbugsMain
 ```
 
-## Phase 3: Tests + Coverage
+Distinguish new findings in the diff from pre-existing debt; the gate is
+"no new violations", with old ones reported separately instead of silently
+blocking or silently passing.
+
+### 3. Tests and coverage
 
 ```bash
-mvn -T 4 test
-mvn jacoco:report   # verify 80%+ coverage
-# or
+./mvnw test            # unit + slice tests
+./mvnw verify          # adds integration tests (Testcontainers) + JaCoCo
 ./gradlew test jacocoTestReport
 ```
 
-Report:
-- Total tests, passed/failed
-- Coverage % (lines/branches)
+Report counts (run/passed/failed/skipped — skipped tests are a finding, not
+a footnote), the slowest tests, and coverage as lines *and* branches with
+the project's threshold. Confirm integration tests ran against real
+containers, not a fallback embedded database, and that no test was disabled
+to make the run green.
 
-### Unit Tests
+### 4. Security scans
 
-Test service logic in isolation with mocked dependencies:
+- Dependency CVEs: OWASP Dependency-Check or the project's scanner; triage
+  by reachability and severity, record accepted risks with expiry dates.
+- Secrets: scan the diff and the tree (gitleaks/trufflehog or equivalent);
+  a hit means rotation, not just removal.
+- Quick greps for known smells in changed code: wildcard CORS origins,
+  `System.out` debugging, exception messages returned to clients, disabled
+  CSRF or `permitAll` additions. Each hit gets a human verdict in the report.
 
-```java
-@ExtendWith(MockitoExtension.class)
-class UserServiceTest {
-
-  @Mock private UserRepository userRepository;
-  @InjectMocks private UserService userService;
-
-  @Test
-  void createUser_validInput_returnsUser() {
-    var dto = new CreateUserDto("Alice", "alice@example.com");
-    var expected = new User(1L, "Alice", "alice@example.com");
-    when(userRepository.save(any(User.class))).thenReturn(expected);
-
-    var result = userService.create(dto);
-
-    assertThat(result.name()).isEqualTo("Alice");
-    verify(userRepository).save(any(User.class));
-  }
-
-  @Test
-  void createUser_duplicateEmail_throwsException() {
-    var dto = new CreateUserDto("Alice", "existing@example.com");
-    when(userRepository.existsByEmail(dto.email())).thenReturn(true);
-
-    assertThatThrownBy(() -> userService.create(dto))
-        .isInstanceOf(DuplicateEmailException.class);
-  }
-}
-```
-
-### Integration Tests with Testcontainers
-
-Test against a real database instead of H2:
-
-```java
-@SpringBootTest
-@Testcontainers
-class UserRepositoryIntegrationTest {
-
-  @Container
-  static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine")
-      .withDatabaseName("testdb");
-
-  @DynamicPropertySource
-  static void configureProperties(DynamicPropertyRegistry registry) {
-    registry.add("spring.datasource.url", postgres::getJdbcUrl);
-    registry.add("spring.datasource.username", postgres::getUsername);
-    registry.add("spring.datasource.password", postgres::getPassword);
-  }
-
-  @Autowired private UserRepository userRepository;
-
-  @Test
-  void findByEmail_existingUser_returnsUser() {
-    userRepository.save(new User("Alice", "alice@example.com"));
-
-    var found = userRepository.findByEmail("alice@example.com");
-
-    assertThat(found).isPresent();
-    assertThat(found.get().getName()).isEqualTo("Alice");
-  }
-}
-```
-
-### API Tests with MockMvc
-
-Test controller layer with full Spring context:
-
-```java
-@WebMvcTest(UserController.class)
-class UserControllerTest {
-
-  @Autowired private MockMvc mockMvc;
-  @MockBean private UserService userService;
-
-  @Test
-  void createUser_validInput_returns201() throws Exception {
-    var user = new UserDto(1L, "Alice", "alice@example.com");
-    when(userService.create(any())).thenReturn(user);
-
-    mockMvc.perform(post("/api/users")
-            .contentType(MediaType.APPLICATION_JSON)
-            .content("""
-                {"name": "Alice", "email": "alice@example.com"}
-                """))
-        .andExpect(status().isCreated())
-        .andExpect(jsonPath("$.name").value("Alice"));
-  }
-
-  @Test
-  void createUser_invalidEmail_returns400() throws Exception {
-    mockMvc.perform(post("/api/users")
-            .contentType(MediaType.APPLICATION_JSON)
-            .content("""
-                {"name": "Alice", "email": "not-an-email"}
-                """))
-        .andExpect(status().isBadRequest());
-  }
-}
-```
-
-## Phase 4: Security Scan
+### 5. Diff review
 
 ```bash
-# Dependency CVEs
-mvn org.owasp:dependency-check-maven:check
-# or
-./gradlew dependencyCheckAnalyze
-
-# Secrets in source
-grep -rn "password\s*=\s*\"" src/ --include="*.java" --include="*.yml" --include="*.properties"
-grep -rn "sk-\|api_key\|secret" src/ --include="*.java" --include="*.yml"
-
-# Secrets (git history)
-git secrets --scan  # if configured
+git diff --stat && git diff
 ```
 
-### Common Security Findings
+Read the whole diff. Check: debug logging removed, error handling and status
+codes deliberate, transactions and validation present where the change needs
+them, config changes documented with their environment implications,
+migrations forward-safe, and no unrelated files swept in. Verify the change
+does what its description claims — and nothing else it does not mention.
 
-```
-# Check for System.out.println (use logger instead)
-grep -rn "System\.out\.print" src/main/ --include="*.java"
+### 6. Smoke the artifact (pre-deploy)
 
-# Check for raw exception messages in responses
-grep -rn "e\.getMessage()" src/main/ --include="*.java"
+Start the built artifact with production-like configuration, hit health and
+one representative endpoint, and confirm startup migrations and shutdown
+behave. A green test suite with an artifact that cannot boot is a failed
+verification.
 
-# Check for wildcard CORS
-grep -rn "allowedOrigins.*\*" src/main/ --include="*.java"
-```
+## Report shape
 
-## Phase 5: Lint/Format (optional gate)
-
-```bash
-mvn spotless:apply   # if using Spotless plugin
-./gradlew spotlessApply
-```
-
-## Phase 6: Diff Review
-
-```bash
-git diff --stat
-git diff
-```
-
-Checklist:
-- No debugging logs left (`System.out`, `log.debug` without guards)
-- Meaningful errors and HTTP statuses
-- Transactions and validation present where needed
-- Config changes documented
-
-## Output Template
-
-```
-VERIFICATION REPORT
-===================
-Build:     [PASS/FAIL]
-Static:    [PASS/FAIL] (spotbugs/pmd/checkstyle)
-Tests:     [PASS/FAIL] (X/Y passed, Z% coverage)
-Security:  [PASS/FAIL] (CVE findings: N)
-Diff:      [X files changed]
-
-Overall:   [READY / NOT READY]
-
-Issues to Fix:
-1. ...
-2. ...
+```text
+VERIFICATION — orders-service @ <commit>
+Build:     PASS (Maven wrapper, JDK 21)
+Static:    PASS (0 new; 3 pre-existing PMD warnings, unchanged)
+Tests:     PASS 412 run, 0 failed, 1 skipped (named below)
+Coverage:  84% lines / 76% branches (threshold 80/70)
+Security:  PASS (0 critical/high CVEs; secret scan clean)
+Diff:      9 files, reviewed; migration V14 forward-only
+Smoke:     PASS (health UP, POST /api/orders 201)
+Verdict:   READY — with 1 skipped test to re-enable (ticket/link)
 ```
 
-## Continuous Mode
+Every stage gets PASS/FAIL with evidence; "ran the tests" without counts is
+not evidence. Failures list the exact command and the first relevant error,
+not a wall of log.
 
-- Re-run phases on significant changes or every 30–60 minutes in long sessions
-- Keep a short loop: `mvn -T 4 test` + spotbugs for quick feedback
+## Cadence
 
-**Remember**: Fast feedback beats late surprises. Keep the gate strict—treat warnings as defects in production systems.
+Full loop before PR and pre-deploy; a shortened loop (compile + affected
+tests + static checks on changed files) during long editing sessions.
+Re-run the full loop after dependency upgrades even if code did not change —
+the ground moved.
+
+## Pitfalls
+
+- Running tests against a stale build or the wrong profile and trusting green.
+- Treating warnings as noise until a real one hides among them; keep the
+  baseline clean or explicitly recorded.
+- Coverage threshold met by excluding the hard classes.
+- Secret scan over the diff only, missing the file added three commits ago.
+- Verdict "ready" with skipped tests, accepted CVEs, or smoke failures
+  buried in prose — surface them in the verdict line.
+
+## Verification gate
+
+- [ ] Stages run in order; early fatal failures stopped the loop
+- [ ] Counts, coverage, and scan results recorded with commands used
+- [ ] New vs pre-existing findings distinguished
+- [ ] Diff read in full; config and migration implications noted
+- [ ] Artifact smoke-tested for pre-deploy runs
+- [ ] Verdict states ready/not-ready with every caveat named
+
+## Reference
+
+Detailed material: `references/phase-commands.md` — read it when implementing or reviewing in depth.

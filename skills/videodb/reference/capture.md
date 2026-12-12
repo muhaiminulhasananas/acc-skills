@@ -1,101 +1,34 @@
-# Capture Guide
+# VideoDB Live Streams (RTStream) and Desktop Capture
 
-## Overview
+## Sources
 
-VideoDB Capture enables real-time screen and audio recording with AI processing. Desktop capture currently supports **macOS** only.
+- **RTSP/RTMP live feeds:** cameras, broadcast encoders, meeting streams.
+- **Desktop capture sessions:** screen recording/perception for support, QA, training, agent observation.
 
-For code-level details (SDK methods, event structures, AI pipelines), see [capture-reference.md](capture-reference.md).
+Only connect sources the user owns or is authorized to monitor/record. State what will be recorded, indexed, retained, and who can search it before starting — cameras and desktops capture people, credentials on screen, and private content.
 
-## Quick Start
+## Workflow
 
-1. **Start WebSocket listener**: `python scripts/ws_listener.py --clear &`
-2. **Run capture code** (see Complete Capture Workflow below)
-3. **Events written to**: `/tmp/videodb_events.jsonl`
+Register stream → start ingestion/recording → near-real-time indexing (spoken/scene) → search recent past ("when was X mentioned/shown?") → alerts on conditions → export segments as clips. Verify method names (`connect_rtstream`, capture session APIs) against installed SDK version.
 
----
+## Alerts and event listening
 
-## Complete Capture Workflow
+Conditions: spoken keywords/phrases, scene descriptions, combinations with time windows. Delivery: webhook to your service or WebSocket listener process.
 
-No webhooks or polling required. WebSocket delivers all events including session lifecycle.
+Listener discipline (own implementation): connect with auth from env, subscribe to events, persist events append-only to state directory (XDG_STATE_HOME or configured), reconnect with exponential backoff + jitter on drop, log gaps, graceful shutdown on SIGINT/SIGTERM, dedupe events by ID across reconnects. Alert conditions narrow: "person" in a busy scene spams; "person entering restricted zone after hours" is an alert. Test with benign trigger before relying operationally; measure false-positive rate in a trial period.
 
-> **CRITICAL:** The `CaptureClient` must remain running for the entire duration of the capture. It runs the local recorder binary that streams screen/audio data to VideoDB. If the Python process that created the `CaptureClient` exits, the recorder binary is killed and capture stops silently. Always run the capture code as a **long-lived background process** (e.g. `nohup python capture_script.py &`) and use signal handling (`asyncio.Event` + `SIGINT`/`SIGTERM`) to keep it alive until you explicitly stop it.
+## Desktop perception use cases
 
-1. **Start WebSocket listener** in background with `--clear` flag to clear old events. Wait for it to create the WebSocket ID file.
+Support/QA: record session, search "error dialog", clip reproduction steps. Training: index demonstrations, searchable chapters. Agent observation: screenshots/events for workflow understanding — with explicit user consent, visible recording indicator where possible, pause/exclude sensitive windows, retention limits.
 
-2. **Read the WebSocket ID**. This ID is required for capture session and AI pipelines.
+## Reliability
 
-3. **Create a capture session** and generate a client token for the desktop client.
+Live sources drop: RTSP reconnect, encoder restarts, network partitions. Design for gaps: timestamp continuity checks, alert on stream-down itself, recorded segments indexed after recovery. Clock discipline: source timestamps vs ingestion timestamps — know which your search results use.
 
-4. **Initialize CaptureClient** with the token. Request permissions for microphone and screen capture.
+## Privacy and retention
 
-5. **List and select channels** (mic, display, system_audio). Set `store = True` on channels you want to persist as a video.
+Retention policy per stream (days), access control on collection, deletion workflow, audit of searches/exports. Faces/voices are biometric-adjacent data; legal/policy review for workplace/public monitoring. Desktop capture: exclude password managers/private chats by procedure or tooling.
 
-6. **Start the session** with selected channels.
+## Pitfalls
 
-7. **Wait for session active** by reading events until you see `capture_session.active`. This event contains the `rtstreams` array. Save session info (session ID, RTStream IDs) to a file (e.g. `/tmp/videodb_capture_info.json`) so other scripts can read it.
-
-8. **Keep the process alive.** Use `asyncio.Event` with signal handlers for `SIGINT`/`SIGTERM` to block until explicitly stopped. Write a PID file (e.g. `/tmp/videodb_capture_pid`) so the process can be stopped later with `kill $(cat /tmp/videodb_capture_pid)`. The PID file should be overwritten on every run so reruns always have the correct PID.
-
-9. **Start AI pipelines** (in a separate command/script) on each RTStream for audio indexing and visual indexing. Read the RTStream IDs from the saved session info file.
-
-10. **Write custom event processing logic** (in a separate command/script) to read real-time events based on your use case. Examples:
-    - Log Slack activity when `visual_index` mentions "Slack"
-    - Summarize discussions when `audio_index` events arrive
-    - Trigger alerts when specific keywords appear in `transcript`
-    - Track application usage from screen descriptions
-
-11. **Stop capture** when done — send SIGTERM to the capture process. It should call `client.stop_capture()` and `client.shutdown()` in its signal handler.
-
-12. **Wait for export** by reading events until you see `capture_session.exported`. This event contains `exported_video_id`, `stream_url`, and `player_url`. This may take several seconds after stopping capture.
-
-13. **Stop WebSocket listener** after receiving the export event. Use `kill $(cat /tmp/videodb_ws_pid)` to cleanly terminate it.
-
----
-
-## Shutdown Sequence
-
-Proper shutdown order is important to ensure all events are captured:
-
-1. **Stop the capture session** — `client.stop_capture()` then `client.shutdown()`
-2. **Wait for export event** — poll `/tmp/videodb_events.jsonl` for `capture_session.exported`
-3. **Stop the WebSocket listener** — `kill $(cat /tmp/videodb_ws_pid)`
-
-Do NOT kill the WebSocket listener before receiving the export event, or you will miss the final video URLs.
-
----
-
-## Scripts
-
-| Script | Description |
-|--------|-------------|
-| `scripts/ws_listener.py` | WebSocket event listener (dumps to JSONL) |
-
-### ws_listener.py Usage
-
-```bash
-# Start listener in background (append to existing events)
-python scripts/ws_listener.py &
-
-# Start listener with clear (new session, clears old events)
-python scripts/ws_listener.py --clear &
-
-# Custom output directory
-python scripts/ws_listener.py --clear /path/to/events &
-
-# Stop the listener
-kill $(cat /tmp/videodb_ws_pid)
-```
-
-**Options:**
-- `--clear`: Clear the events file before starting. Use when starting a new capture session.
-
-**Output files:**
-- `videodb_events.jsonl` - All WebSocket events
-- `videodb_ws_id` - WebSocket connection ID (for `ws_connection_id` parameter)
-- `videodb_ws_pid` - Process ID (for stopping the listener)
-
-**Features:**
-- Auto-reconnect with exponential backoff on connection drops
-- Graceful shutdown on SIGINT/SIGTERM
-- PID file for easy process management
-- Connection status logging
+Unauthorized sources · alert spam from broad conditions · listener dying silently on disconnect · no retention limit · searching live index before segments indexed · treating detection as identification (scene labels ≠ who someone is).

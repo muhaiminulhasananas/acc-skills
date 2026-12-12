@@ -1,92 +1,93 @@
 # tinystruct Architecture and Configuration
 
-## When to Use
+## When to choose tinystruct
 
-Choose **tinystruct** when you need a lightweight, high-performance Java framework that treats CLI and HTTP as equal citizens. Ideal for microservices, CLI utilities, and data-driven applications with a small footprint and zero-dependency JSON handling.
+A lightweight Java framework treating CLI and HTTP as equal citizens: microservices, CLI utilities, and data-driven applications with a small footprint and zero-dependency JSON. Choose it when one codebase must serve terminal and web, startup/footprint matter, and you prefer explicit code over annotation-heavy magic. Reconsider when you need a large ecosystem of integrations (Spring-style) or a full ORM.
 
-## How It Works
+## Core architecture
 
-### Core Architecture
+- **ActionRegistry (singleton):** central registry mapping action paths to application methods. Applications register on `init()`; the dispatcher and HTTP server both dispatch through the registry. Singleton implications: registration is global, tests must manage state, classloading/import order matters.
+- **Application:** base class; subclass per functional area, override `init()` to configure (template requirements, registration), annotate methods with `@Action`.
+- **Context:** request-scoped state carrier — CLI flags (`--key value` stored under `"--key"`), HTTP parameters, session references, attributes passed between actions.
+- **Dispatcher (`bin/dispatcher`, `bin/dispatcher.cmd`):** launcher that imports application classes (`--import`, one class per flag; or `default.import.applications` in properties), runs CLI actions, starts the HTTP server, and lists available actions. Generate these scripts if a project lacks them — they are the intended entry point, not `java -cp …` improvisation.
+- **HTTP server:** built-in; serves actions over HTTP, static files from configured dirs, sessions, SSE, uploads.
+- **Data layer:** `Builder`/`Builders` JSON; `AbstractData` POJO persistence.
 
-The framework operates on a singleton `ActionRegistry` that maps URL patterns (or command strings) to `Action` objects. When a request arrives, the system resolves the path and invokes the corresponding method handle.
+## Request flow
 
-#### Key Abstractions
+CLI: dispatcher imports classes → registry resolves action path → arguments bound to method parameters + Context → return value printed. HTTP: server receives request → path matched to action → parameters/session bound → return value rendered (string/JSON/template) with status/headers from context. Same method, two transports; branch explicitly inside the action when behavior must differ (e.g. session cookie vs printed token).
 
-| Class/Interface | Role |
-|---|---|
-| `AbstractApplication` | Base class for all tinystruct applications. Extend this. |
-| `@Action` annotation | Maps a method to a URI path (web) or command name (CLI). The single routing primitive. |
-| `ActionRegistry` | Singleton that maps URL patterns to `Action` objects via regex. Never instantiate directly. |
-| `Action` | Wraps a `MethodHandle` + regex pattern + priority + `Mode` for dispatch. |
-| `Context` | Per-request state store. Access via `getContext()`. Holds CLI args and HTTP request/response. |
-| `Dispatcher` | CLI entry point (`bin/dispatcher`). Reads `--import` to load applications. |
-| `HttpServer` | Built-in HTTP server. Start with `bin/dispatcher start --import org.tinystruct.system.HttpServer`. |
+## Configuration (`application.properties`)
 
-### Package Map
+```properties
+# Applications imported by default
+default.import.applications=com.example.MyService
 
-```
-org.tinystruct/
-├── AbstractApplication.java      ← extend this
-├── Application.java              ← interface
-├── ApplicationException.java     ← checked exception
-├── ApplicationRuntimeException.java ← unchecked exception
-├── application/
-│   ├── Action.java               ← runtime action wrapper
-│   ├── ActionRegistry.java       ← singleton route registry
-│   └── Context.java              ← request context
-├── system/
-│   ├── annotation/Action.java    ← @Action annotation + Mode enum
-│   ├── Dispatcher.java           ← CLI dispatcher
-│   ├── HttpServer.java           ← built-in HTTP server
-│   ├── EventDispatcher.java      ← event bus
-│   └── Settings.java             ← reads application.properties
-├── data/
-│   ├── component/Builder.java    ← JSON object (use instead of Gson/Jackson)
-│   ├── component/Builders.java   ← JSON array
-│   ├── component/AbstractData.java ← base POJO for DB persistence
-│   ├── component/Condition.java  ← fluent SQL query builder
-│   ├── component/FieldType.java  ← SQL-to-Java type mappings
-│   ├── annotation/               ← @Table, @Id, @Column mapping annotations
-│   ├── Mapping.java              ← reads @Table/@Column annotations or .map.xml metadata, cached per class
-│   ├── tools/TableCreator.java   ← creates missing tables (database.autocreate)
-│   ├── DatabaseOperator.java     ← low-level JDBC wrapper
-│   └── FileEntity.java           ← file upload representation
-├── http/                         ← Request, Response, Constants
-│   └── SSEPushManager.java       ← Server-Sent Events management
-└── net/                          ← URLRequest, HTTPHandler (outbound HTTP)
+# Database
+database.url=jdbc:...
+database.user=...
+# database.autocreate=true        # dev only: create tables from mappings
+
+# HTTP server
+server.port=8080
+server.static.dirs=static,public  # only these dirs are web-served; never project root
+
+# Locale
+# language=... / country=...      # per project convention
+
+# Sessions (clustered)
+# default.session.repository=org.tinystruct.http.RedisSessionRepository
+# redis.host=127.0.0.1
+# redis.port=6379
+
+# Logging handlers
+# handlers=java.util.logging.ConsoleHandler, java.util.logging.FileHandler
+# java.util.logging.FileHandler.pattern=logs/app-%g.log
+# java.util.logging.FileHandler.limit=10485760
+# java.util.logging.FileHandler.count=5
 ```
 
-### Template Behavior and Dispatch Flow
+Verify exact property names against the project's tinystruct version — keys evolve. Secrets (DB passwords, API keys) come from environment/secret files, not committed properties; properties hold references/defaults for non-secret config. Environment differences (dev/prod) via separate properties files or env overrides, never code branches.
 
-By default, the framework assumes a view template is required. If `templateRequired` is `true`, `toString()` looks for a `.view` file in `src/main/resources/themes/<ClassName>.view`. Use `setVariable("name", value)` to pass data to templates, which use `{%name%}` for interpolation.
+## Logging
 
-## Examples
+`java.util.logging` handlers configured in properties: console by default; add rotating `FileHandler` in production with deliberate pattern/limit/count. Log at action boundaries (action name, duration, outcome) without logging secrets or full payloads. Programmatic handler setup where properties aren't enough — keep it in one bootstrap place.
 
-### Minimal Application Initialization
-```java
-@Override
-public void init() {
-    this.setTemplateRequired(false); // Skip .view template lookup for data-only apps
-    // Do NOT call setAction() here — use @Action annotation instead
-}
+## Templates and views
+
+Applications can require templates (server-rendered views) or run template-free (API/CLI JSON). `setTemplateRequired(false)` for API-style apps. Keep view logic out of actions: action prepares data (Builder/model), template renders. Escape output in templates — user content in HTML is XSS until escaped.
+
+## MCP integration
+
+Applications/actions can be exposed as MCP tools. Distinct tool names (avoid overload ambiguity), descriptions stating when to use each tool, input schemas matching action parameters. Tool-exposed actions inherit the same validation as CLI/HTTP — never trust tool-call arguments more than web input.
+
+## Deployment shapes
+
+Single jar + dispatcher scripts; HTTP server behind a reverse proxy (TLS termination, static caching) in production; CLI actions for admin/cron tasks against the same codebase and config. Clustered HTTP: Redis sessions + stateless actions; sticky sessions only as a fallback. Health action (`@Action("health")` returning status JSON) for load balancers — cheap, no DB dependency for liveness; readiness variant may check DB.
+
+## Pitfalls
+
+Missing `--import` (action "not found") · comma-separated `--import` list (ClassNotFound) · static dir = project root (source/config leak) · autocreate on in prod · secrets in properties in git · singleton registry state leaking between tests · transport branching implicit instead of explicit.
+
+## Scaling and operations
+
+Stateless actions scale horizontally behind load balancer; sessions in Redis; static assets via CDN/reverse proxy; DB connection budget per instance. Graceful shutdown: stop accepting, drain in-flight, close pool. Health vs readiness endpoints distinct. Config per environment via properties + env secrets; immutable artifacts (same jar dev→prod). Logging: structured, correlation IDs, rotation; metrics: action latency/error counters exported to monitoring. Backup/restore for DB + uploaded files; disaster recovery tested, not assumed.
+
+## Security architecture
+
+TLS at reverse proxy or server; security headers; CSRF protection for cookie-authenticated mutations; CORS allowlist for API consumers; rate limiting on auth/public actions; input validation + output escaping; SQL parameterization; upload validation; secrets in env/secret manager; dependency updates (framework + JDBC driver + libraries) on cadence with tests. Admin actions authenticated + authorized + audited, never merely unlinked.
+
+## Project layout
+
+```text
+project/
+  bin/dispatcher, bin/dispatcher.cmd
+  src/main/java/com/example/   # Applications, entities, helpers
+  src/test/java/               # JUnit tests
+  static/                      # web-served assets only
+  templates/                   # views if used
+  application.properties
+  db/migrations/               # numbered SQL
 ```
 
-### Action Definition and CLI Invocation
-```java
-@Action("hello")
-public String hello() {
-    return "Hello, tinystruct!";
-}
-```
-**Execution via Dispatcher:**
-```bash
-bin/dispatcher hello
-bin/dispatcher greet/James
-bin/dispatcher echo --words "Hello" --import com.example.HelloApp
-```
-
-### Configuration Access
-Located at `src/main/resources/application.properties`:
-```java
-String port = this.getConfiguration("server.port");
-```
+Build tool (Maven/Gradle) manages dependencies/classpath for dispatcher; Java version pinned and documented.

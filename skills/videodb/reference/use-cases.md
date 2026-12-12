@@ -1,118 +1,171 @@
-# Use Cases
+# VideoDB Use Cases and Workflow Recipes
 
-Common workflows and what VideoDB enables. For code details, see [api-reference.md](api-reference.md), [capture.md](capture.md), [editor.md](editor.md), and [search.md](search.md).
+## Capability map
 
----
+| Goal | Approach |
+|---|---|
+| Find moments in video | Index spoken words/scenes → search → compile clips |
+| Create highlights | Search multiple topics → build timeline → generate stream |
+| Add subtitles | Index spoken words → `add_subtitle()` or CaptionAsset |
+| Record screen + AI | Capture session → AI pipelines → export video |
+| Monitor live streams | Connect RTSP → index scenes → create alerts |
+| Reformat for social | `reframe()` to target aspect ratio |
+| Combine clips | Timeline with multiple assets → generate stream |
+| Resize/re-encode | `conn.transcode()` with VideoConfig/AudioConfig |
+| Voiceover/music/SFX/thumbnail | `generate_voice/music/sound_effect/image` |
+| Dub/translate | `dub_video()` / `translate_transcript()` |
+| Ask questions of an archive | Retrieve shots → `generate_text` over evidence |
 
-## Video Search & Highlights
+## Video search and highlights
 
-### Create Highlight Reels
-Upload a long video (conference talk, lecture, meeting recording), search for key moments by topic ("product announcement", "Q&A session", "demo"), and automatically compile matching segments into a shareable highlight reel.
+**Highlight reels.** Index once; search per topic; merge, dedupe,
+sort shots; label sections at cumulative offsets; timeline; stream.
+Keep the manifest (video_id, start, end, topic, score) — the reel
+must be explainable shot by shot.
 
-### Build Searchable Video Libraries
-Batch upload videos to a collection, index them for spoken word search, then query across the entire library. Find specific topics across hundreds of hours of content instantly.
+**Searchable video libraries.** Bulk-ingest into collections by
+domain/owner; index spoken words for everything, scenes where
+visuals matter; persist media and index IDs in your own catalogue
+with source provenance. Collection semantic search for discovery,
+per-video keyword/scene search for precision. Re-indexing policy:
+new prompt/model = new named scene index, old one kept until
+consumers migrate.
 
-### Extract Specific Clips
-Search for moments matching a query ("budget discussion", "action items") and extract each matching segment as an individual clip with its own stream URL.
+**Extract specific clips.** Segment streams
+(`generate_stream(timeline=[(start, end)])`) for viewing/sharing;
+timeline assets when clips join an edit; `download()` when a file
+must leave the platform. Pad boundaries for sentence completeness
+and verify the clip starts/ends where intended.
 
----
+## Video enhancement
 
-## Video Enhancement
+**Professional polish.** Subtitles (styled via SubtitleStyle or
+CaptionAsset animation), title/label text overlays, logo image
+overlay, generated music mixed under programme audio
+(`disable_other_tracks=False`, pre-mixed level — no timeline volume
+control), hard cuts only (no transitions exist; design edits that
+cut cleanly).
 
-### Add Professional Polish
-Take raw footage and enhance it with:
-- Auto-generated subtitles from speech
-- Custom thumbnails at specific timestamps
-- Background music overlays
-- Intro/outro sequences with generated images
+**AI-enhanced content.** Generated thumbnails at delivery ratio,
+narration from transcript-derived scripts, dubbing for other
+languages, scene-description-driven chaptering. Label generated
+material; verify names/numbers in captions, narration, and dubs.
 
-### AI-Enhanced Content
-Combine existing video with generative AI:
-- Generate text summaries from transcript
-- Create background music matching video duration
-- Generate title cards and overlay images
-- Mix all elements into a polished final output
+## Real-time capture (desktop/meeting)
 
----
+**Screen + audio recording with AI.** Capture session with mic,
+display, system audio channels; `store=True` only where persistence
+is intended; transcript + visual/audio indexes live; export on stop.
+The capture process stays alive and signal-stopped; listener stops
+last (capture-reference.md).
 
-## Real-Time Capture (Desktop/Meeting)
+**Meeting capture with summarization.** `record_meeting` bot or
+capture session; speaker timeline from the Meeting object;
+transcript + audio index for decisions/action items; search the
+export for commitments. Consent and notice for participants are
+prerequisites, not paperwork after the fact.
 
-### Screen + Audio Recording with AI
-Capture screen, microphone, and system audio simultaneously. Get real-time:
-- **Live transcription** - Speech to text as it happens
-- **Audio summaries** - Periodic AI-generated summaries of discussions
-- **Visual indexing** - AI descriptions of screen activity
+**Screen activity tracking.** Visual index with a prompt naming the
+applications/activities of interest; query the JSONL event log for
+mentions; summarize per interval. Minimum-necessary channels and
+retention limits — this is surveillance-shaped tooling even when
+the intent is benign self-tracking.
 
-### Meeting Capture with Summarization
-Record meetings with live transcription of all participants. Get periodic summaries with key discussion points, decisions, and action items delivered in real-time.
+**Post-session processing.** Export → index → search/compile →
+generate_text summary over retrieved evidence → publish stream +
+manifest. Automate as a pipeline keyed by exported video ID so
+re-runs are idempotent (`force=True`, existing-index reuse).
 
-### Screen Activity Tracking
-Track what's happening on screen with AI-generated descriptions:
-- "User is browsing a spreadsheet in Google Sheets"
-- "User switched to a code editor with a Python file"
-- "Video call with screen sharing enabled"
+## Live stream intelligence (RTSP/RTMP)
 
-### Post-Session Processing
-After capture ends, the recording is exported as a permanent video. Then:
-- Generate searchable transcript
-- Search for specific topics within the recording
-- Extract clips of important moments
-- Share via stream URL or player link
+**Connect external streams.** `connect_rtstream` per camera/feed;
+start/stop under explicit ownership; windows by Unix timestamp;
+export notable windows to permanent video.
 
----
+**Real-time event detection.** Visual index + detection event +
+alert (webhook for automation, WebSocket for dashboards). Tune
+event prompts against recorded footage; measure false positives;
+disable while tuning.
 
-## Live Stream Intelligence (RTSP/RTMP)
+**Live stream search.** Namespace search across RTStreams for
+"which feed showed X", then per-stream search and window streams
+for evidence.
 
-### Connect External Streams
-Ingest live video from RTSP/RTMP sources (security cameras, encoders, broadcasts). Process and index content in real-time.
+## Content moderation and safety
 
-### Real-Time Event Detection
-Define events to detect in live streams:
-- "Person entering restricted area"
-- "Traffic violation at intersection"
-- "Product visible on shelf"
+**Automated content review.** Scene index prompts describing the
+policy categories; search/alert on matches; human review of flagged
+shots with timestamps and matched text as evidence. Scores are
+triage signals, not verdicts.
 
-Get alerts via WebSocket or webhook when events occur.
+**Profanity detection.** Spoken-word index + keyword search for the
+term list; transcript evidence per hit; subtitle/dub workflows must
+not reintroduce flagged language. Keyword lists need context review
+— quoted, educational, and reclaimed usage are not violations by
+string match alone.
 
-### Live Stream Search
-Search across recorded live stream content. Find specific moments and generate clips from hours of continuous footage.
+## Platform integration
 
----
+**Social media formatting.** `reframe` vertical/square/landscape or
+custom dimensions; short segments synchronously, full-length async
+with callback; smart mode for moving subjects, simple centre crop
+for static centred content; spot-check edges.
 
-## Content Moderation & Safety
+**Transcode for delivery.** `conn.transcode` with resolution,
+quality (default 23, lower is better), framerate, aspect ratio,
+resize mode (crop/fit/pad), audio mute; economy vs lightning mode
+by deadline; poll job details; verify output specs.
 
-### Automated Content Review
-Index video scenes with AI and search for problematic content. Flag videos containing violence, inappropriate content, or policy violations.
+**Shareable links.** Player URLs for embedding, stream URLs for
+players, signed URLs for audio/images. Regenerate from IDs rather
+than persisting URLs; public collections only by explicit decision.
 
-### Profanity Detection
-Detect and locate profanity in audio. Optionally overlay beep sounds at detected timestamps.
+## Desktop perception (agent use)
 
----
+An agent with capture running can answer "what was on screen /
+said in the last five minutes" from the JSONL event log: transcript
+channel for speech, visual_index for screen content, filtered by
+`unix_ts` window and keyword. Bound the window, cite timestamps,
+and remember the log is only as complete as the listener's uptime —
+absence of an event is not proof of absence on screen.
 
-## Platform Integration
+## Canonical prompt-to-workflow mapping
 
-### Social Media Formatting
-Reframe videos for different platforms:
-- Vertical (9:16) for TikTok, Reels, Shorts
-- Square (1:1) for Instagram feed
-- Landscape (16:9) for YouTube
+- "Find where they discuss pricing" → spoken-word index (force) →
+  semantic search → shots with timestamps/text → compile.
+- "Make a 60s highlight reel" → multi-topic search → dedupe/sort →
+  timeline with title/labels → stream + manifest.
+- "Vertical version for social" → reframe segment or async
+  full-length → verify subject framing.
+- "Record my screen and summarize" → listener → capture session →
+  pipelines → stop/export → summary over evidence.
+- "Alert me when a person enters" → RTStream → visual index →
+  event → alert webhook/WebSocket.
+- "Add subtitles" → index → add_subtitle (styled) or CaptionAsset.
+- "Narrate this in Spanish" → dub_video; verify timing/names.
+- "Thumbnail + music for this edit" → generate_image/music → IDs →
+  timeline overlays.
 
-### Transcode for Delivery
-Change resolution, bitrate, or quality for different delivery targets. Output optimized streams for web, mobile, or broadcast.
+## Testing and verification for VideoDB workflows
 
-### Generate Shareable Links
-Every operation produces playable stream URLs. Embed in web players, share directly, or integrate with existing platforms.
+- Unit-test your glue with fakes: no-results exception → empty set;
+  existing scene index error → ID extraction; negative timestamp
+  rejection; overlay offset arithmetic; manifest generation.
+- Integration-test against a small known video: index, search a
+  phrase known to exist and one known not to, compile, reframe a
+  short segment, generate one small asset. Record quota consumed.
+- Before delivery: stream plays, duration matches manifest, audio
+  present/not muted as intended, captions accurate on names/numbers,
+  aspect/resolution as specified, IDs and prompts recorded, no
+  public visibility or deletion performed without explicit intent.
+- Failure drills: missing API key, plan-gated call, timeout
+  mid-index (check state before resubmitting), listener disconnect
+  (backoff reconnect, history preserved unless `--clear`).
 
----
+## Workflow summary
 
-## Workflow Summary
-
-| Goal | VideoDB Approach |
-|------|------------------|
-| Find moments in video | Index spoken words/scenes → Search → Compile clips |
-| Create highlights | Search multiple topics → Build timeline → Generate stream |
-| Add subtitles | Index spoken words → Add subtitle overlay |
-| Record screen + AI | Start capture → Run AI pipelines → Export video |
-| Monitor live streams | Connect RTSP → Index scenes → Create alerts |
-| Reformat for social | Reframe to target aspect ratio |
-| Combine clips | Build timeline with multiple assets → Generate stream |
+Ingest or connect → index (spoken/scene/live pipelines) → search or
+alert → compose (timeline/compile/reframe/transcode) → generate
+assets as needed → deliver stream + manifest → stop live resources
+→ verify. Every arrow that costs money or creates a long-lived
+resource gets an ID recorded and an owner for stopping it.

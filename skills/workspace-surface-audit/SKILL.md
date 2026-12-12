@@ -1,126 +1,108 @@
 ---
 name: workspace-surface-audit
-description: Audit the active repo, MCP servers, plugins, connectors, env surfaces, and harness setup, then recommend the highest-value ECC-native skills, hooks, agents, and operator workflows. Use when the user wants help setting up Claude Code or understanding what capabilities are actually available in their environment.
-metadata:
-  origin: ECC
+description: "Read-only audit of what a workspace and machine can actually do right now — repo, MCP servers, plugins, connectors, environment surfaces, harness setup — ending in prioritized recommendations for skills, hooks, agents, and workflows to add or enable. Use when setting up an agent environment or asking what capabilities are available."
 ---
 
 # Workspace Surface Audit
 
-Read-only audit skill for answering the question "what can this workspace and machine actually do right now, and what should we add or enable next?"
+Users accumulate tools: MCP servers half-configured, plugins installed and forgotten, connectors authorized for projects long done. This audit inventories the real surface — what's present, what's actually working, what's missing — and turns it into a short, prioritized list of next steps. It is read-only: recommendations, not modifications, unless the user explicitly asks for follow-up implementation.
 
-This is the ECC-native answer to setup-audit plugins. It does not modify files unless the user explicitly asks for follow-up implementation.
+## Rules
 
-## When to Use
+- **Read-only.** Inspect config files, list installed things, run status/health commands. Don't install, enable, disable, or edit anything during the audit.
+- **Verify, don't trust listings.** A connector appearing in a config file is not proof it works. Where a cheap, safe status check exists, run it; otherwise mark the item "present, unverified."
+- **Never print secrets.** Config files contain tokens. Report that a credential is configured (and where), never its value. If you encounter a secret in plaintext where it shouldn't be, flag the location without reproducing it.
+- **Recommend from evidence.** Every recommendation traces to something observed: a gap, a duplication, a broken entry, a workflow the repo implies (e.g. a test suite with no test-running skill/hook).
 
-- User says "set up Claude Code", "recommend automations", "what plugins or MCPs should I use?", or "what am I missing?"
-- Auditing a machine or repo before installing more skills, hooks, or connectors
-- Comparing official marketplace plugins against ECC-native coverage
-- Reviewing `.env`, `.mcp.json`, plugin settings, or connected-app surfaces to find missing workflow layers
-- Deciding whether a capability should be a skill, hook, agent, MCP, or external connector
+## Phase 1: Inventory
 
-## Non-Negotiable Rules
+- **Repo:** language/stack, package manager, test/build/lint commands, CI presence, monorepo or single project, agent instruction files (`CLAUDE.md`, `AGENTS.md`, `.cursorrules`…) and whether they're current.
+- **Harness:** which agent tools are in use, installed skills (project + user level), subagents/personas, hooks, slash commands, permission settings that affect workflow.
+- **MCP servers:** configured servers, transport, which tools they expose, health if checkable.
+- **Connectors/integrations:** authorized services (GitHub, Linear, Drive, chat…), scope of access where visible.
+- **Environment:** OS, shell, key CLIs on PATH and versions (git, node/python, docker…), environment variables *names* relevant to tooling (not values).
+- **Duplication/overlap:** two tools doing the same job, stale configs pointing at moved paths, plugins for stacks the repo doesn't use.
 
-- Never print secret values. Surface only provider names, capability names, file paths, and whether a key or config exists.
-- Prefer ECC-native workflows over generic "install another plugin" advice when ECC can reasonably own the surface.
-- Treat external plugins as benchmarks and inspiration, not authoritative product boundaries.
-- Separate three things clearly:
-  - already available now
-  - available but not wrapped well in ECC
-  - not available and would require a new integration
+## Phase 2: Benchmark
 
-## Audit Inputs
+Compare the inventory against (a) what the repo's work actually needs and (b) the harness's available catalog of skills/hooks/agents. The interesting output is mismatches: capability needed but absent (no way to run the test suite), capability present but broken (MCP server failing to start), capability present but redundant (three formatters), capability present but risky (over-broad permissions, plaintext tokens).
 
-Inspect only the files and settings needed to answer the question well:
+## Phase 3: Recommendations
 
-1. Repo surface
-   - `package.json`, lockfiles, language markers, framework config, `README.md`
-   - `.mcp.json`, `.lsp.json`, `.claude/settings*.json`, `.codex/*`
-   - `AGENTS.md`, `CLAUDE.md`, install manifests, hook configs
-2. Environment surface
-   - `.env*` files in the active repo and obvious adjacent ECC workspaces
-   - Surface only key names such as `STRIPE_API_KEY`, `TWILIO_AUTH_TOKEN`, `FAL_KEY`
-3. Connected tool surface
-   - Installed plugins, enabled connectors, MCP servers, LSPs, and app integrations
-4. ECC surface
-   - Existing skills, commands, hooks, agents, and install modules that already cover the need
+Prioritized, each with: what to add/enable/fix/remove, why (the observed evidence), effort (minutes/hours), and expected payoff. Cap the headline list at what the user can act on — five strong recommendations beat twenty observations. Separate "fix what's broken" from "add what's missing" from "remove what's dead weight."
 
-## Audit Process
+## Output shape
 
-### Phase 1: Inventory What Exists
+```text
+SURFACE      repo/stack · harness · headline counts (skills, MCP, connectors)
+WORKING      verified-capable items, briefly
+BROKEN/RISKY present but failing, stale, or unsafe — with evidence
+GAPS         needed capabilities absent, tied to repo workflows
+RECOMMENDATIONS  prioritized: action · why · effort · payoff
+NOT CHECKED  anything you couldn't verify and why
+```
 
-Produce a compact inventory:
+## Example finding
 
-- active harness targets
-- installed plugins and connected apps
-- configured MCP servers
-- configured LSP servers
-- env-backed services implied by key names
-- existing ECC skills already relevant to the workspace
+"MCP server `postgres` is configured in `.mcp.json` but its command points to `./tools/pg-mcp` which doesn't exist — every session logs a startup failure. Fix: update the path or remove the entry (2 minutes). Separately, the repo has a Playwright suite but no skill/hook runs it; adding a pre-PR verification hook would catch UI regressions the current setup misses."
 
-If a surface exists only as a primitive, call that out. Example:
+## Verification gate
 
-- "Stripe is available via connected app, but ECC lacks a billing-operator skill"
-- "Google Drive is connected, but there is no ECC-native Google Workspace operator workflow"
+- Every "working" claim backed by a status check or observed behavior; the rest labeled unverified.
+- No secrets reproduced anywhere in the report.
+- No files modified during the audit (state this explicitly).
+- Recommendations prioritized with effort/payoff, each tied to observed evidence.
 
-### Phase 2: Benchmark Against Official and Installed Surfaces
+## Pitfalls
 
-Compare the workspace against:
+- Recommending fashionable tools unrelated to this repo's actual workflows.
+- Treating config presence as capability.
+- Auditing so broadly the report is unusable; depth on the surfaces the user asked about, headlines elsewhere.
+- Slipping from audit into implementation because a fix looked easy. Offer; don't just do it.
 
-- official Claude plugins that overlap with setup, review, docs, design, or workflow quality
-- locally installed plugins in Claude or Codex
-- the user's currently connected app surfaces
+## Deep reference
 
-Do not just list names. For each comparison, answer:
+### Inventory checklists
 
-1. what they actually do
-2. whether ECC already has parity
-3. whether ECC only has primitives
-4. whether ECC is missing the workflow entirely
+**Repo:** languages/frameworks (manifests), package manager + lockfile, build/test/lint/typecheck commands and whether they run, CI provider + workflows, monorepo tooling, env example files, agent instruction files (existence, length, staleness vs current stack), docs structure, git state (branch, remotes, hooks installed).
+**Harness:** agent tools in use, skills installed (project/user, count + names), subagents/personas, hooks configured (events + actions), slash commands, permission mode/settings, model configuration where visible.
+**MCP:** config files locations, servers listed, transport (stdio/http), command paths exist?, env vars referenced (names only), tools exposed per server if listable, health via safe status/ping where available.
+**Connectors:** authorized services, account/workspace scope, last-used signals if available, over-broad scopes (full drive vs folder, admin vs read).
+**Environment:** OS/shell, PATH CLIs + versions (git, node, python, docker, cloud CLIs), version managers, disk/toolchain oddities, env var names relevant to tooling.
+**Duplication/dead weight:** overlapping formatters/linters, plugins for absent stacks, configs pointing at moved paths, duplicate skills with same trigger, abandoned MCP entries failing every startup.
 
-### Phase 3: Turn Gaps Into ECC Decisions
+### Verification techniques (read-only)
 
-For every real gap, recommend the correct ECC-native shape:
+Run `--version`/`--help`/status commands; list directories; parse config files (redacting secret values in your notes); check referenced paths exist; check instruction files against reality (commands they cite still exist in package scripts?). Avoid: invoking tools that mutate (deploy, send, delete), authenticating as the user to new services, reading secret values. Where verification would require mutation or credentials, mark "present, unverified" with the reason.
 
-| Gap Type | Preferred ECC Shape |
-|----------|---------------------|
-| Repeatable operator workflow | Skill |
-| Automatic enforcement or side-effect | Hook |
-| Specialized delegated role | Agent |
-| External tool bridge | MCP server or connector |
-| Install/bootstrap guidance | Setup or audit skill |
+### Benchmarking against need
 
-Default to user-facing skills that orchestrate existing tools when the need is operational rather than infrastructural.
+Derive needed capabilities from the repo's workflows: test suite → test-running skill/hook; UI project → browser/screenshot capability; DB project → migration tooling; content repo → publishing pipeline; team repo → PR/review automation. Compare against catalogs available to the harness (skills, hooks, agents, connectors) — recommend from what exists and is installable, not vaporware. Note licensing/cost where a recommendation involves paid services; flag free-tier limits.
 
-## Output Format
+### Recommendation scoring
 
-Return five sections in this order:
+Each recommendation: action, evidence (what you observed), effort (S <30min / M hours / L days), payoff (time saved, risk reduced, capability unlocked), risk of change. Order: broken-but-relied-upon first, then high-payoff gaps, then dead-weight removal, then nice-to-haves. Cap headline list ~5; appendix the rest. Explicitly separate: fix / add / remove / leave-alone (things that look odd but are fine — saying so prevents churn).
 
-1. **Current surface**
-   - what is already usable right now
-2. **Parity**
-   - where ECC already matches or exceeds the benchmark
-3. **Primitive-only gaps**
-   - tools exist, but ECC lacks a clean operator skill
-4. **Missing integrations**
-   - capability not available yet
-5. **Top 3-5 next moves**
-   - concrete ECC-native additions, ordered by impact
+### Output example (condensed)
 
-## Recommendation Rules
+```text
+SURFACE  Next.js monorepo · Claude Code · 23 skills, 4 MCP servers, 6 connectors
+WORKING  GitHub + Linear connectors verified; test/lint/build scripts present; 19/23 skills load
+BROKEN   MCP `postgres` command path missing (startup error each session);
+         CLAUDE.md cites `npm run test:e2e` which no longer exists
+RISKY    plaintext API token in .mcp.json (location noted, value not reproduced);
+         Drive connector scoped to full account
+GAPS     Playwright suite exists, no skill/hook runs it; no DB migration tooling
+RECOMMEND 1) Fix/remove postgres MCP (S) 2) Rotate token to env var (S, security)
+          3) Add pre-PR verification hook incl. E2E smoke (M) …
+NOT CHECKED  connector scopes beyond listing (would need account access)
+No files were modified.
+```
 
-- Recommend at most 1-2 highest-value ideas per category.
-- Favor skills with obvious user intent and business value:
-  - setup audit
-  - billing/customer ops
-  - issue/program ops
-  - Google Workspace ops
-  - deployment/ops control
-- If a connector is company-specific, recommend it only when it is genuinely available or clearly useful to the user's workflow.
-- If ECC already has a strong primitive, propose a wrapper skill instead of inventing a brand-new subsystem.
+### Follow-up handling
 
-## Good Outcomes
+If user approves recommendations: implement in a separate, explicitly-scoped step (install skill, fix config, add hook), verifying each change works (skill loads, MCP starts, hook fires on a test event). Re-audit the changed surface only. Never bundle implementation into the audit silently.
 
-- The user can immediately see what is connected, what is missing, and what ECC should own next.
-- Recommendations are specific enough to implement in the repo without another discovery pass.
-- The final answer is organized around workflows, not API brands.
+### Anti-patterns (expanded)
+
+Catalog-driven recommendations unrelated to repo work · presence = capability · secret values in report · audit that modifies · 30-item undifferentiated list · recommending paid tools without cost note · ignoring instruction-file staleness (agents follow it daily).

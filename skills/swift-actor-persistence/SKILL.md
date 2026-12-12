@@ -1,144 +1,124 @@
 ---
 name: swift-actor-persistence
-description: Thread-safe data persistence in Swift using actors — in-memory cache with file-backed storage, eliminating data races by design. Use when persisting data in Swift and a data race or thread-safety problem needs designing out.
-metadata:
-  origin: ECC
+description: Build thread-safe local persistence in Swift with actors — an in-memory cache backed by atomic file storage, versioned formats, corruption recovery, and reentrancy-safe writes. Use when persisting app data concurrently, replacing lock or queue based storage, or designing offline-first local state.
 ---
 
-# Swift Actors for Thread-Safe Persistence
+# Swift Actor Persistence
 
-Patterns for building thread-safe data persistence layers using Swift actors. Combines in-memory caching with file-backed storage, leveraging the actor model to eliminate data races at compile time.
+An actor serializes access to its mutable state, which makes it a natural
+home for a local store: no locks, no dispatch queues, and data races become
+compile-time errors instead of heisenbugs. The design work is in what the
+actor cannot do for you — durability, format evolution, and reentrancy.
 
-## When to Activate
-
-- Building a data persistence layer in Swift 5.5+
-- Need thread-safe access to shared mutable state
-- Want to eliminate manual synchronization (locks, DispatchQueues)
-- Building offline-first apps with local storage
-
-## Core Pattern
-
-### Actor-Based Repository
-
-The actor model guarantees serialized access — no data races, enforced by the compiler.
+## Core shape
 
 ```swift
-public actor LocalRepository<T: Codable & Identifiable> where T.ID == String {
-    private var cache: [String: T] = [:]
+actor ReadingListStore {
+    private var items: [UUID: Book] = [:]
     private let fileURL: URL
+    private var dirty = false
 
-    public init(directory: URL = .documentsDirectory, filename: String = "data.json") {
-        self.fileURL = directory.appendingPathComponent(filename)
-        // Synchronous load during init (actor isolation not yet active)
-        self.cache = Self.loadSynchronously(from: fileURL)
+    init(directory: URL) throws {
+        fileURL = directory.appendingPathComponent("reading-list.json")
+        items = try Self.load(from: fileURL)   // synchronous; isolation not yet active
     }
 
-    // MARK: - Public API
+    func book(id: UUID) -> Book? { items[id] }
+    func all() -> [Book] { items.values.sorted { $0.addedAt < $1.addedAt } }
 
-    public func save(_ item: T) throws {
-        cache[item.id] = item
-        try persistToFile()
+    func upsert(_ book: Book) throws {
+        items[book.id] = book
+        try persist()
     }
 
-    public func delete(_ id: String) throws {
-        cache[id] = nil
-        try persistToFile()
+    func remove(id: UUID) throws {
+        items[id] = nil
+        try persist()
     }
 
-    public func find(by id: String) -> T? {
-        cache[id]
-    }
-
-    public func loadAll() -> [T] {
-        Array(cache.values)
-    }
-
-    // MARK: - Private
-
-    private func persistToFile() throws {
-        let data = try JSONEncoder().encode(Array(cache.values))
+    private func persist() throws {
+        let data = try JSONEncoder().encode(Array(items.values))
         try data.write(to: fileURL, options: .atomic)
     }
-
-    private static func loadSynchronously(from url: URL) -> [String: T] {
-        guard let data = try? Data(contentsOf: url),
-              let items = try? JSONDecoder().decode([T].self, from: data) else {
-            return [:]
-        }
-        return Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0) })
-    }
 }
 ```
 
-### Usage
+Reads are dictionary lookups; writes update memory and file together so the
+two never diverge silently. `.atomic` writes via a temp file and rename, so
+a crash mid-write leaves the old file intact rather than a truncated one.
 
-All calls are automatically async due to actor isolation:
+## Decisions that matter
+
+**Load synchronously in `init`, fail visibly.** Async initializers complicate
+every call site. But a decode failure must not silently become an empty
+store that the next write then persists over the user's data. Distinguish
+"file does not exist yet" (start empty) from "file exists but is corrupt"
+(quarantine it — rename with a timestamp — surface the error, then start
+empty). Silent data loss is the worst failure mode a store can have.
+
+**Version the format from day one.** Wrap payloads in an envelope
+(`{"version": 2, "items": [...]}`) so future migrations decode by version
+instead of guessing. Write a migration test with a fixture file in the old
+format for every version bump; storage bugs are discovered by users' data,
+not by fresh installs.
+
+**Mind reentrancy.** Actor isolation is released at every `await`. If a
+method reads state, awaits something, then writes based on the stale read,
+another call may have changed state in between:
 
 ```swift
-let repository = LocalRepository<Question>()
-
-// Read — fast O(1) lookup from in-memory cache
-let question = await repository.find(by: "q-001")
-let allQuestions = await repository.loadAll()
-
-// Write — updates cache and persists to file atomically
-try await repository.save(newQuestion)
-try await repository.delete("q-001")
-```
-
-### Combining with @Observable ViewModel
-
-```swift
-@Observable
-final class QuestionListViewModel {
-    private(set) var questions: [Question] = []
-    private let repository: LocalRepository<Question>
-
-    init(repository: LocalRepository<Question> = LocalRepository()) {
-        self.repository = repository
-    }
-
-    func load() async {
-        questions = await repository.loadAll()
-    }
-
-    func add(_ question: Question) async throws {
-        try await repository.save(question)
-        questions = await repository.loadAll()
-    }
+// Hazard: two concurrent calls can both pass the check
+func claim(id: UUID) async throws {
+    guard items[id]?.claimedBy == nil else { return }
+    await notifyServer(id)              // isolation released here
+    items[id]?.claimedBy = currentUser  // may overwrite another claim
 }
 ```
 
-## Key Design Decisions
+Fix by completing the state mutation before awaiting, re-checking after the
+await, or splitting into a synchronous actor method plus outside work.
 
-| Decision | Rationale |
-|----------|-----------|
-| Actor (not class + lock) | Compiler-enforced thread safety, no manual synchronization |
-| In-memory cache + file persistence | Fast reads from cache, durable writes to disk |
-| Synchronous init loading | Avoids async initialization complexity |
-| Dictionary keyed by ID | O(1) lookups by identifier |
-| Generic over `Codable & Identifiable` | Reusable across any model type |
-| Atomic file writes (`.atomic`) | Prevents partial writes on crash |
+**Batch writes when mutations are chatty.** Persisting the whole file on
+every keystroke-scale change wastes I/O. Mark dirty and flush on a debounce
+or at lifecycle points (backgrounding, explicit save) — but then a crash
+loses the unflushed tail, so choose per data type: settings can debounce,
+user-created content should not.
 
-## Best Practices
+**Keep the API domain-shaped.** Expose `upsert`, `remove`, `all` — not the
+dictionary, not the file URL. Callers should not be able to bypass
+persistence or depend on storage details. All types crossing the actor
+boundary must be `Sendable`; value types (structs) make this effortless.
 
-- **Use `Sendable` types** for all data crossing actor boundaries
-- **Keep the actor's public API minimal** — only expose domain operations, not persistence details
-- **Use `.atomic` writes** to prevent data corruption if the app crashes mid-write
-- **Load synchronously in `init`** — async initializers add complexity with minimal benefit for local files
-- **Combine with `@Observable`** ViewModels for reactive UI updates
+**Know when to outgrow JSON files.** Whole-file rewrite is fine for hundreds
+to a few thousand small records. Beyond that — large datasets, queries,
+partial updates, relationships — move to SQLite/SwiftData/Core Data behind
+the same actor facade so call sites do not change.
 
-## Anti-Patterns to Avoid
+## Combining with observable UI state
 
-- Using `DispatchQueue` or `NSLock` instead of actors for new Swift concurrency code
-- Exposing the internal cache dictionary to external callers
-- Making the file URL configurable without validation
-- Forgetting that all actor method calls are `await` — callers must handle async context
-- Using `nonisolated` to bypass actor isolation (defeats the purpose)
+Keep the actor as the store and a `@MainActor @Observable` model as the
+view-facing mirror: load from the actor into published state, send mutations
+to the actor, then refresh the mirror from the actor's result. The view
+never talks to the file, and the actor never knows about views.
 
-## When to Use
+## Pitfalls
 
-- Local data storage in iOS/macOS apps (user data, settings, cached content)
-- Offline-first architectures that sync to a server later
-- Any shared mutable state that multiple parts of the app access concurrently
-- Replacing legacy `DispatchQueue`-based thread safety with modern Swift concurrency
+- `nonisolated` escape hatches that quietly reintroduce races.
+- Decoding with `try?` and treating corruption as emptiness.
+- Awaiting inside a read-modify-write without re-checking state.
+- Exposing the internal cache; external mutation skips persistence.
+- Unversioned formats that make the first schema change a data-loss event.
+- Testing only with fresh state; no fixture from the previous app version.
+
+## Verification gate
+
+- [ ] Corrupt-file path quarantines and reports; never silently overwrites
+- [ ] Format is versioned; migration test uses an old-format fixture
+- [ ] No await inside read-modify-write without a re-check
+- [ ] Writes atomic; flush policy chosen per data type and documented
+- [ ] Public API domain-shaped; boundary types `Sendable`
+- [ ] Concurrent-access test hammers the store from many tasks without loss
+
+## Reference
+
+Detailed material: `references/store-design.md` — read it when implementing or reviewing in depth.

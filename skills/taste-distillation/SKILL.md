@@ -1,200 +1,162 @@
 ---
 name: taste-distillation
-description: Measure a set of reference videos into a reusable style pack - colour grade as a 3D LUT, cut rhythm as a shot-length distribution, hero stills, screen-blend overlay plates, and a text spec for a generative model. Use when the user wants to capture the look of reference footage, build a repeatable look, mint assets from references, or reproduce someone's grade and pacing.
-metadata:
-  origin: ECC
+description: Measure reference videos into a reusable style pack — per-luminance-zone chroma, contrast and background-share statistics, a baked 3D LUT, shot-cadence distribution, hero stills, screen-blend overlay plates, and a measurement-grounded text spec. Use when capturing the look and pacing of reference footage so it can be reproduced deterministically instead of described in a prompt.
 ---
 
 # Taste Distillation
 
-This standalone skill ships its implementation in `scripts/`; use
-`taste-application` for the subsequent generated or local-take edit. Keep each
-named genre in its own pack. Measurements from Flash Ethereal must not be
-silently reused for Fluid Sketch or 3D Cyber Glitch. A measured zero is valid
-data; distinguish it from an absent field.
+Prompting cannot deliver a grade; measurement can. In controlled tests,
+escalating color direction in generation prompts barely moved measured
+midtone chroma (a few units against a target in the mid-twenties) and never
+reached target contrast, while applying a measured pack hit the targets in
+one deterministic, free pass. The division of labor follows: **the model
+supplies content, motion, and lighting structure; the pack supplies color
+and rhythm.** Color words in a generation prompt are worse than useless —
+they push the render away from the neutral base the grade needs. Say so in
+the prompt: "Colour: none. Render neutral. Grading is applied afterwards."
 
-Local dependencies are in `scripts/requirements.txt`. Separately authorized
-provider work also needs `scripts/requirements-live.txt`, credentials and
-explicit `TASTE_FORGE_ALLOW_LIVE=1`. `--dry-run` does not read credentials or
-submit jobs. Never infer that a workflow was saved from a local endpoint name;
-use the actual provider-side workflow or request evidence.
+Detailed measurement recipes, thresholds, and failure data are in
+`references/measurement-playbook.md`. Read it before implementing.
 
-Turn reference videos into a **style pack**: a folder of measurements and assets
-that later stages consume deterministically.
+## What a style pack contains
 
-## When to Activate
-
-- "capture the look of these clips" / "distill the vibe" / "make this repeatable"
-- User has reference footage and wants a LUT, a grade, or matching pacing
-- Building a library of looks partitioned by genre
-- Any request where the answer would otherwise be "describe the style in a prompt"
-
-## The Core Finding
-
-**Prompting cannot deliver a grade. Measurement can.**
-
-Measured on real footage: three paid generations with escalating colour direction
-moved midtone a\* from +1.9 → +2.8 → +0.3 against a **+24.9** target, and contrast
-never left ~19 against a **34.7** target. Applying a measured pack to the same
-footage hit chroma MAE **1.88** and contrast **33.7** in one deterministic pass,
-for free.
-
-So the split is: **the model supplies content, motion and lighting structure; the
-pack supplies the look.** Colour words in a generation prompt are worse than
-useless — they cost money and push the render away from the neutral base the LUT
-wants. Say so explicitly in the prompt: *"Colour: none. Render neutral. Grading
-is applied afterwards."*
-
-## What a Pack Contains
-
-```
+```text
 stylepacks/<genre>/
-  grade.json      measured colour statistics (see below)
-  cadence.json    every detected shot boundary + the derived distribution
-  look.cube       33^3 LUT, drag straight into Resolve as a node LUT
-  spec.json       VLM description, grounded in the measurements
-  grounding.txt   the measured facts fed to the VLM
-  stills/         full-res frames from the longest shots (conditioning images)
+  grade.json      measured color statistics (zones, contrast, background)
+  cadence.json    every detected shot boundary + derived distribution
+  look.cube       33^3 LUT for Resolve or ffmpeg lut3d
+  spec.json       text description grounded in the measurements
+  grounding.txt   the measured facts fed to the describing model
+  stills/         full-res frames from the longest shots (conditioning)
   plates/         screen-blend overlay elements lifted onto black
-  props/          minted GLB meshes
-  pack.json       manifest
+  props/          optional minted 3D meshes
+  pack.json       manifest: provenance, versions, reference list
 ```
 
-## Running It
+One pack per named genre/look. Never silently reuse measurements from one
+reference set for another look, and distinguish a measured zero (valid data)
+from an absent field (not measured) in every schema and report.
 
-```bash
-python mint.py --genre <name> --refs a.mov b.mov c.mov     # offline, no API key
-python distill.py --genre <name>                            # one VLM call
-```
+## Workflow
 
-`mint.py` is pure numeric analysis — no network, no key, deterministic, so a pack
-can be regenerated rather than backed up.
+### 1. Curate references
+Pick clips that actually share the look; one off-look clip poisons every
+statistic. Note rights: measuring references to reproduce a *grade and
+pacing* is analysis; redistributing the footage or its recognizable frames
+is a rights question — keep reference media out of shipped artifacts unless
+licensed. Record provenance (source, duration, resolution, fps) in the manifest.
 
-## The Measurements That Matter
+### 2. Mask the interface before measuring
+Screen-recorded references carry static furniture — letterbox bars, status
+bars, like icons, counters, burned-in captions. Unmasked, black bars inflate
+shadow weight and a red heart skews chroma toward magenta. Two signals
+separate furniture from footage: **temporal variance** (footage moves,
+interface does not) for measurement masking, and **temporal median edge
+energy** (chrome edges survive in the median frame; moving content averages
+to mush) for detecting UI columns to crop. Expect to keep roughly two-thirds
+of pixels on typical screen recordings. Validate the mask visually on a few
+frames before trusting statistics from it.
 
-### Chroma by luminance zone, not globally
+### 3. Measure color correctly
+- **Chroma by luminance zone, not globally.** Color identity usually lives
+  in one luminance band (split-toning); a global offset cannot represent it.
+  Use L* zone edges such as `[0,15,35,55,75,100]` and always print the whole
+  curve — endpoints are near-neutral by construction, so reporting only
+  darkest/lightest zones mislabels a strong midtone cast as "uniform".
+  Signature example: violet at L*25 (a* about +25, b* about −18), neutral at
+  both ends.
+- **Median + MAD, never mean + std, for chroma.** Real reference chroma is
+  strongly right-skewed; mean-based targets have overshot by roughly 3x.
+- **Contrast is std(L*)**, not white-minus-black (which is ~100 on almost
+  any real footage and discriminates nothing).
+- **Background share is first-class:** record the share of pixels below
+  L*10. No moment of the distribution sees lifted blacks; a grade can score
+  excellent error/contrast while the frame is muddy grey-purple. This single
+  statistic catches that failure.
+- Mind units: OpenCV Lab differs by dtype (float32: L* 0–100, signed a*/b*;
+  uint8: L* 0–255, a*/b* biased +128). Mixing conventions reports chroma
+  errors in the hundreds. Convert once, explicitly, and unit-test the ranges.
 
-Colour identity usually lives in **one luminance band**. A global a\*/b\* offset
-mathematically cannot represent split-toning. Measure chroma inside zones
-(`L* edges [0,15,35,55,75,100]`).
+### 4. Measure cadence with an adaptive threshold
+Shot-boundary detector thresholds are material-dependent: high-contrast
+action cuts hard; moody footage hides cuts under a fixed threshold. Sweep
+descending thresholds in **one decode pass** with shared frame statistics,
+and take the highest threshold that still recovers at least ~90% of the shots
+the most sensitive setting finds — biasing toward real cuts over noise.
+Reject thresholds implying an absurd cut rate (over ~100 cuts/minute);
+continuous camera moves trip detectors every frame. Store every boundary
+plus the distribution (mean, median, percentiles, variance) — rhythm
+variance is part of the look, not noise around the mean.
 
-A real signature: violet at L\*25 (a\* +24.9, b\* −17.5), near-neutral at both
-ends. Reporting only the darkest and lightest zones calls that "uniform cast" —
-**always print the whole curve.**
-
-### Median + MAD, never mean + std
-
-Chroma in real reference sets is strongly right-skewed. On one measured reel the
-mean midtone chroma was 36.9 against a median of 17.5, so a mean-based LUT pushed
-colour ~3x harder than the material warranted.
-
-### Contrast is std(L\*), not white minus black
-
-The white−black range is ~100 on almost any real footage and discriminates
-nothing.
-
-### Background share is a first-class statistic
-
-Record the share of pixels below L\*10. No moment of the distribution can see it:
-a clip can hold the right mean, std and chroma while its blacks have been lifted
-into grey. This is exactly how a grade once scored MAE 1.88 / contrast 33.7 while
-the actual frame was a muddy purple mess.
-
-### Mask the interface before measuring
-
-Screen-recorded references carry static furniture — letterbox bars, a status bar,
-a like icon, caption text. All of it lands in the statistics as if it were the
-look: black bars inflate shadow weight, a red heart skews a\* toward magenta.
-**Temporal variance separates them cleanly** — the footage moves, the interface
-does not — so no hand-tuned crop is needed. On real material this keeps ~65% of
-pixels.
-
-### Cadence needs an adaptive threshold
-
-The right content-detector threshold is material-dependent: a high-contrast
-action reference cuts hard enough for 30, a moody one hides its cuts under it.
-Sweep descending thresholds and take the **highest** one that still recovers ≥90%
-of the shots the most sensitive setting finds — that biases toward real cuts over
-noise. Reject thresholds implying an absurd cut rate (>100/min); continuous
-camera moves trip the detector every frame.
-
-Run the whole sweep in **one decode pass** with a shared `StatsManager`. The
-naive version re-decodes per threshold, which on 60fps source is the difference
-between seconds and minutes.
-
-## Overlay Plates: Assets, Not Screenshots
-
-A still is a whole frame — compositing one just puts a second picture on top.
-A **plate** is the reference's graphic vocabulary (flares, streaks, glitch
-fragments) lifted onto black so it screen-blends with no keying.
-
-Two traps, both hit on real material:
-
-1. **Absolute thresholds fail.** On a bright reference an `L>55 AND chroma>12`
-   selection takes ~90% of frame, and the "plate" is the picture — including a
-   recognisable face. Select by **percentile** (~top 3%) and **reject any plate
-   covering more than ~22% of frame.**
-2. **Rank by separation, not by brightness.** "Share of bright saturated pixels"
-   ranks a washed-out frame top and a black frame with one intense flare — the
-   actual signature — near the bottom. Score `p99.5(energy) / median(energy)`.
-
-Also mask before scoring: burnt-in typography is bright, saturated and
-high-contrast, so an unmasked run yields a perfect plate of someone else's title
-card.
-
-## Grounding the VLM
-
-Feed the measurements into the system prompt before asking for a description.
-Ungrounded, a VLM will report "no apparent colour grading, neutral" on footage
-with a +24.9 a\* cast. Grounded, it describes the cast correctly and infers the
-secondary accent independently.
-
-Ban hedging words (`varied`, `mixed`, `dynamic`, `some`, `often`, `neutral`,
-`or`) — a model cannot render "varied lighting". **Enforce the ban in code, not
-just in the prompt:** it was violated in roughly one run in three. Re-ask
-per-field, keep the least-hedged answer after N attempts rather than failing.
-
-Caveat worth stating to the user: once the spec is grounded in the measurements
-it is no longer an independent check on them.
-
-## LUT Baking Gotchas
-
-- A LUT can only encode a **per-pixel RGB function**. Anything
-  distribution-dependent (histogram matching, percentile anchors) must be reduced
-  to a constant *before* baking, or it silently measures the uniform LUT grid
+### 5. Bake the LUT carefully
+- A LUT encodes a per-pixel RGB function only. Anything distribution-
+  dependent (histogram matching, percentile anchors) must be reduced to
+  constants **before** baking, or it silently measures the uniform LUT grid
   instead of the footage.
-- `cv2.cvtColor(LAB2RGB)` **clamps internally**, so an out-of-gamut test using it
-  reports 0%. Convert Lab→linear sRGB by hand; a real measurement was 83.3% OOG.
-- Offset chroma transfer, not affine. Affine divides by the source σ and
-  overshoots — on real footage it flipped b\* to +11.6 against a −17.5 target.
-  Offset took MAE from 6.23 to 2.13.
-- Gamut compression cost 3.8x runtime for identical MAE. Make it opt-in.
+- Use **offset** chroma transfer per zone, not affine scaling: affine divides
+  by source spread and overshoots, in one measured case flipping b* sign
+  against target; offset cut chroma error roughly threefold.
+- Out-of-gamut checks must convert Lab to linear sRGB by hand; library
+  Lab-to-RGB conversions clamp internally and report a false 0% out-of-gamut
+  (a real case measured over 80% by hand). Gamut compression is expensive
+  (several times runtime) for identical error in tests — make it opt-in.
+- Validate the baked LUT by applying it to held-out reference frames and
+  re-measuring: zone chroma, contrast, background share. A LUT that cannot
+  reproduce its own references will not grade new footage.
 
-## Anti-Patterns
+### 6. Extract stills and overlay plates
+Hero stills come from the longest shots (stable, representative) at full
+resolution, UI-masked/cropped. Plates are the reference's graphic vocabulary
+— flares, streaks, glitch fragments — lifted onto black so they screen-blend
+without keying. Two traps, both observed on real material:
+- Absolute brightness/chroma thresholds fail on bright references (selecting
+  most of the frame, including a recognizable face). Select by percentile
+  (about the top 3%) and reject any plate covering more than ~22% of frame.
+- Rank plates by **separation** (peak energy over median energy), not raw
+  brightness; brightness ranking promotes washed-out frames and buries the
+  black frame with one intense flare that is the actual signature.
+Mask before scoring, or burned-in typography becomes a perfect plate of
+someone else's title card.
 
+### 7. Ground the text spec in measurements
+Feed the measured facts into the describing model's prompt before asking for
+a description; ungrounded, vision models report "neutral, no apparent grade"
+on footage with a strong measured cast. Ban hedging vocabulary (`varied`,
+`mixed`, `dynamic`, `some`, `often`, `neutral`) — a generator cannot render
+"varied lighting" — and enforce the ban in code with re-asks per field,
+keeping the least-hedged answer after N attempts rather than failing the
+run; prompt-only bans leak regularly. State the caveat to the user: a spec
+grounded in measurements is not an independent check on them.
+
+## Provider and cost boundaries
+Measurement itself is local, deterministic, and free — no API key, and a pack
+can be regenerated instead of backed up. Any provider step (vision-model
+spec generation, generation, 3D minting) requires explicit user authorization
+for that run, credentials supplied through the environment (never pasted in
+chat or committed), and a dry-run mode that exercises plan/manifest without
+spending. An ambiguous provider timeout is never auto-retried as a new paid
+job; inspect the original request first.
+
+## Anti-patterns
 | Don't | Why |
-|---|---|
-| Tune against synthetic test footage | Cost four separate wrong conclusions on one project; real footage overturned every one |
-| Trust MAE alone | 1.88 MAE looked like success on a visibly broken frame |
-| Use mean/std for chroma | Right-skewed; pushes ~3x too hard |
-| Compare only endpoint zones | Both ends are near-neutral by construction |
-| Describe the look and stop | The spec is for content and structure; the pack is for colour |
+| --- | --- |
+| Tune against synthetic test footage | Real footage overturns synthetic conclusions |
+| Trust mean error alone | Low MAE coexists with lifted, muddy blacks — check background share |
+| Mean/std chroma targets | Right-skewed data; overshoots ~3x |
+| Endpoint-only zone reporting | Ends are neutral by construction; the cast lives midtone |
+| Describe the look and stop | Spec is for content/structure; pack carries color |
+| Merge two genres into one pack | Measurements contaminate each other silently |
 
-## Handoff
+## Verification gate
+- [ ] References curated, provenance recorded, one look per pack
+- [ ] UI masked/cropped and mask visually validated before statistics
+- [ ] Whole zone curve printed; median/MAD; contrast as std(L*); background share recorded
+- [ ] Cadence sweep adaptive, single-pass, absurd cut rates rejected
+- [ ] LUT validated on held-out frames; out-of-gamut measured without clamping
+- [ ] Plates percentile-selected, coverage-capped, separation-ranked, masked
+- [ ] Spec grounded, hedge-ban enforced in code; provider steps authorized or dry-run
 
-The pack is the interface. Once it exists, use the **taste-application** skill to
-generate and assemble against it, or hand `look.cube` to a colourist directly.
+## Deep-dive references
 
-## Bundled Code
-
-`scripts/` in this skill is a working implementation, not pseudocode. It has no
-project-specific assumptions: point it at any reference videos and it produces a
-pack.
-
-```bash
-pip install -r scripts/requirements.txt
-export FAL_KEY=...            # only needed for the stages that call fal
-```
-
-Every network call is stubbed under `TASTE_FORGE_DRY_RUN=1` or `--dry-run`, so
-the plan, prompts, track layout and manifest can be inspected without spending.
+- `references/measurement-deep-dive.md`
+- `scripts/measure.py`

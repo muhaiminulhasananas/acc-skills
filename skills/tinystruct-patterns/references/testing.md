@@ -1,72 +1,48 @@
 # tinystruct Testing Patterns
 
-## When to Use
+## Setup reality: singleton registry
 
-Use these patterns when writing unit tests for your applications with **JUnit 5**. Essential for verifying action logic, routing registration, and HTTP mode behavior.
+`ActionRegistry` is a singleton. Tests must: instantiate the application, provide a `Settings` object (triggers `init()` and registration), invoke actions, and reset/isolate registry state between tests that register conflicting actions. Order-dependent tests are the symptom of skipped isolation — run suite in random order occasionally to expose it.
 
-## How It Works
-
-### Unit Testing Applications
-ActionRegistry is a singleton. To test an application:
-1. Instantiate the application.
-2. Provide a `Settings` object (triggers `init()` and annotation processing).
-3. Use `app.invoke(path, args)` to test logic directly.
-
-### HTTP Integration Testing
-For tests involving the built-in HTTP server:
-1. Start `HttpServer` in a background thread.
-2. Use `ApplicationManager.call("start", context, Action.Mode.CLI)` to boot.
-3. Wait for the port to be open using a `Socket`.
-4. Use `URLRequest` and `HTTPHandler` to perform actual requests.
-
-## Examples
-
-### Unit Test
 ```java
-import org.junit.jupiter.api.*;
-import org.tinystruct.system.Settings;
-
-class MyAppTest {
-    private MyApp app;
-
-    @BeforeEach
-    void setUp() {
-        app = new MyApp();
-        app.setConfiguration(new Settings());
-        app.init(); // triggers @Action annotation processing and registers all actions
+class GreeterTest {
+    private Greeter app;
+    @BeforeEach void setUp() {
+        app = new Greeter();
+        app.init(new Settings());   // exact API per version
     }
-
-    @Test
-    void testHello() throws Exception {
-        Object result = app.invoke("hello");
-        Assertions.assertEquals("Hello!", result);
-    }
-
-    @Test
-    void testGreet() throws Exception {
-        Object result = app.invoke("greet", new Object[]{"James"});
-        Assertions.assertEquals("Hello, James!", result);
+    @Test void greetsByName() {
+        assertEquals("Hello, Ana", app.greet("Ana"));
     }
 }
 ```
 
-### ActionRegistry Match Testing
-```java
-@Test
-void testRouting() {
-    ActionRegistry registry = ActionRegistry.getInstance();
-    Action action = registry.getAction("greet/James");
-    Assertions.assertNotNull(action);
-}
-```
+JUnit 5 assumed; adapt to project runner.
 
-### HTTP Integration Pattern
-Reference: `src/test/java/org/tinystruct/system/HttpServerHttpModeTest.java`
+## What to test, at which level
 
-```java
-// Pattern:
-// 1. Start server in thread
-// 2. Poll for port availability
-// 3. Send HTTP request via HTTPHandler
-// 4. Assert response body/status
-```
+- **Action logic (unit):** call methods directly with parameters; assert return Builders/values and error behavior. Fast, majority of tests.
+- **Routing/binding (integration):** dispatch through registry with CLI-style args and HTTP-style params; assert both bind correctly, method restrictions enforced, unknown action errors cleanly.
+- **HTTP behavior:** start server on ephemeral port in test, real HTTP calls for status/headers/cookies/SSE/upload paths. Fewer, critical paths.
+- **Persistence:** test DB, CRUD/criteria/pagination/rollback (see database.md).
+- **JSON:** Builder round-trips, Builders (not List<Builder>) serialization, malformed input handling.
+
+## Dual-mode testing
+
+Every dual-mode action gets both transports tested: CLI argument shape and HTTP parameter shape bind differently and break independently. Transport-branching actions (login) assert both branches: cookie set over HTTP, token returned on CLI, shared auth logic identical outcomes.
+
+## Test data and isolation
+
+Fresh Settings/registry per test class or method as needed; test DB reset between tests; temp dirs for upload/static tests; fake outbound HTTP (stub server) — never live third-party calls. Time-dependent logic: inject clock or set explicit timestamps. Random: seed.
+
+## SSE/upload/session tests
+
+SSE: connect client, trigger event, assert received payload + heartbeat, disconnect and assert server cleanup (no leaked listeners — check via subsequent behavior/logs). Upload: multipart request with fixture files (valid, oversized, wrong type, path-traversal filename `../../etc/passwd` must be neutralized). Session: login sets cookie with flags, subsequent request authenticated, logout/expiry invalidates, fixation check (ID changes on login).
+
+## Verification checklist
+
+Tests pass isolated and in suite order · both transports covered for dual-mode actions · error shapes/status asserted · persistence rollback proven · upload validation cases covered · no test touches prod/dev data or live external services.
+
+## Pitfalls
+
+Registry state leakage · testing only CLI path for web actions · autocreate schema diverging from prod migrations · sleep-based SSE/async waits (poll with timeout instead) · asserting raw JSON strings (key order) instead of parsed Builders.

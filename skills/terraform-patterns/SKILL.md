@@ -1,483 +1,286 @@
 ---
 name: terraform-patterns
-description: Terraform and OpenTofu infrastructure-as-code patterns for project layout, remote state, modules, variables, secrets, safe plan/apply workflows, and CI. Use when writing or reviewing .tf files, structuring modules or environments, configuring backends and state locking, or debugging plan drift, state, and provider errors.
-metadata:
-  origin: ECC
+description: "Terraform and OpenTofu patterns for infrastructure that is reviewable and safe to apply: project layout, remote state with locking, pinned providers and modules, variables and secrets handling, for_each over count, moved/import blocks, and a plan-review-apply workflow with CI. Use when writing or reviewing .tf files or debugging drift and state errors."
 ---
 
 # Terraform Patterns
 
-Production-grade Terraform (and OpenTofu) patterns for writing infrastructure code that is reviewable, repeatable, and safe to apply.
+Terraform's danger is not syntax — it's blast radius. A one-line change can replace a database. These patterns exist to make every change reviewable before it is real, and reversible when it goes wrong.
 
-## When to Activate
+## Layout
 
-- Writing or reviewing `.tf` or `.tfvars` files
-- Structuring a repo into modules and environments
-- Configuring a remote backend, state locking, or state migration
-- Passing variables and handling secrets in infrastructure code
-- Setting up plan/apply automation in CI
-- Debugging a failed plan, state drift, a lock error, or a provider version conflict
-- Refactoring resources without destroying them (`moved`, `import`)
-
-## When to Use
-
-> Same as **When to Activate** above. This alias satisfies repo skill-format conventions. Use this skill any time you are writing, reviewing, or debugging Terraform or OpenTofu configuration.
-
-## How It Works
-
-This skill gives **copy-pasteable patterns** and a **safe command workflow**, organized by task:
-
-1. **Project layout** - Environments as thin roots that call reusable modules.
-2. **Versions and providers** - Pin Terraform and provider versions; commit the lock file.
-3. **Remote state** - Encrypted, locked, per-environment state.
-4. **Variables and outputs** - Typed, validated inputs and minimal outputs.
-5. **Secrets** - Keep values out of code, state exposure in mind.
-6. **Resources** - `for_each` over `count`, `lifecycle`, and tagging.
-7. **Modules** - Small, single-purpose, versioned.
-8. **Refactoring** - `moved` and `import` blocks instead of destroy/recreate.
-9. **Safe workflow and CI** - Plan is saved, reviewed, then applied.
-10. **Debugging and anti-patterns** - Common errors and what to avoid.
-
-Examples use AWS for concreteness. The structure applies to any provider.
-
-## Examples
-
-| Task | Jump to |
-|------|---------|
-| Layout for dev/staging/prod | [Project Layout](#project-layout) |
-| Remote state with locking | [Remote State](#remote-state) |
-| Validated variables | [Variables and Outputs](#variables-and-outputs) |
-| Avoid secrets in state and code | [Secrets](#secrets) |
-| Rename a resource without destroying it | [Refactoring Without Destroying](#refactoring-without-destroying) |
-| Plan/apply in CI | [Safe Workflow and CI](#safe-workflow-and-ci) |
-| Lock or drift errors | [Debugging](#debugging) |
-
----
-
-## Project Layout
-
-Keep environments as thin root modules. Put logic in reusable modules.
+Separate environments by directory (or workspace, if the team truly shares config), each with its own state:
 
 ```text
 infra/
-├── modules/
-│   └── network/
-│       ├── main.tf
-│       ├── variables.tf
-│       ├── outputs.tf
-│       └── versions.tf
-└── envs/
-    ├── dev/
-    │   ├── main.tf
-    │   ├── backend.tf
-    │   ├── providers.tf
-    │   └── terraform.tfvars
-    └── prod/
-        ├── main.tf
-        ├── backend.tf
-        ├── providers.tf
-        └── terraform.tfvars
+  modules/          # reusable building blocks, no provider blocks inside
+    network/
+    app-service/
+  envs/
+    staging/        # main.tf calls modules with staging values
+    prod/
 ```
 
-Rules of thumb:
+Modules declare `required_providers` and variables; only root modules configure providers and backends. A module that configures its own provider can't be reused across regions or accounts.
 
-- One state per environment and per blast-radius boundary (network, data, apps). A single giant state makes every plan slow and every mistake large.
-- Environments differ by **inputs** (`terraform.tfvars`), not by copy-pasted resources.
-- Do not use workspaces as a substitute for separate production and non-production state with separate credentials.
-
-## Versions and Providers
-
-Pin everything. Unpinned providers change behavior between runs.
+## Pin everything
 
 ```hcl
-# versions.tf
 terraform {
-  required_version = ">= 1.10.0, < 2.0.0"
-
+  required_version = ">= 1.6, < 2.0"
   required_providers {
-    aws = {
-      source  = "hashicorp/aws"
-      version = "~> 5.40"
-    }
+    aws = { source = "hashicorp/aws", version = "~> 5.40" }
   }
 }
 ```
 
-```hcl
-# providers.tf
-provider "aws" {
-  region = var.region
+Commit `.terraform.lock.hcl`. Pin registry modules by version, git modules by ref. Unpinned dependencies mean Tuesday's plan differs from Monday's for reasons nobody chose.
 
-  default_tags {
-    tags = {
-      Environment = var.environment
-      ManagedBy   = "terraform"
-      Owner       = var.owner
-    }
-  }
+## State: remote, locked, encrypted
+
+Local state files get lost, diverge, and leak. Use a remote backend with locking (S3 + DynamoDB / native S3 locking, GCS, Azure Blob, Terraform Cloud) and encryption at rest. One state per environment; never share state between prod and staging. State contains secrets in plaintext — treat backend access as production access.
+
+Never edit state by hand. Use `terraform state mv/rm` sparingly and deliberately, and prefer declarative `moved` and `import` blocks (below), which are reviewable in a diff.
+
+## Variables, outputs, secrets
+
+- Type every variable; add `validation` blocks for values with real constraints (CIDR shape, allowed instance families).
+- Mark sensitive variables and outputs `sensitive = true` — and remember this only hides them from CLI output; they still land in state.
+- Don't define secret *values* in code or tfvars committed to git. Reference a secrets manager with a data source, or inject via environment (`TF_VAR_…`) from CI secrets.
+- Outputs are an API: name them for consumers, output IDs/ARNs rather than whole resource objects.
+
+## Resource patterns
+
+**`for_each` over `count`** for anything with identity. With `count`, removing element "b" from `["a","b","c"]` shifts "c" into b's index — Terraform destroys and recreates. With `for_each` over a map/set, each instance is keyed by name; removing "b" destroys only "b".
+
+**Lifecycle guards** where replacement would hurt:
+
+```hcl
+lifecycle {
+  prevent_destroy = true        # databases, state buckets
+  ignore_changes  = [tags]      # only when something external owns them
 }
 ```
 
-- Commit `.terraform.lock.hcl`. It records provider checksums so CI and teammates install identical providers.
-- Do **not** commit the `.terraform/` directory or any `*.tfstate` file.
-- Upgrade deliberately: `terraform init -upgrade`, review the lock file diff, then plan.
+`ignore_changes` is a scalpel, not a habit — every entry is drift you've agreed not to see.
 
-## Remote State
+**Secure defaults:** encryption on, public access off, least-privilege IAM (no `*` actions/resources without a written reason), TLS everywhere. If a scanner (Checkov, tfsec, Trivy) is available in CI, run it; fix findings or suppress with an inline justification comment.
 
-Local state does not work for teams and is easy to lose. Use a remote backend with encryption and locking.
+## Refactoring without destroying
 
-```hcl
-# backend.tf
-terraform {
-  backend "s3" {
-    bucket       = "example-org-tfstate-prod"
-    key          = "network/terraform.tfstate"
-    region       = "us-east-1"
-    encrypt      = true
-    use_lockfile = true # S3-native locking (Terraform >= 1.10)
-  }
-}
-```
-
-Older Terraform versions use a DynamoDB table for locking instead. Replace
-`use_lockfile = true` with:
+Renaming a resource in code normally plans a destroy + create. Declare the move instead:
 
 ```hcl
-dynamodb_table = "example-org-tfstate-lock"
-```
-
-Backend rules:
-
-- Backend blocks cannot reference variables. Pass values with `-backend-config` or a partial config file when you need per-environment values.
-- Enable bucket versioning so a bad state write can be recovered.
-- Block public access on the state bucket and restrict who can read it. State often contains sensitive values.
-- Never use `-lock=false` to get past a lock error. See [Debugging](#debugging).
-
-## Variables and Outputs
-
-Type and validate inputs so mistakes fail at plan time.
-
-```hcl
-variable "environment" {
-  type        = string
-  description = "Deployment environment."
-
-  validation {
-    condition     = contains(["dev", "staging", "prod"], var.environment)
-    error_message = "environment must be one of: dev, staging, prod."
-  }
-}
-
-variable "instance_count" {
-  type        = number
-  description = "Number of application instances."
-  default     = 2
-
-  validation {
-    condition     = var.instance_count >= 1 && var.instance_count <= 20
-    error_message = "instance_count must be between 1 and 20."
-  }
-}
-
-variable "allowed_cidrs" {
-  type        = list(string)
-  description = "CIDR blocks allowed to reach the service."
-  default     = []
-}
-```
-
-```hcl
-output "vpc_id" {
-  description = "ID of the VPC."
-  value       = aws_vpc.this.id
-}
-
-output "db_password" {
-  description = "Generated database password."
-  value       = random_password.db.result
-  sensitive   = true
-}
-```
-
-- Every variable and output gets a `description`. Modules are read far more often than written.
-- Give a `default` only when one is safe in every environment. Required inputs force the caller to decide.
-- Mark outputs that carry credentials `sensitive = true`. Note this only hides them from CLI output; they are still stored in state.
-
-## Secrets
-
-Terraform state stores resource attributes in plain text, including passwords and keys that you pass in or that the provider generates.
-
-Do:
-
-- Keep secrets out of `.tf` and committed `.tfvars` files. Supply them at runtime with `TF_VAR_*` environment variables or your CI secret store.
-- Reference secrets that already exist in a secret manager instead of creating the value in Terraform.
-- Use ephemeral values and write-only attributes where your Terraform and provider versions support them, so the value never lands in state.
-- Encrypt state at rest and restrict read access to it.
-- Authenticate with short-lived credentials (OIDC from CI, assumed roles) rather than long-lived access keys.
-
-```hcl
-# Read an existing secret instead of defining its value in code
-data "aws_secretsmanager_secret_version" "db" {
-  secret_id = "prod/app/db-password"
-}
-
-resource "aws_db_instance" "app" {
-  identifier = "app-${var.environment}"
-  # ...
-  password = data.aws_secretsmanager_secret_version.db.secret_string
-}
-```
-
-> Reading a secret through a data source still places the value in state. Treat the state file as sensitive in every case.
-
-Do not:
-
-- Hardcode credentials in `provider` blocks.
-- Commit `terraform.tfvars` files that contain secrets. Add them to `.gitignore`.
-- Print secrets with `terraform output -json` in shared CI logs.
-
-## Resources
-
-### Prefer `for_each` over `count`
-
-`count` identifies resources by index. Removing an item from the middle of a list shifts every later item down one index, so Terraform plans to modify or replace the resources after it (and destroy the last one) instead of just removing the one you meant to.
-
-```hcl
-# Fragile: removing "b" shifts "c" into b's slot and destroys the last index
-resource "aws_iam_user" "bad" {
-  count = length(var.users)
-  name  = var.users[count.index]
-}
-
-# Stable: each resource is keyed by its name; removing "b" destroys only "b"
-resource "aws_iam_user" "good" {
-  for_each = toset(var.users)
-  name     = each.key
-}
-```
-
-Use `count` only for a simple on/off toggle:
-
-```hcl
-resource "aws_cloudwatch_log_group" "app" {
-  count = var.enable_logging ? 1 : 0
-  name  = "/app/${var.environment}"
-}
-```
-
-### Lifecycle guards
-
-```hcl
-resource "aws_s3_bucket" "data" {
-  bucket = "example-org-data-${var.environment}"
-
-  lifecycle {
-    prevent_destroy = true
-  }
-}
-
-resource "aws_launch_template" "app" {
-  # ...
-  lifecycle {
-    create_before_destroy = true
-  }
-}
-```
-
-- `prevent_destroy` on stateful resources (databases, buckets, encryption keys) turns an accidental destroy into a plan error.
-- `prevent_destroy` only protects a resource that is still in the configuration. If you delete the resource block, Terraform no longer sees the setting and will plan to destroy the real resource. To stop managing a resource **without** destroying it, use a `removed` block (Terraform >= 1.7):
-
-```hcl
-removed {
-  from = aws_s3_bucket.data
-
-  lifecycle {
-    destroy = false
-  }
-}
-```
-- `ignore_changes` hides drift. Use it narrowly and add a comment saying why.
-
-### Secure defaults
-
-```hcl
-resource "aws_s3_bucket_public_access_block" "data" {
-  bucket                  = aws_s3_bucket.data.id
-  block_public_acls       = true
-  block_public_policy     = true
-  ignore_public_acls      = true
-  restrict_public_buckets = true
-}
-```
-
-Avoid `0.0.0.0/0` ingress rules except for deliberately public endpoints, and keep IAM policies to the specific actions and resources needed.
-
-## Modules
-
-A good module does one thing, exposes a small interface, and is versioned.
-
-```hcl
-module "network" {
-  source = "../../modules/network"
-
-  environment = var.environment
-  cidr_block  = "10.20.0.0/16"
-}
-
-# Registry or git modules: pin a version or ref
-module "vpc" {
-  source  = "terraform-aws-modules/vpc/aws"
-  version = "~> 5.0"
-}
-```
-
-- Pin registry modules with `version` and git modules with `?ref=<tag>`. Never track a moving branch.
-- Do not configure `provider` blocks inside child modules. Declare `required_providers` and let the root pass providers in.
-- Prefer composition: a module takes IDs as inputs rather than creating everything itself.
-- Do not wrap a single resource in a module that only forwards its arguments.
-
-## Refactoring Without Destroying
-
-Renaming a resource or moving it into a module looks like a destroy plus a create. Tell Terraform it is the same object.
-
-```hcl
-# Resource renamed in code: keep the existing object
 moved {
   from = aws_instance.web
   to   = aws_instance.app
 }
-
-# Adopt an existing resource into state (Terraform >= 1.5)
-import {
-  to = aws_s3_bucket.legacy
-  id = "example-org-legacy-bucket"
-}
 ```
 
-Always read the plan after a refactor. A correct `moved` block shows as "has moved" with no destroy.
+Adopting existing infrastructure: write the resource block to match reality, add an `import` block with the real ID, plan, and iterate until the plan is empty (or only shows changes you intend). An import whose first plan wants to modify the resource means your config doesn't match reality yet — fix config, don't apply.
 
-Use `terraform state` commands only as a last resort, take a backup first, and never edit the state file by hand.
+## Safe workflow
 
-## Safe Workflow and CI
-
-Format and validate locally, then plan, review, and apply the **same** plan.
-
-```bash
-terraform fmt -recursive
-terraform init
-terraform validate
-terraform plan -out=tfplan
-terraform show tfplan          # review before applying
-# STOP: get explicit human approval of the reviewed plan before the next command
-terraform apply tfplan         # applies exactly what was reviewed
-```
-
-An AI agent must not run `terraform apply` or `terraform destroy` on its own. Show the plan summary, wait for the user to approve it, and only then apply the saved plan.
-
-Why `-out`: a bare `terraform apply` re-plans, so what runs can differ from what you reviewed.
-
-Read the plan for:
-
-- `-/+` (replace) and `-` (destroy) lines on stateful resources
-- Changes you did not make, which indicate drift or a provider upgrade
-- Unexpected counts in the summary line
-
-### CI pipeline shape
-
-```yaml
-# .github/workflows/terraform.yml (shape only)
-name: terraform
-on:
-  pull_request:
-    paths: ["infra/**"]
-
-permissions:
-  id-token: write   # OIDC to the cloud provider, no stored keys
-  contents: read
-  pull-requests: write
-
-jobs:
-  plan:
-    runs-on: ubuntu-latest
-    steps:
-      # Pin third-party actions to full commit SHAs, not movable tags
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
-        with:
-          terraform_version: 1.10.5 # must satisfy required_version and use_lockfile (>= 1.10)
-      - run: terraform fmt -check -recursive
-        working-directory: infra/envs/dev
-      - run: terraform init -input=false
-        working-directory: infra/envs/dev
-      - run: terraform validate
-        working-directory: infra/envs/dev
-      - run: terraform plan -input=false -out=tfplan
-        working-directory: infra/envs/dev
-```
-
-- Run `plan` on pull requests and post it for review. Run `apply` only from the main branch, after approval, using the saved plan.
-- Use `-input=false` in automation so a missing variable fails instead of hanging.
-- Give the plan job read-only credentials where the provider allows it, and keep the apply role separate.
-- Consider a policy or static-analysis step (for example `tflint`, `checkov`, or `trivy config`) before apply.
+1. `terraform fmt -check` and `terraform validate` — cheap, always.
+2. `terraform plan -out=tf.plan` and *read the plan*: count creates/updates/destroys, and eyeball every destroy and every `forces replacement`. A plan you haven't read is not reviewed.
+3. Human approval of that specific plan for anything touching prod or stateful resources.
+4. `terraform apply tf.plan` — apply the saved plan, not a fresh one, so what was reviewed is what runs.
+5. In CI: plan on pull requests (posted as a comment/artifact), apply only from the protected branch with the reviewed plan artifact.
 
 ## Debugging
 
-| Symptom | Likely cause | What to do |
-|---------|--------------|------------|
-| `Error acquiring the state lock` | Another run holds the lock, or a run crashed | Confirm no run is active, then `terraform force-unlock <LOCK_ID>`. Do not disable locking. |
-| Plan shows changes you did not make | Drift, a provider upgrade, or a changed default | `terraform plan -refresh-only` to see drift. Check the lock file diff. |
-| `Provider produced inconsistent result` | Provider bug or version mismatch | Pin and upgrade the provider; check its issue tracker. |
-| `Cycle` error | Two resources depend on each other | Break the loop with an intermediate resource or remove the redundant reference. |
-| Resource already exists | It was created outside Terraform | Add an `import` block, then plan. |
-| `for_each` value depends on unknown values | Keys come from an attribute known only after apply | Key by a static value, or apply in two steps with `-target` as a one-time exception. |
-| Destroy and recreate on rename | Missing `moved` block | Add a `moved` block, re-plan. |
+- **Drift:** `terraform plan -refresh-only` shows what changed outside Terraform. Decide per item: codify it, revert it, or ignore it deliberately.
+- **"Resource already exists":** it was created outside state — import it, don't rename yours to dodge.
+- **State lock stuck:** confirm no apply is genuinely running before `force-unlock`; unlocking under a live apply corrupts state.
+- **Provider errors after upgrade:** read the provider changelog for the versions crossed; major provider bumps are migrations, not patches.
 
-Useful commands:
+## Verification gate
 
-```bash
-terraform state list                    # what is tracked
-terraform state show aws_instance.app   # inspect one resource
-terraform plan -refresh-only            # detect drift without proposing changes
-terraform providers                     # which providers and versions are in use
-TF_LOG=DEBUG terraform plan 2> debug.log   # verbose logs; may contain secrets
+- `fmt -check`, `validate`, and (if configured) lint/scan pass.
+- Plan output reviewed: destroys and replacements explicitly accounted for.
+- No secret values in code, tfvars, or the plan output shared for review.
+- For refactors: plan shows moves/imports, not destroy+create of the same thing.
+
+## Pitfalls
+
+- Applying from a laptop against prod state, bypassing CI review.
+- One giant root module for everything — every plan becomes slow and every change risks everything.
+- `count` on resources people will later remove from the middle of a list.
+- Copy-pasting an environment directory and forgetting to change the backend key — two envs, one state, immediate chaos.
+
+## Deep reference
+
+### Backend configuration examples
+
+```hcl
+# S3 backend with locking + encryption
+terraform {
+  backend "s3" {
+    bucket       = "acme-tfstate"
+    key          = "prod/network/terraform.tfstate"
+    region       = "eu-west-1"
+    encrypt      = true
+    use_lockfile = true        # native S3 locking (newer TF); or dynamodb_table = "tf-locks"
+  }
+}
 ```
 
-> `TF_LOG` output can contain credentials. Do not paste it into issues or CI logs without scrubbing it.
+GCS: `backend "gcs" { bucket = "...", prefix = "prod/network" }` (locking built in). Azure: `backend "azurerm"` with storage account + container + key. Bootstrap problem: the state bucket itself needs creating once, outside the state it will hold — a small bootstrap config with local state, then migrate. Versioning on the state bucket = state history/rollback; enable it. Restrict backend IAM to the CI role + break-glass humans.
 
-## Anti-Patterns
+Partial backend config (`-backend-config=prod.hcl`) keeps environment values out of shared code when one root serves several envs.
 
-| Anti-pattern | Why it hurts | Instead |
-|--------------|--------------|---------|
-| `terraform apply` without a saved plan | Applies something other than what was reviewed | `plan -out`, review, `apply tfplan` |
-| `-auto-approve` on a human workflow | Removes the last safety check | Reserve it for pipelines that apply a reviewed plan |
-| Local state for shared infrastructure | Lost state, no locking | Remote backend with locking |
-| One huge state for everything | Slow plans, large blast radius | Split by environment and domain |
-| Secrets in `.tf` or committed `.tfvars` | Leaked credentials | Runtime variables or a secret manager |
-| Unpinned providers or modules | Surprise changes between runs | Version constraints plus the lock file |
-| `count` over a list of named things | Index shift causes destroys | `for_each` with stable keys |
-| `-target` as routine practice | Skips dependencies, leaves state inconsistent | Fix the root cause; use only as a one-time exception |
-| Editing state by hand | Corrupts state | `moved`, `import`, or `terraform state` with a backup |
-| Disabling locking to bypass a stuck lock | Concurrent writes corrupt state | Verify and `force-unlock` the specific lock |
+### Variables in depth
 
-## Checklist
+```hcl
+variable "instance_count" {
+  type        = number
+  default     = 2
+  description = "App instances per AZ"
+  validation {
+    condition     = var.instance_count >= 1 && var.instance_count <= 10
+    error_message = "instance_count must be 1-10."
+  }
+}
+variable "db_password" { type = string; sensitive = true }  # injected, never defaulted in git
+```
 
-Before opening a PR:
+Object-typed variables with `optional()` attributes for structured config. `nullable = false` where null would be a footgun. Precedence: CLI `-var` > `*.auto.tfvars` > `terraform.tfvars` > `TF_VAR_*` env > default. Know which file wins before debugging "my change did nothing." Locals for derived values; don't build a second programming language in locals — if logic gets complex, it belongs in a module with tests or in the app.
 
-- [ ] `terraform fmt -recursive` and `terraform validate` pass
-- [ ] Terraform and provider versions are pinned; `.terraform.lock.hcl` is committed
-- [ ] State is remote, encrypted, and locked
-- [ ] No secrets in code, `.tfvars`, or outputs that are not `sensitive`
-- [ ] Variables have types, descriptions, and validation where a bad value is plausible
-- [ ] Stateful resources have `prevent_destroy` or an explicit reason they do not (and removals use a `removed` block with `destroy = false`)
-- [ ] A human approved the saved plan before it was applied
-- [ ] The plan was read: no unexpected destroys or replacements
-- [ ] Refactors use `moved` or `import`, not destroy and recreate
-- [ ] CI applies the saved, reviewed plan
+### Outputs and cross-state references
 
-## Related Skills
+Outputs expose IDs/ARNs/endpoints for humans and other stacks. Cross-stack: `terraform_remote_state` data source reading another stack's outputs — powerful, coupling: the consumer needs read access to the producer's state (which contains secrets). Prefer SSM Parameter Store / Secrets Manager / service discovery for loose coupling; remote state for tightly-coupled stacks owned by one team. Never read another team's whole state for one value.
 
-- `kubernetes-patterns` - cluster workloads once the infrastructure exists
-- `docker-patterns` - container images that Terraform-managed infrastructure runs
-- `deployment-patterns` - release and rollout strategies
-- `security-review` - broader security checklist
-- `database-migrations` - schema changes, distinct from infrastructure changes
+### Modules in depth
+
+Module contract: variables (typed, validated, described), outputs, `required_providers` with version constraints, README with usage example, examples/ folder that actually plans. Registry modules: pin version, read changelog before bumping majors. Git modules: pin `?ref=` to a tag/SHA. Local modules for team-specific composition. Module nesting beyond 2–3 levels makes plans unreadable and debugging miserable. `count`/`for_each` on module blocks for repeated stacks. Test modules with `terraform test` (`.tftest.hcl`, mock providers for unit-style runs) where the module is reused widely.
+
+### for_each vs count, precisely
+
+`count`: integer-indexed, fine for truly identical replicas where identity doesn't matter. `for_each` over map: keyed identity, each instance addressable (`aws_instance.web["api"]`), removal destroys only that key. Converting count→for_each on live resources requires `moved` blocks per instance or it recreates everything — plan and verify moves before applying. `for_each` keys must be known at plan time; values can be computed. Sets of strings for simple cases; maps when per-instance config differs.
+
+### Lifecycle and meta-arguments
+
+- `prevent_destroy`: guardrails for stateful resources; remember it also blocks legitimate decommission until removed deliberately.
+- `create_before_destroy`: for resources that can coexist (launch templates, certificates); check the provider supports the overlap (unique names!).
+- `ignore_changes`: external systems owning attributes (autoscaling desired count, tags from another tool). Each entry documented with why.
+- `replace_triggered_by`: force replacement when a related resource changes.
+- `depends_on`: explicit dependencies only when implicit references can't express them (IAM policy propagation, etc.) — overuse serializes the graph and slows plans.
+- `provider` alias for multi-region/multi-account: pass providers into modules explicitly via `providers = { aws = aws.usw2 }`.
+
+### Dynamic blocks and functions
+
+`dynamic` blocks for repeated nested blocks (security group rules, origins) driven by variables — readable when the list is data, painful when logic creeps in. Functions to know: `merge`, `lookup`/`try`, `coalesce`, `format`, `cidrsubnet`/`cidrhost` for network math, `jsonencode` for policies (never string-templated JSON), `templatefile` for user-data. `try()` swallowing errors can hide misconfiguration — use narrowly.
+
+### Plan reading skill
+
+Plan summary line first (`Plan: 3 to add, 1 to change, 1 to destroy`), then every destroy and every `-/+` (replace) line individually: is this expected? `forces replacement` tells you which attribute change caused it. Attribute changes marked `(known after apply)` on resources you didn't touch can signal drift or provider behavior changes. Save plans (`-out`) for apply; `terraform show -json tf.plan` for machine checks (policy tools: OPA/Conftest, Sentinel, Checkov plan scanning) in CI gates.
+
+### Import and state surgery
+
+Declarative `import` blocks (TF ≥1.5) reviewed in PRs; `terraform plan -generate-config-out=generated.tf` to bootstrap resource config from reality, then clean it up by hand. `moved` blocks for renames/refactors into modules. `removed` blocks to forget resources without destroying. CLI `state mv/rm/import` still exists for emergencies — each use is unreviewed state mutation; prefer blocks, and if CLI surgery happens, record it in the PR/commit message. `terraform state pull` backup before any surgery.
+
+### Workspaces vs directories
+
+Workspaces share code + backend with separate state keys — compact, but one config must serve all envs, and `terraform.workspace` conditionals sprawl. Directory-per-env duplicates some wiring but allows envs to diverge and makes "which env am I in" obvious from the path. Default to directories for prod/staging; workspaces for ephemeral/ephemeral-per-PR environments.
+
+### CI pipeline shape
+
+PR: `fmt -check`, `validate`, lint (tflint), security scan (Checkov/tfsec), `plan` with output posted to PR, policy check on plan JSON. Merge to main: apply the reviewed plan artifact with environment protection (manual approval for prod). Scheduled: drift-detection plan (`-refresh-only` or full plan expecting empty) alerting on non-empty. Credentials: OIDC federation from CI to cloud (no long-lived keys in CI secrets). Concurrency: one apply per state at a time — CI concurrency groups plus backend locking.
+
+### Debugging catalog
+
+- **Lock stuck:** verify no running apply (CI + teammates), then `force-unlock <id>`.
+- **Drift:** refresh-only plan; codify/revert/ignore per item.
+- **"Already exists":** import it.
+- **Provider auth errors:** check which credentials/role the provider resolved (`aws sts get-caller-identity` equivalent), region mismatches.
+- **Plan wants to recreate everything:** usually a renamed resource without `moved`, a changed `for_each` key set, or provider major upgrade. Stop, diagnose, don't apply.
+- **Slow plans:** huge state (split stacks), many data sources hitting APIs, `-refresh=false` for iteration (never for final plan).
+- **Sensitive value in plan output:** mark sensitive; rotate if it reached logs/PR comments.
+
+### Anti-patterns
+
+Local state for shared infra · unpinned providers/modules · secrets in tfvars in git · one mega-stack · `count` on named things · hand-edited state · applying unreviewed plans · `ignore_changes = all` · copy-pasted env dirs with same backend key · IAM `*` with a TODO comment.
+
+## Worked examples
+
+### Example: secure bucket module usage
+
+```hcl
+module "assets" {
+  source  = "terraform-aws-modules/s3-bucket/aws"
+  version = "4.1.2"
+  bucket  = "acme-prod-assets"
+  acl     = "private"
+  versioning = { enabled = true }
+  server_side_encryption_configuration = {
+    rule = { apply_server_side_encryption_by_default = { sse_algorithm = "aws:kms" } }
+  }
+  block_public_acls = true; block_public_policy = true
+  ignore_public_acls = true; restrict_public_buckets = true
+}
+```
+
+Pin module + provider versions together; read module changelog on bumps; scanner findings on registry modules get fixed via inputs or documented suppressions, not by forking casually.
+
+### Example: network math with cidrsubnet
+
+```hcl
+variable "vpc_cidr" { type = string; default = "10.0.0.0/16" }
+locals {
+  azs = ["a", "b", "c"]
+  private_subnets = [for i, az in local.azs : cidrsubnet(var.vpc_cidr, 8, i)]
+  public_subnets  = [for i, az in local.azs : cidrsubnet(var.vpc_cidr, 8, i + 100)]
+}
+```
+
+Deterministic addressing, no overlap by construction; validate CIDR input with `can(cidrhost(var.vpc_cidr, 0))`.
+
+### Example: IAM policy without wildcards
+
+```hcl
+data "aws_iam_policy_document" "app" {
+  statement {
+    actions   = ["s3:GetObject", "s3:PutObject"]
+    resources = ["${module.assets.s3_bucket_arn}/uploads/*"]
+  }
+  statement {
+    actions   = ["secretsmanager:GetSecretValue"]
+    resources = [aws_secretsmanager_secret.db.arn]
+  }
+}
+```
+
+Policy documents as data sources (validated, composable), scoped resources, no `*`. Scanner + review both check this; exceptions carry written justification.
+
+### Example: refactor into module with moved blocks
+
+```hcl
+moved { from = aws_instance.web      to = module.app.aws_instance.this }
+moved { from = aws_security_group.web to = module.app.aws_security_group.this }
+```
+
+Plan must show moves with zero destroys; if it shows destroy/create, the moved addresses are wrong — fix before apply, never apply and hope. Remove moved blocks in a later PR once state has settled (they're harmless to keep, noise to accumulate).
+
+### Testing Terraform
+
+`terraform test` with `.tftest.hcl`: plan-mode runs asserting module logic (counts, naming, validation failures via `expect_failures`), mock providers for fast unit-style tests, apply-mode runs against sandbox accounts for integration (cost + cleanup discipline). Policy tests: Conftest/OPA on plan JSON (no public buckets, encryption required, tags required). Tagging standard enforced by policy + `default_tags` in provider config.
+
+### Cost awareness
+
+Plan output reviewed for cost-driving changes (instance sizes, NAT gateways, provisioned throughput); Infracost or equivalent in PR comments where adopted. Ephemeral environments auto-destroy (TTL tags + scheduled cleanup). Right-size from metrics, not guesses; staging scaled down/off-hours where feasible.
+
+### Multi-account / multi-region
+
+Provider aliases per account/region, assume-role per environment, state per account boundary. Landing-zone patterns (AWS Organizations SCPs, Azure management groups) are platform-team territory — consume guardrails, don't reinvent. Cross-region: explicit data-residency decisions documented; replication resources reviewed for failure modes, not just happy path.
+
+### Checklist (pre-apply)
+
+fmt/validate/lint/scan green · plan read, destroys/replacements justified · saved plan is the applied plan · approval for prod/stateful · rollback known · secrets absent from code/plan output · backend key correct for this env · provider/module versions pinned and lockfile committed.
+
+### Drift detection schedule
+
+Nightly `terraform plan -detailed-exitcode` (exit 2 = drift) in CI per environment, alerting with plan summary. Drift triage: codify intentional console changes via PR, revert unauthorized, investigate unknown. Console changes without PRs are process failures, not just config diffs.
+
+### OpenTofu notes
+
+OpenTofu is the open-source fork: largely compatible HCL/state, with its own features (state encryption, early variable evaluation in newer versions). Pin the binary (terraform vs tofu) per repo; don't mix state writes between them without testing. Provider/module compatibility generally holds; verify before switching a prod stack.
