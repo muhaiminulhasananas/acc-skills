@@ -1073,7 +1073,27 @@ ACC Skills, Awesome Claude Code Skills, SkillForge, Muse agents, Muse skills, Cl
 
 ## License
 
-MIT © Muhaiminul Hasan Anas. Free to use, copy, modify and share — attribution appreciated.
+<p align="center">
+  <img src="https://img.shields.io/badge/License-MIT-2ea44f?style=flat-square" alt="License: MIT" />
+  <img src="https://img.shields.io/badge/Free%20%26%20Open%20Source-%E2%9C%93-0969da?style=flat-square" alt="Free and Open Source" />
+  <img src="https://img.shields.io/badge/Commercial%20Use-Allowed-8250df?style=flat-square" alt="Commercial Use Allowed" />
+</p>
+
+<p align="center"><strong>MIT © 2026 Muhaiminul Hasan Anas</strong></p>
+
+SkillForge is free and open source. Under the MIT License, you may:
+
+| Permission | Allowed |
+|---|:---:|
+| Use it for personal projects | ✅ |
+| Use it commercially | ✅ |
+| Copy and share it | ✅ |
+| Modify it and build on it | ✅ |
+| Distribute or sublicense it | ✅ |
+
+**Just keep the copyright and license notice** in copies or substantial portions of the work — attribution is appreciated. The software is provided **“as is”, without warranty** of any kind.
+
+See the full [LICENSE](LICENSE) file for the complete terms.
 
 ---
 
