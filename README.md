@@ -5,13 +5,18 @@
 <p align="center"><strong>The awesome collection of 512 Claude Code &amp; AI agent skills — install them all with one command.</strong></p>
 
 <p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-f6c453?style=flat-square&labelColor=0a1226" alt="License: MIT"></a>
-  <img src="https://img.shields.io/badge/skills-512-f6c453?style=flat-square&labelColor=0a1226" alt="512 skills">
-  <a href="https://github.com/muhaiminulhasananas/acc-skills/stargazers"><img src="https://img.shields.io/github/stars/muhaiminulhasananas/acc-skills?style=flat-square&labelColor=0a1226&color=f6c453" alt="GitHub stars"></a>
-  <a href="https://github.com/muhaiminulhasananas/acc-skills/network/members"><img src="https://img.shields.io/github/forks/muhaiminulhasananas/acc-skills?style=flat-square&labelColor=0a1226&color=f6c453" alt="GitHub forks"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-f6c453?style=for-the-badge&labelColor=0a1226" alt="License: MIT"></a>
+  <img src="https://img.shields.io/badge/skills-512-f6c453?style=for-the-badge&labelColor=0a1226" alt="512 skills">
+  <a href="https://github.com/muhaiminulhasananas/acc-skills/stargazers"><img src="https://img.shields.io/github/stars/muhaiminulhasananas/acc-skills?style=for-the-badge&labelColor=0a1226&color=f6c453" alt="GitHub stars"></a>
+  <a href="https://github.com/muhaiminulhasananas/acc-skills/network/members"><img src="https://img.shields.io/github/forks/muhaiminulhasananas/acc-skills?style=for-the-badge&labelColor=0a1226&color=f6c453" alt="GitHub forks"></a>
+</p>
+
+<p align="center">
   <img src="https://img.shields.io/github/last-commit/muhaiminulhasananas/acc-skills?style=flat-square&labelColor=0a1226&color=f6c453" alt="Last commit">
   <img src="https://img.shields.io/badge/Claude_Code-compatible-f6c453?style=flat-square&labelColor=0a1226" alt="Claude Code compatible">
+  <img src="https://img.shields.io/badge/Cursor_%C2%B7_Codex_%C2%B7_Gemini_CLI-ready-f6c453?style=flat-square&labelColor=0a1226" alt="Cursor, Codex, Gemini CLI ready">
   <img src="https://img.shields.io/badge/PRs-welcome-f6c453?style=flat-square&labelColor=0a1226" alt="PRs welcome">
+  <img src="https://img.shields.io/badge/one_command-install-f6c453?style=flat-square&labelColor=0a1226" alt="One command install">
 </p>
 
 <p align="center">
