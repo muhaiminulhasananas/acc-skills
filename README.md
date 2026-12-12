@@ -5,17 +5,36 @@
 <p align="center"><strong>The awesome collection of 512 Claude Code &amp; AI agent skills — install them all with one command.</strong></p>
 
 <p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"></a>
-  <img src="https://img.shields.io/badge/skills-512-blue" alt="512 skills">
-  <img src="https://img.shields.io/github/stars/muhaiminulhasananas/acc-skills?style=flat" alt="GitHub stars">
-  <img src="https://img.shields.io/github/forks/muhaiminulhasananas/acc-skills?style=flat" alt="GitHub forks">
-  <img src="https://img.shields.io/badge/Claude_Code-compatible-orange" alt="Claude Code compatible">
-  <img src="https://img.shields.io/badge/Open_Source-free-brightgreen" alt="Open Source">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-f6c453?style=flat-square&labelColor=0a1226" alt="License: MIT"></a>
+  <img src="https://img.shields.io/badge/skills-512-f6c453?style=flat-square&labelColor=0a1226" alt="512 skills">
+  <a href="https://github.com/muhaiminulhasananas/acc-skills/stargazers"><img src="https://img.shields.io/github/stars/muhaiminulhasananas/acc-skills?style=flat-square&labelColor=0a1226&color=f6c453" alt="GitHub stars"></a>
+  <a href="https://github.com/muhaiminulhasananas/acc-skills/network/members"><img src="https://img.shields.io/github/forks/muhaiminulhasananas/acc-skills?style=flat-square&labelColor=0a1226&color=f6c453" alt="GitHub forks"></a>
+  <img src="https://img.shields.io/github/last-commit/muhaiminulhasananas/acc-skills?style=flat-square&labelColor=0a1226&color=f6c453" alt="Last commit">
+  <img src="https://img.shields.io/badge/Claude_Code-compatible-f6c453?style=flat-square&labelColor=0a1226" alt="Claude Code compatible">
+  <img src="https://img.shields.io/badge/PRs-welcome-f6c453?style=flat-square&labelColor=0a1226" alt="PRs welcome">
+</p>
+
+<p align="center">
+  <a href="#quick-start"><strong>Quick start</strong></a> ·
+  <a href="#why-skillforge">Why SkillForge</a> ·
+  <a href="#installation">Installation</a> ·
+  <a href="#the-core-loop--how-to-use-this-library">Core loop</a> ·
+  <a href="#skill-catalogue-512">Catalogue</a> ·
+  <a href="#contributing">Contributing</a> ·
+  <a href="#license">License</a>
 </p>
 
 # SkillForge (ACC Skills) — 512 Free AI Agent Skills (SKILL.md) for Claude Code & AI Coding Agents
 
 > **Install 512 production-ready AI agent skills with one command.** A free, open-source library of `SKILL.md` skills for Claude Code, Claude AI, Cursor, Codex, Gemini CLI and other AI coding agents — coding, debugging, code review, deep research, prompt engineering, video editing, YouTube automation, SEO, marketing, documents, data analysis, business, design and exam preparation.
+
+## Quick start
+
+```bash
+npx skills add muhaiminulhasananas/acc-skills
+```
+
+That's it. Restart Claude Code (or your AI coding agent) and all **512 skills** are available — the agent picks the right one automatically when a matching task arrives. Works on macOS, Linux and Windows; full options under [Installation](#installation).
 
 ## Why SkillForge
 
@@ -128,6 +147,23 @@ plan -> test -> implement -> review -> verify -> remember -> improve
 
 Agent Skills are reusable instruction packs (`SKILL.md` files) that teach an AI agent how to do a job properly — the workflow, the quality bar, the pitfalls and the verification steps. Drop a skill folder into your agent's skills directory and the agent loads it when a matching task arrives. Each skill here is self-contained: a main `SKILL.md`, focused sub-skills for each phase, and reference files where needed.
 
+## What's inside
+
+| Category | Examples |
+|---|---|
+| **Agent engineering** | [`agent-core-workflow`](skills/agent-core-workflow/SKILL.md), [`agent-eval`](skills/agent-eval/SKILL.md), [`agent-security-hardening`](skills/agent-security-hardening/SKILL.md) |
+| **Coding & debugging** | [`systematic-debugging`](skills/systematic-debugging/SKILL.md), [`code-review`](skills/code-review/SKILL.md), [`api-design`](skills/api-design/SKILL.md) |
+| **Frontend & design** | [`frontend-design`](skills/frontend-design/SKILL.md), [`accessibility`](skills/accessibility/SKILL.md), [`canvas-design`](skills/canvas-design/SKILL.md) |
+| **Mobile** | [`android-development`](skills/android-development/SKILL.md), [`ios-icon-gen`](skills/ios-icon-gen/SKILL.md) |
+| **DevOps & cloud** | [`docker-compose-patterns`](skills/docker-compose-patterns/SKILL.md), [`kubernetes-patterns`](skills/kubernetes-patterns/SKILL.md), [`aws-skills`](skills/aws-skills/SKILL.md) |
+| **Research & writing** | [`deep-research`](skills/deep-research/SKILL.md), [`article-writing`](skills/article-writing/SKILL.md) |
+| **Marketing & SEO** | [`seo`](skills/seo/SKILL.md), [`marketing-campaign`](skills/marketing-campaign/SKILL.md) |
+| **Video & YouTube** | [`youtube-automation`](skills/youtube-automation/SKILL.md), [`video-editing`](skills/video-editing/SKILL.md) |
+| **Business & finance** | [`financial-statements`](skills/financial-statements/SKILL.md), [`market-research`](skills/market-research/SKILL.md) |
+| **Security** | [`security-review`](skills/security-review/SKILL.md), [`auth-implementation-patterns`](skills/auth-implementation-patterns/SKILL.md) |
+
+Plus hundreds more — the full list is in the catalogue below. Press <kbd>Ctrl</kbd>+<kbd>F</kbd> (or <kbd>Cmd</kbd>+<kbd>F</kbd>) and type a keyword to find a skill fast.
+
 ## Skill catalogue (512)
 
 | Skill | What it does |
@@ -145,7 +181,7 @@ Agent Skills are reusable instruction packs (`SKILL.md` files) that teach an AI 
 | [agent-runtime-gateway-smoke-test](skills/agent-runtime-gateway-smoke-test/SKILL.md) | Verify a local agent API, temporary gateway tunnel, and remote sandbox callback with a tool-free task, then restore the original app connection. |
 | [agent-security-hardening](skills/agent-security-hardening/SKILL.md) | Security hardening guidance for AI agent frameworks that process untrusted content, invoke tools, write workspace files, manage runtime identifiers, or handl… |
 | [agent-self-evaluation](skills/agent-self-evaluation/SKILL.md) | Use after completing any non-trivial task. The agent self-rates its output on 5 axes — accuracy, completeness, clarity, actionability, conciseness — with con… |
-| [agent-sort](skills/agent-sort/SKILL.md) | Build an evidence-backed ECC install plan for a specific repo by sorting skills, commands, rules, hooks, and extras into DAILY vs LIBRARY buckets using paral… |
+| [agent-sort](skills/agent-sort/SKILL.md) | Build an evidence-backed skill install plan for a specific repo by sorting skills, commands, rules, hooks, and extras into DAILY vs LIBRARY buckets. |
 | [agentic-engineering](skills/agentic-engineering/SKILL.md) | Operate as an agentic engineer using eval-first execution, decomposition, and cost-aware model routing. Use when planning or executing engineering work that… |
 | [agentic-os](skills/agentic-os/SKILL.md) | Build persistent multi-agent operating systems on Claude Code. Covers kernel architecture, specialist agents, slash commands, file-based memory, scheduled au… |
 | [agents-sdk](skills/agents-sdk/SKILL.md) | Use when building, debugging, or reviewing stateful AI agents with the Cloudflare Agents SDK — Agent, AIChatAgent and McpAgent classes on Durable Objects, wi… |
@@ -165,7 +201,7 @@ Agent Skills are reusable instruction packs (`SKILL.md` files) that teach an AI 
 | [article-writing](skills/article-writing/SKILL.md) | Write articles, guides, blog posts, tutorials, newsletter issues, and other long-form content in a distinctive voice derived from supplied examples or brand… |
 | [audit-context-building](skills/audit-context-building/SKILL.md) | Use when an agent task went wrong, stalled, or wasted tokens and the cause may be its context — or before a long multi-agent run, when the context pipeline i… |
 | [auth-implementation-patterns](skills/auth-implementation-patterns/SKILL.md) | Implement authentication and authorization correctly — sessions, JWT with rotation, OAuth2/OIDC, RBAC roles and permissions, password handling — with a threa… |
-| [automation-audit-ops](skills/automation-audit-ops/SKILL.md) | Evidence-first automation inventory and overlap audit workflow for ECC. Use when the user wants to know which jobs, hooks, connectors, MCP servers, or wrappe… |
+| [automation-audit-ops](skills/automation-audit-ops/SKILL.md) | Evidence-first automation inventory and overlap audit workflow. Use when the user wants to know which jobs, hooks, connectors, MCP servers, or wrappers… |
 | [autonomous-agent-harness](skills/autonomous-agent-harness/SKILL.md) | Transform Claude Code into a fully autonomous agent system with persistent memory, scheduled operations, computer use, and task queuing. Replaces standalone… |
 | [autonomous-loops](skills/autonomous-loops/SKILL.md) | Patterns and architectures for autonomous Claude Code loops — from simple sequential pipelines to RFC-driven multi-agent DAG systems. Retained for compatibil… |
 | [aws-skills](skills/aws-skills/SKILL.md) | Use when the user asks about AWS — designing cloud architecture, choosing AWS services, writing CDK or SST infrastructure as code, estimating AWS costs, revi… |
@@ -173,7 +209,7 @@ Agent Skills are reusable instruction packs (`SKILL.md` files) that teach an AI 
 | [backend-patterns](skills/backend-patterns/SKILL.md) | Backend architecture patterns, API design, database optimization, and server-side best practices for Node.js, Express, and Next.js API routes. Use when build… |
 | [benchmark](skills/benchmark/SKILL.md) | Measure performance baselines and detect regressions across browser Core Web Vitals (LCP, INP, CLS, page weight), API endpoint latency percentiles, and build… |
 | [benchmark-methodology](skills/benchmark-methodology/SKILL.md) | Score a scoped competitor set into comparable profile cards: nine weighted dimensions (positioning, voice, visual craft, offer packaging, evidence, enterpris… |
-| [benchmark-optimization-loop](skills/benchmark-optimization-loop/SKILL.md) | >- |
+| [benchmark-optimization-loop](skills/benchmark-optimization-loop/SKILL.md) | Run a bounded, measurement-led improvement loop — freeze a benchmark and baseline, test one-hypothesis variants, promote only the best admissible result. |
 | [bengali-exam-prep](skills/bengali-exam-prep/SKILL.md) | Use when the user asks for the next day's HSC Chemistry study pack, a revision pack, board-style creative questions (সৃজনশীল), or 'আজকের পড়া' / 'কালকের প্যা… |
 | [bengali-nlp](skills/bengali-nlp/SKILL.md) | Bengali (Bangla) text processing patterns including Unicode normalization, script detection, tokenization, conjunct handling, and Bangla-specific NLP best pr… |
 | [blender-motion-state-inspection](skills/blender-motion-state-inspection/SKILL.md) | Inspects Blender characters, rigs, poses, animation retargeting, ground contact, facing direction, or model-vs-motion alignment where screenshots alone are n… |
@@ -182,7 +218,7 @@ Agent Skills are reusable instruction packs (`SKILL.md` files) that teach an AI 
 | [brand-discovery](skills/brand-discovery/SKILL.md) | Run a structured, resumable multi-session brand identity interview across 8 modules (purpose, positioning, audience, personality, voice, narrative, founder t… |
 | [brand-guidelines](skills/brand-guidelines/SKILL.md) | Use when the user wants a brand identity system — logo rules, colors, typography, and voice — created, applied, or audited as one canonical brand sheet: a br… |
 | [brand-voice](skills/brand-voice/SKILL.md) | Build a source-derived writing style profile from real posts, essays, launch notes, docs, or site copy, then reuse that profile across content, outreach, and… |
-| [brownfield-retrospective](skills/brownfield-retrospective/SKILL.md) | Run the ECC engineering process retroactively against an existing project slice. Audit current state, reconstruct past decisions, produce a four-axis gap reg… |
+| [brownfield-retrospective](skills/brownfield-retrospective/SKILL.md) | Run a structured engineering process retroactively against an existing project slice. Audit current state, reconstruct past decisions, produce a four-axis gap reg… |
 | [browser-qa](skills/browser-qa/SKILL.md) | Run automated post-deploy UI verification with a browser automation MCP (claude-in-chrome, Playwright, or Puppeteer): console-error and Core Web Vitals smoke… |
 | [browser-search](skills/browser-search/SKILL.md) | Use when the user asks for a single web search done well — one question, one fact, one comparison, or one current check that needs live sources from the web,… |
 | [build-dashboard](skills/build-dashboard/SKILL.md) | Build an interactive dashboard from a dataset — business metrics become a shareable view in one step. Use when the user wants an executive overview with KPI… |
@@ -191,7 +227,7 @@ Agent Skills are reusable instruction packs (`SKILL.md` files) that teach an AI 
 | [canvas-design](skills/canvas-design/SKILL.md) | Use when the user asks for a poster, flyer, social-media art piece, or any static visual design — a single striking page that is mostly image, shape, and col… |
 | [carrier-relationship-management](skills/carrier-relationship-management/SKILL.md) | Manage truckload, LTL, and intermodal carrier portfolios: sourcing and FMCSA vetting, freight rate and fuel-surcharge negotiation, RFPs and routing guides, c… |
 | [caveman](skills/caveman/SKILL.md) | Use when the user asks for a short answer ("be brief", "short", "সংক্ষেপে", "caveman mode", "less tokens", "ছোট করে বলো") or for routine status updates and q… |
-| [change-impact](skills/change-impact/SKILL.md) | >- |
+| [change-impact](skills/change-impact/SKILL.md) | Analyse the blast radius of a change before implementing it — callers, data, API contracts, tests, deployment and rollback. |
 | [cisco-ios-patterns](skills/cisco-ios-patterns/SKILL.md) | Cisco IOS and IOS-XE review patterns for show commands, config hierarchy, wildcard masks, ACL placement, interface hygiene, and safe change-window verificati… |
 | [ck](skills/ck/SKILL.md) | Persistent per-project memory for Claude Code (Context Keeper) driven by deterministic Node.js /ck commands: init, save, resume, info, list, forget, and v1-t… |
 | [claude-api](skills/claude-api/SKILL.md) | Use when the user explicitly asks for the Claude API or Anthropic SDK — calling Claude from code, tool use, streaming, error handling, model choice, or cost… |
@@ -634,7 +670,7 @@ Agent Skills are reusable instruction packs (`SKILL.md` files) that teach an AI 
 | [web-perimeter-owasp-2025-audit](skills/web-perimeter-owasp-2025-audit/SKILL.md) | Passive, non-destructive web perimeter security auditing mapped to OWASP Top 10:2025 surface leads, CDN Unkeyed Header Web Cache Poisoning (X-Forwarded-Host)… |
 | [webapp-testing](skills/webapp-testing/SKILL.md) | Use when testing or verifying a web app newly built — after a Vercel or Lovable deploy, a local dev server, or any artifact — to check it actually works: smo… |
 | [windows-desktop-e2e](skills/windows-desktop-e2e/SKILL.md) | E2E testing for Windows native desktop apps (WPF, WinForms, Win32/MFC, Qt) using pywinauto and Windows UI Automation. Use when writing E2E tests for a Window… |
-| [workspace-surface-audit](skills/workspace-surface-audit/SKILL.md) | Audit the active repo, MCP servers, plugins, connectors, env surfaces, and harness setup, then recommend the highest-value ECC-native skills, hooks, agents,… |
+| [workspace-surface-audit](skills/workspace-surface-audit/SKILL.md) | Audit the active repo, MCP servers, plugins, connectors, env surfaces, and harness setup, then recommend the highest-value skills, hooks and agents,… |
 | [wrangler](skills/wrangler/SKILL.md) | Use when the user asks for Wrangler or a Worker task in a project that already has a wrangler.jsonc, wrangler.json, or wrangler.toml file — local dev, Previe… |
 | [writing-plans](skills/writing-plans/SKILL.md) | Write an implementation plan before building — bite-sized steps with a verification check after each step, so no step is ever marked done unverified. Use whe… |
 | [writing-skills](skills/writing-skills/SKILL.md) | Use when writing, rewriting, or reviewing an agent skill's SKILL.md — authoring a new skill file from scratch, fixing a skill that undertriggers or reads vag… |
@@ -645,6 +681,23 @@ Agent Skills are reusable instruction packs (`SKILL.md` files) that teach an AI 
 | [youtube-agent-skill](skills/youtube-agent-skill/SKILL.md) | Use when the user wants the creator's craft for a YouTube video — write a script with scored hooks, test titles and thumbnail text as one pairing, tighten a… |
 | [youtube-automation](skills/youtube-automation/SKILL.md) | Use when the user wants to run a YouTube channel end to end — research video topics, write retention-engineered scripts, produce videos, package thumbnails a… |
 
+## Contributing
+
+Contributions are welcome — new skills, sharper instructions, fixes and examples.
+
+1. Fork this repo and create a branch.
+2. Add or edit a skill under `skills/<skill-name>/SKILL.md` — clear trigger description, concrete steps, worked examples, pitfalls and a verification gate.
+3. Keep it self-contained and safe: no secrets, no personal data, no destructive commands.
+4. Open a pull request describing what the skill does and how you tested it.
+
+Found a bug or a weak skill? [Open an issue](https://github.com/muhaiminulhasananas/acc-skills/issues) — reports with a concrete example get fixed fastest.
+
+If SkillForge saves you time, a ⭐ star helps other builders find it.
+
+## Star history
+
+[![Star History Chart](https://api.star-history.com/svg?repos=muhaiminulhasananas/acc-skills&type=Date)](https://star-history.com/#muhaiminulhasananas/acc-skills&Date)
+
 ## Keywords
 
 ACC Skills, Awesome Claude Code Skills, SkillForge, Claude skills, Claude Code skills, AI agent skills, SKILL.md, agent skills library, install Claude skills, awesome Claude skills, AI coding agent, prompt engineering skills, deep research skill, code review skill, debugging skill, YouTube automation skill, SEO skills, video editing skills, free AI skills, open source agent skills.
@@ -652,3 +705,8 @@ ACC Skills, Awesome Claude Code Skills, SkillForge, Claude skills, Claude Code s
 ## License
 
 MIT © Muhaiminul Hasan Anas. Free to use, copy, modify and share — attribution appreciated.
+
+---
+
+<p align="center"><strong>SkillForge (ACC Skills)</strong> — 512 skills, one command.<br>
+<code>npx skills add muhaiminulhasananas/acc-skills</code></p>
