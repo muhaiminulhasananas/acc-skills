@@ -23,6 +23,10 @@
 
 <p align="center"><strong><kbd>S</kbd> = Skills &nbsp;·&nbsp; <kbd>A</kbd> = Agents &nbsp;·&nbsp; 675 total, one command</strong></p>
 
+<p align="center">
+  <img src="assets/mascot.svg" alt="SkillForge pixel forge mascot" width="180">
+</p>
+
 
 <p align="center"><strong>Built for every stack</strong></p>
 
