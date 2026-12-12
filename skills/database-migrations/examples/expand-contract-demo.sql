@@ -4,7 +4,7 @@ BEGIN;
 CREATE TEMP TABLE demo_users (id int PRIMARY KEY, username text, display_name text)
   ON COMMIT DROP;
 INSERT INTO demo_users VALUES
-  (1, 'anas', NULL), (2, 'ahona', NULL), (3, NULL, NULL), (4, 'shapla', 'stale');
+  (1, 'alice', NULL), (2, 'bob', NULL), (3, NULL, NULL), (4, 'carol', 'stale');
 
 -- Expand already done (display_name exists). Backfill only where missing,
 -- preserving values new code already wrote:
