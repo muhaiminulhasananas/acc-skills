@@ -39,7 +39,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/laurel-badge.svg" alt="675 skills and agents — one command, free and open source" width="380">
+  <img src="assets/laurel-badge.svg" alt="675 skills and agents — one command, free and open source" width="760">
 </p>
 
 <p align="center"><strong>Works in your language</strong> — every skill and agent works in any language your AI agent speaks, including:</p>
