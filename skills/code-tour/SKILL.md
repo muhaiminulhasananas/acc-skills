@@ -68,3 +68,7 @@ One-off explanation in chat (just answer), prose documentation requests (write d
 ## Pitfalls
 
 Flat inventories; generic descriptions; guessed anchors; PR tours pinned to base branch; monorepo tours that try to cover everything instead of the relevant packages; closing with a recap instead of a capability.
+
+## Deep-dive reference
+
+See [`references/tour-authoring-and-validation.md`](references/tour-authoring-and-validation.md) for persona sizing, the `ref` trap, step types, SMIG writing, mechanical validation script.

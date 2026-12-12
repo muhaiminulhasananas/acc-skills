@@ -150,3 +150,7 @@ and no credential exists anywhere in the tree (grep to prove it).
 - Scheduling write-capable jobs before the manual version is trustworthy.
 - Memory that grows unbounded and unpruned until retrieval is noise —
   archive old logs, keep current context lean.
+
+## Deep reference
+
+See `references/deep-reference.md` for worked examples, decision tables, edge cases, and verification procedures that expand this skill.

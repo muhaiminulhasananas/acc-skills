@@ -69,3 +69,7 @@ Save the packet, critique, and final decision only where the user keeps decision
 - **Authority laundering.** "The other model agrees" is not evidence; agreement from a model given your framing is weak signal. Disagreement with reasons is the valuable output.
 - **Simulated externality.** Role-playing an external critic in-context and presenting it as independent review is dishonest. Absent means absent.
 - **Endless escalation.** One external pass. If two models disagree, the user decides — a third model is not a tiebreaker oracle.
+
+## References and adapter
+- `references/protocol.md` — activation, labelling, packet, consent, adapter bounds, presentation, persistence.
+- `scripts/review-with-codex.js` — bounded adapter: consent flag, host-provider label, 64 KiB cap, pinned CLI version, temp-dir isolation, absent-on-failure.

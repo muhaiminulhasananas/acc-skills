@@ -73,3 +73,7 @@ Before declaring a setup healthy:
 - **Blocking work.** A stale rule should never stop the user's actual task. Warn once, clearly, and move on.
 - **Auditing only one settings file.** User-level, project-level, and local overrides layer; a hook broken in any layer that is active counts.
 - **Fixing by deletion.** Removing a broken hook makes the report green and the setup weaker. Prefer restoring intent; deletion needs explicit approval.
+
+## Deep reference
+
+Read [`references/deep-patterns.md`](references/deep-patterns.md) for the full detail: decision tables, worked examples, edge cases, pitfalls, and verification steps beyond this summary.

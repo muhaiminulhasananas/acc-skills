@@ -133,3 +133,7 @@ to be a performance fix.
 - Retrying everything, including validation errors and unsafe writes.
 - Authenticated ≠ authorized; ID-guessing across tenants.
 - Fire-and-forget jobs with no retries, visibility, or idempotency.
+
+## Deep-dive references
+
+- `references/pattern-catalogue.md`

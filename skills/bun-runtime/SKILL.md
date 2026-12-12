@@ -53,3 +53,5 @@ Where the host supports a Bun runtime (for example Vercel via `bunVersion` in `v
 ## Pitfalls
 
 Assuming 100% Node compatibility; uncommitted or mixed lockfiles (two managers writing alternately); audit-fix treated as read-only; Bun-only APIs sprinkled through shared libraries; quoting install-speed claims without measuring your repo.
+
+Deep dive: [references/deep-dive.md](references/deep-dive.md) — detail checklist, worked examples, decision tables, verification.

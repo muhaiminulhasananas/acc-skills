@@ -144,3 +144,5 @@ the side effect for each.
 Out of scope: ordinary app auth/XSS/SQLi review (`security-review`),
 repo-wide scanning (`security-scan`), host/container hardening, and any
 penetration testing or unauthorized access.
+
+Reference: `references/validators-and-tests.md` — validator implementations, URL-hop sequence, and per-step completion/test matrix.

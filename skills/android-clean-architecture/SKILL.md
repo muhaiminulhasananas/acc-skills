@@ -163,3 +163,5 @@ one place instead of copy-pasted per module.
 - `runCatching` swallowing cancellation; unstructured coroutines.
 - Over-modularizing a small app into ceremony, or under-modularizing until
   everything depends on everything.
+
+Deep dive: [references/deep-dive.md](references/deep-dive.md) — detail checklist, worked examples, decision tables, verification.

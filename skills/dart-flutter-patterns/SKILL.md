@@ -74,3 +74,7 @@ Model expected failures as values (sealed result types / `Either`-style) in doma
 - Business logic in `build`, navigation from `build`, futures created in `build` (refetch on every rebuild — create once in init/provider).
 - Mixing three state-management libraries "temporarily".
 - Ignoring analyzer lints wholesale; enable `flutter_lints` (or stricter) and fix, don't suppress by default.
+
+## Reference
+
+See [references/pattern-catalog.md](references/pattern-catalog.md) — worked code for null safety, sealed/Freezed state, async, widgets, BLoC, Riverpod, GoRouter, Dio refresh, errors, testing. Read it before running this skill on anything non-trivial; the checklist there is part of the procedure, not optional background.

@@ -146,3 +146,94 @@ After generating or changing code, always:
 - `inject()` in event handlers/callbacks outside injection context.
 - Guards treated as a security boundary.
 - Skipping the build because "the code looks right".
+
+## Detailed reference index
+
+The reference files below expand every topic of this skill with procedures,
+worked examples, decision tables, edge cases and verification checklists.
+Read the entry for the exact topic you are touching before improvising.
+
+- [references/deep-01.md](references/deep-01.md)
+- [references/deep-02.md](references/deep-02.md)
+- [references/deep-03.md](references/deep-03.md)
+- [references/deep-04.md](references/deep-04.md)
+- [references/deep-05.md](references/deep-05.md)
+- [references/deep-06.md](references/deep-06.md)
+- [references/deep-07.md](references/deep-07.md)
+- [references/deep-08.md](references/deep-08.md)
+- [references/deep-09.md](references/deep-09.md)
+- [references/deep-10.md](references/deep-10.md)
+- [references/deep-11.md](references/deep-11.md)
+- [references/deep-12.md](references/deep-12.md)
+- [references/deep-13.md](references/deep-13.md)
+- [references/deep-14.md](references/deep-14.md)
+- [references/deep-15.md](references/deep-15.md)
+- [references/deep-16.md](references/deep-16.md)
+- [references/deep-17.md](references/deep-17.md)
+- [references/deep-18.md](references/deep-18.md)
+- [references/deep-19.md](references/deep-19.md)
+
+- [references/core-depth.md](references/core-depth.md) — hand-written core depth: decision tables, worked examples, verification
+
+### Topic coverage
+
+- Angular Developer Guidelines
+- When to Activate
+- Creating New Projects
+- Components
+- Reactivity and Data Management
+- Forms
+- Dependency Injection
+- Angular Aria
+- Routing
+- Styling and Animations
+- Testing
+- Tooling
+- Anti-Patterns
+- Related Skills
+- Angular Animations
+- Native CSS Animations (v20.2+ Recommended)
+- animate.enter and animate.leave
+- Event Bindings and Third-party Libraries
+- Advanced CSS Animations
+- Animating State and Styles
+- Animating Auto Height
+- Staggering and Parallel Animations
+- Programmatic Control
+- Legacy Animations DSL (Deprecated)
+- Setup
+- Defining Transitions
+- Styling Headless Components
+- Accordion
+- Listbox
+- Combobox, Select, and Multiselect
+- Menu and Menubar
+- Tabs
+- Toolbar
+- Tree
+- Grid
+- General Rules for Agents
+- Angular CLI Guide for Agents
+- Managing Dependencies
+- Generating Code (ng generate or ng g)
+- Development Server & Proxying
+- Backend API Proxying
+- Building the Application
+- Deployment
+- Testing with Component Harnesses
+- Why Use Harnesses?
+- Using a Harness in a Unit Test
+- Example: Testing with a MatButtonHarness
+- Key Concepts
+- Component Styling
+- Defining Styles
+- View Encapsulation
+- Usage
+- Special Selectors
+- :host
+- :host-context()
+- ::ng-deep
+- Styles in Templates
+- External Styles
+- Component Definition
+- Metadata Options

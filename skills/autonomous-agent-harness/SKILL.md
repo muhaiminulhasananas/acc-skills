@@ -121,3 +121,7 @@ approved — absence is information.
 - No failure alerting: the job died three weeks ago, silently.
 - Autonomy expanding by drift — new capabilities added without the
   explicit approval the first ones required.
+
+## Reference
+
+Detailed patterns, worked examples, and edge cases: [references/components-and-setup.md](references/components-and-setup.md).

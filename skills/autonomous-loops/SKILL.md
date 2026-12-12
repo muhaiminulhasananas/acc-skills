@@ -132,3 +132,11 @@ and the approval boundary for merge/publish is explicit and tested.
 - Parallel agents editing overlapping files with no merge strategy.
 - Author reviewing its own work in the same context.
 - Orchestration complexity exceeding the task's value.
+
+## Reference files
+
+Load the reference that matches the sub-task; the main skill above is the map, these carry the depth.
+
+- `references/patterns-1-3.md`
+- `references/patterns-4-6-and-choice.md`
+- `references/worked-example-and-budgets.md`

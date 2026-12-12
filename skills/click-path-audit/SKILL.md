@@ -69,3 +69,7 @@ This audit is thorough and therefore expensive. Match scope to trigger: single p
 ## Pitfalls
 
 Auditing handlers without the store map (the bug is invisible); reading code top-to-bottom instead of execution order; ignoring effects/watchers; fixing call order when the real defect is an action resetting foreign state — prefer removing the dangerous reset so future callers are safe too.
+
+## Deep-dive reference
+
+See [`references/patterns-and-reporting.md`](references/patterns-and-reporting.md) for store mapping, six bug patterns, report format, scope/agent split, worked example.

@@ -62,3 +62,7 @@ Arrange–Act–Assert shape; names state behaviour and condition ("returns empt
 ## Pitfalls
 
 Premature abstraction; memoisation/lazy-loading sprinkled without measurement (profile first, then optimise the proven hot spot); style churn in unrelated files; enforcing personal preference as "standards" against an established codebase convention.
+
+## Deep reference
+
+Read [`references/deep-patterns.md`](references/deep-patterns.md) for the full detail: decision tables, worked examples, edge cases, pitfalls, and verification steps beyond this summary.

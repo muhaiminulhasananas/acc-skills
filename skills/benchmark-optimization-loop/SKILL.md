@@ -68,3 +68,7 @@ Report three things separately: benchmark result, independent acceptance, and de
 ## Pitfalls
 
 Tuning against the acceptance set; dropping failed runs from averages; comparing across changed inputs; declaring victory on a proxy; unbounded recursive search; promoting on a single noisy run.
+
+## Deep-dive references
+
+- `references/loop-mechanics.md`

@@ -125,3 +125,7 @@ records which bug it guards.
 - Integration tests where a fast contract test suffices.
 - Deleting "redundant" regression tests whose bug nobody remembers —
   that's what the bug-named titles prevent.
+
+## Deep-dive references
+
+- `references/patterns-and-setup.md`

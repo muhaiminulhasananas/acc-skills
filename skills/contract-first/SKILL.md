@@ -82,3 +82,7 @@ Semantics changes are breaking even when the schema isn't: redefining what `stat
 - [ ] Errors, pagination, and auth specified — not just happy paths.
 - [ ] Examples present and used for mocks/fixtures.
 - [ ] Change protocol (additive vs. breaking) written down where contributors will see it.
+
+## Deep-dive references
+
+- `references/contract-mechanics.md`

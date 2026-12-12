@@ -76,3 +76,7 @@ A tool extracts text from 500 PDFs nightly; typically 5 change. Path-keyed cachi
 - [ ] Kill mid-write → no corrupt entry is ever read as valid.
 - [ ] `--no-cache` truly bypasses both read and write.
 - [ ] Cache dir deletion is safe and documented.
+
+## Reference files
+
+- `references/implementation-details.md` — chunked hashing, entry/storage code, service wrapper, decision table, edge-case verification.

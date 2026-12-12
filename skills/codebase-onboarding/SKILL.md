@@ -49,3 +49,7 @@ Flag unknowns explicitly ("could not determine the test runner") rather than gue
 ## Pitfalls
 
 Reading everything (slow, and detail crowds out structure); listing every dependency; explaining `src/`; copying README marketing; presenting detected patterns as enforced rules; onboarding docs longer than the patience of their reader.
+
+## Reference
+
+Detailed patterns, worked examples, and edge cases: [references/recon-and-artifacts.md](references/recon-and-artifacts.md).

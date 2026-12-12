@@ -74,3 +74,5 @@ request → classify tier → assemble stable-prefix prompt
 - [ ] Cache hit rate observed in production logs, not assumed.
 - [ ] Budget caps demonstrably trigger (tested, not just configured).
 - [ ] Retry policy distinguishes transient errors from bad output.
+
+Deep dive: [references/deep-dive.md](references/deep-dive.md) — detail checklist, worked examples, decision tables, verification.

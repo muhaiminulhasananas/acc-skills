@@ -66,3 +66,94 @@ Provide the user simple operations, whatever the underlying store:
 - **Heavy observation.** Hooks that add latency or break tool calls get removed; keep them tiny and failure-proof.
 - **Silent behavior change.** When an instinct first starts applying by default, that's visible in a summary — never a surprise.
 - **No retirement.** Stale instincts about removed tools or old conventions actively mislead. Decay is a feature.
+
+## Detailed reference index
+
+The reference files below expand every topic of this skill with procedures,
+worked examples, decision tables, edge cases and verification checklists.
+Read the entry for the exact topic you are touching before improvising.
+
+- [references/deep-01.md](references/deep-01.md)
+- [references/deep-02.md](references/deep-02.md)
+- [references/deep-03.md](references/deep-03.md)
+- [references/deep-04.md](references/deep-04.md)
+- [references/deep-05.md](references/deep-05.md)
+- [references/deep-06.md](references/deep-06.md)
+- [references/deep-07.md](references/deep-07.md)
+- [references/deep-08.md](references/deep-08.md)
+- [references/deep-09.md](references/deep-09.md)
+- [references/deep-10.md](references/deep-10.md)
+- [references/deep-11.md](references/deep-11.md)
+- [references/deep-12.md](references/deep-12.md)
+- [references/deep-13.md](references/deep-13.md)
+- [references/deep-14.md](references/deep-14.md)
+- [references/deep-15.md](references/deep-15.md)
+- [references/deep-16.md](references/deep-16.md)
+- [references/deep-17.md](references/deep-17.md)
+- [references/deep-18.md](references/deep-18.md)
+- [references/deep-19.md](references/deep-19.md)
+
+- [references/core-depth.md](references/core-depth.md) — hand-written core depth: decision tables, worked examples, verification
+
+### Topic coverage
+
+- Continuous Learning v2.1 - Instinct
+- When to Activate
+- What's New in v2.1
+- What's New in v2 (vs v1)
+- The Instinct Model
+- How It Works
+- Project Detection
+- Data Directory
+- Quick Start
+- Enable Observation Hooks
+- Initialize Directory Structure
+- Use the Instinct Commands
+- Commands
+- Configuration
+- Python versions
+- Observer platform support
+- File Structure
+- Scope Decision Guide
+- Instinct Promotion (Project -> Global)
+- Confidence Scoring
+- Why Hooks vs Skills for Observation?
+- Backward Compatibility
+- Privacy
+- Related
+- Implementation unit: _clv2_resolve_python_cmd
+- Implementation unit: _clv2_normalize_remote_url
+- Implementation unit: _clv2_main_worktree_root
+- Implementation unit: _clv2_detect_project
+- Implementation unit: _clv2_update_project_registry
+- Implementation unit: atomic_write_json
+- Implementation unit: _clv2_project_cache_remote
+- Implementation unit: _clv2_project_cache_prepare
+- Implementation unit: _clv2_project_cache_same_root
+- Implementation unit: _clv2_project_cache_load
+- Implementation unit: _clv2_project_cache_store
+- Command and environment surface of detect-project.sh
+- Implementation unit: _resolve_homunculus_dir
+- Implementation unit: _strip_remote_credentials
+- Implementation unit: _normalize_remote_url
+- Implementation unit: _stream_can_encode
+- Implementation unit: _confidence_bar
+- Implementation unit: _project_hash
+- Implementation unit: _ensure_global_dirs
+- Implementation unit: _validate_file_path
+- Implementation unit: _validate_instinct_id
+- Implementation unit: _validate_import_url
+- Implementation unit: _fetch_import_url
+- Implementation unit: _yaml_quote
+- Implementation unit: _git_repo_root
+- Implementation unit: _main_worktree_root
+- Implementation unit: detect_project
+- Implementation unit: _registry_lock
+- Implementation unit: _update_registry
+- Implementation unit: load_registry
+- Implementation unit: _write_registry
+- Implementation unit: _validate_project_id
+- Implementation unit: parse_instinct_file
+- Implementation unit: _load_instincts_from_dir
+- Implementation unit: _project_counts
+- Implementation unit: _remove_project_storage

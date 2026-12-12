@@ -47,3 +47,7 @@ End with questions that force decisions, tailored to findings:
 ## Pitfalls
 
 Leading with methodology; scores without the tension map; literature-review reports that answer nothing; white-space asserted from hope rather than plotted evidence; recommendations that quietly rebalance the brand.
+
+## Deep-dive reference
+
+See [`references/report-assembly-playbook.md`](references/report-assembly-playbook.md) for section-by-section drafting notes, decision framework, trigger questions, worked miniature, pre-delivery audit.

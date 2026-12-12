@@ -82,3 +82,7 @@ Before handing cards to `competitive-report-structure`, confirm: every score has
 ## Pitfalls
 
 Scoring an unscoped list; adapting anchors mid-set to flatter a favourite; letting one dazzling case study lift five dimensions; averaging the tension poles (destroys the insight); treating site copy as fact.
+
+## Deep-dive reference
+
+See [`references/scoring-rubrics-and-calibration.md`](references/scoring-rubrics-and-calibration.md) for weighted dimensions, 1–5 and tension-pole rubrics, evidence order, bias controls, calibration drill, profile-card template.

@@ -90,3 +90,8 @@ Use `$HOME` or an absolute path — `~` does not expand inside double quotes. Ad
 ## Verification
 
 After init/save, run `info` (or `resume`) and confirm the stored brief matches what was confirmed. For script changes, test in a throwaway `CK_HOME` with a scratch project: init → save --init → save → resume → list → forget.
+
+## Reference files
+
+- `references/behavior-and-data.md` — invocation contract, schemas, resolution, rendering, hook, migration.
+- `references/operations-and-rendering.md` — lifecycle, detection precedence, git/native-memory detail, troubleshooting, verification matrix.

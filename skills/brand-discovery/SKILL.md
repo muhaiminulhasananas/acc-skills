@@ -65,3 +65,7 @@ Reconcile, don't concatenate. It must commit to: the Why and refusals; positioni
 ## Pitfalls
 
 Starting without reading state; multi-question barrages; synthesis before saturation; group-first multi-founder work; treating this as a one-sitting questionnaire; paraphrasing in Raw (destroys the founder's actual language, which is often the best copy).
+
+## Deep reference
+
+Read [`references/interview-playbook.md`](references/interview-playbook.md) for the full detail: decision tables, worked examples, edge cases, pitfalls, and verification steps beyond this summary.

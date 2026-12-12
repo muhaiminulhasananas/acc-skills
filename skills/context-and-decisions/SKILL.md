@@ -57,3 +57,7 @@ A billing codebase uses "subscription" for both the customer's plan and each rec
 - **Defining by synonym.** "A tenant is like a customer" settles nothing; define by distinguishing features and boundaries.
 - **Renaming without migration.** Declaring a canonical term while code keeps the old name everywhere guarantees continued confusion — plan the rename or note the mapping explicitly.
 - **Over-documenting the obvious.** Terms every reader already shares don't need entries; precision is for where it pays.
+
+## Reference
+
+Detailed patterns, worked examples, and edge cases: [references/governance-and-handoff.md](references/governance-and-handoff.md).

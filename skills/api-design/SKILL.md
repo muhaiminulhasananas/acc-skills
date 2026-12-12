@@ -145,3 +145,7 @@ OpenAPI/docs updated; existing clients unaffected (or version bumped).
 - Filtering/sorting fields passed through unsanitized.
 - Breaking changes shipped as "small fixes" without a version or notice.
 - Documenting the happy path only; errors are where clients actually suffer.
+
+## Deep reference
+
+See `references/deep-reference.md` for worked examples, decision tables, edge cases, and verification procedures that expand this skill.

@@ -166,3 +166,5 @@ NOT CHECKED: layers or paths you could not inspect, and why
 Related: `agent-introspection-debugging` for a single failing run,
 `agent-eval` for measuring agent quality, `agent-security-hardening` for
 trust boundaries.
+
+Deep dive: [references/deep-dive.md](references/deep-dive.md) — detail checklist, worked examples, decision tables, verification.

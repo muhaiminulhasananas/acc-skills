@@ -54,3 +54,7 @@ Before commit: pre_commit_code_health_safeguard. Before PR: analyze_change_set.
 ## Pitfalls
 
 Editing first and checking later; ignoring a score drop because tests pass; broad refactors in red-score files; treating the score as a quality proof; enabling the server silently in shared config; committing credentials.
+
+## Deep-dive reference
+
+See [`references/setup-scores-and-loop.md`](references/setup-scores-and-loop.md) for setup and token handling, standalone tools, score bands, review→score→safeguard→change-set loop.

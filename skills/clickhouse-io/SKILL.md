@@ -74,3 +74,7 @@ Use `EXPLAIN indexes = 1` to confirm partition pruning and granule skipping; che
 ## Pitfalls
 
 Treating ClickHouse as a transactional store; updates/deletes as routine operations; `SELECT *` in production queries; Float for money; materialised views without a backfill story; migrating a Postgres schema 1:1 and expecting speed.
+
+## Reference
+
+Detailed patterns, worked examples, and edge cases: [references/engines-queries-pipelines.md](references/engines-queries-pipelines.md).

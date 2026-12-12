@@ -68,3 +68,7 @@ BREAKING CHANGE: clients must call /account; /users/me returns 410.
 - **Body repeating the diff**: reviewers can read the diff; they can't read your mind. Write the why.
 - **Committing unstaged surprises**: always confirm what's staged matches what the message describes.
 - **Forgetting the breaking marker**: if consumers must change anything, it is breaking, however small.
+
+## Reference files
+
+- `references/decision-tables-and-verification.md` — measuring repo norms, type table, worked splits, verification.

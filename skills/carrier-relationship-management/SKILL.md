@@ -69,3 +69,9 @@ Acceptance <70% two weeks running → carrier call within 48h. Spot >30% of a la
 ## Verification gate
 
 Before awarding or renewing: vetting current, total-cost model across fuel prices, scorecard history reviewed, concentration limits respected, routing guide updated in the TMS, and the decision recorded with its data. Figures above are starting heuristics — replace them with your network's measured baselines and record where you did.
+
+## References
+- `references/core-knowledge.md` — rates/FSC/accessorials, scorecard targets, portfolio, RFP, market cycles, FMCSA vetting.
+- `references/decisions-and-communication.md` — selection, consolidate/diversify, spot vs contract, exit, edge cases, communication, escalation, KPIs.
+
+Deep dive: [references/operations-depth.md](references/operations-depth.md) — thresholds, playbooks, escalation, indicators.

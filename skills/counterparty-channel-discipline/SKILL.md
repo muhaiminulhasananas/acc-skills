@@ -62,3 +62,7 @@ Default new or unknown channels to mute/draft-only. Promotion to guarded/autonom
 - **Mandate creep:** treating one approved reply as standing permission.
 - **Wrong-channel sends** during multi-channel work — re-verify destination at send time.
 - **Engaging provocation:** external parties testing the agent get brief, neutral, in-mandate responses or silence — never debate.
+
+## Deep-dive reference
+
+See [`references/gates-examples-and-invariants.md`](references/gates-examples-and-invariants.md) for audience/participation/delivery gates, autonomy and leakage rules, worked examples, invariant tests; plus `references/strict-prompt.template.md`.

@@ -5,6 +5,13 @@ description: Extract reusable lessons from a finished work session into small, r
 
 # Continuous Learning (Session Review)
 
+> **DEPRECATED (2026-04-28) — route to `continuous-learning-v2`.** v2 is a
+> strict superset (hook-based observation, atomic instincts with confidence,
+> project-scoped storage with global promotion). This v1 skill is kept for
+> archival reference and existing installs; the manual review workflow below
+> is its surviving core. Legacy mechanics, config, hook gates, and migration:
+> [references/legacy-v1-and-migration.md](references/legacy-v1-and-migration.md).
+
 Sessions produce hard-won knowledge — a debugging trick, a project quirk, a user preference — that evaporates when the session ends. This skill turns a finished session into a few small, durable notes the next session can actually use. It is the manual, review-first variant; `continuous-learning-v2` covers automated observation with confidence scoring.
 
 ## When to run it

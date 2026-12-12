@@ -20,3 +20,10 @@
 ## Resolved ambiguities
 
 - "{old expression}" now means {adopted meaning}; {the other meaning} is called "{new term}".
+
+## Needs confirmation
+
+- {term or relationship}: awaiting confirmation from {owner/domain role};
+  do not change the implementation based on it until confirmed. Mark such
+  items `needs confirmation` wherever they are referenced — never present an
+  unconfirmed interpretation as fact.

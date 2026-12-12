@@ -68,3 +68,85 @@ Material 3 `MaterialTheme` with light/dark schemes; dynamic colour where the pla
 ## Pitfalls
 
 `mutableStateOf` scattered through ViewModels instead of a state flow; `LaunchedEffect(Unit)` as ViewModel-init substitute (re-runs across configuration changes in some setups); passing whole objects as route args; unstable parameters defeating skipping; platform branches (`if (isAndroid)`) sprinkled through common UI instead of seams.
+
+
+## Worked patterns
+
+Event sink for a complex screen — one lambda instead of callback sprawl:
+
+```kotlin
+sealed interface ItemListEvent {
+    data class Search(val query: String) : ItemListEvent
+    data class Delete(val itemId: String) : ItemListEvent
+    data object Refresh : ItemListEvent
+}
+// ViewModel: fun onEvent(e: ItemListEvent) = when (e) { ... }
+// UI: ItemListContent(state = state, onEvent = viewModel::onEvent)
+```
+
+The stateful shell collects and delegates; the content stays stateless:
+
+```kotlin
+@Composable
+fun ItemListScreen(viewModel: ItemListViewModel = koinViewModel()) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    ItemListContent(state = state, onSearch = viewModel::onSearch)
+}
+```
+
+Type-safe navigation (Navigation 2.8+): routes are `@Serializable` objects
+or data classes (`HomeRoute`, `DetailRoute(val id: String)`,
+`SettingsRoute`); the host registers `composable<HomeRoute> { ... }` and
+reads arguments via `backStackEntry.toRoute<DetailRoute>()`. Dialogs and
+bottom sheets are destinations too — `dialog<ConfirmDeleteRoute> { ... }`
+with confirm/dismiss both popping the back stack — instead of imperative
+show/hide booleans scattered in screens.
+
+Slot-based component API:
+
+```kotlin
+@Composable
+fun AppCard(
+    modifier: Modifier = Modifier,
+    header: @Composable () -> Unit = {},
+    content: @Composable ColumnScope.() -> Unit,
+    actions: @Composable RowScope.() -> Unit = {},
+) { Card(modifier) { Column { header(); Column(content = content)
+    Row(horizontalArrangement = Arrangement.End, content = actions) } } }
+```
+
+Modifier order is semantic: `padding` (layout) then `clip` (shape) then
+`background` (drawing) then `clickable` (interaction). Swapping clip and
+background changes corners; moving clickable inside padding shrinks the hit
+area. Treat reordering as a visual change, not a cleanup.
+
+Platform seam example: `expect fun PlatformStatusBar(darkIcons: Boolean)`
+in common code; Android actual uses a system-ui controller inside
+`SideEffect`; iOS actual may be a no-op because UIKit/`Info.plist` owns it.
+An empty actual is fine — a leaking abstraction is not.
+
+## Performance specifics
+
+```kotlin
+@Immutable data class ItemUiModel(val id: String, val title: String,
+    val description: String, val progress: Float)
+
+LazyColumn { items(items, key = { it.id }) { ItemRow(it) } }
+
+val showTop by remember { derivedStateOf { listState.firstVisibleItemIndex > 5 } }
+```
+
+Allocation trap: filtering inside composition and creating a fresh lambda
+per row defeats skipping. Hoist the filtered list into
+`remember(items) { items.filter { it.isActive } }` and `key(item.id)` each
+row so callbacks stay attached to the right item. Measure with recomposition
+counts/layout inspector before micro-optimising; stability annotations on
+genuinely mutable holders cause stale UI that no profiler will explain.
+
+Theming detail: dynamic colour only where supported (Android 12+/API S:
+`dynamicDarkColorScheme`/`dynamicLightColorScheme` with `LocalContext`),
+brand `darkColorScheme()`/`lightColorScheme()` elsewhere, chosen by
+`isSystemInDarkTheme()` unless the user overrides. Related skills:
+`android-clean-architecture` for module layering, `kotlin-coroutines-flows`
+for Flow patterns. Activate for Compose UI, ViewModel state, KMP navigation,
+reusable composables/design systems, and recomposition optimisation.

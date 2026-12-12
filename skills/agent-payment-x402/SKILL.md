@@ -147,3 +147,14 @@ Before mainnet, demonstrate on testnet:
 
 Related: `agent-security-hardening` for trust boundaries,
 `cost-aware-llm-pipeline` for spend discipline generally.
+
+## Reference files
+
+Load the reference that matches the sub-task; the main skill above is the map, these carry the depth.
+
+- `references/paths-and-networks.md`
+- `references/seller-implementation.md`
+- `references/spending-controls-mcp.md`
+- `references/worked-examples.md`
+
+Deep dive: [references/policy-and-replay-depth.md](references/policy-and-replay-depth.md) — buyer policy enforcement, seller replay claims, facilitators.

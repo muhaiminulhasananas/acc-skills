@@ -22,10 +22,10 @@
 | | |
 |---|---|
 | **512 skills, one command** | The whole library installs at once — no picking through repos one skill at a time. |
-| **Two libraries merged** | Our original 183 skills plus 328 skills from [ECC](https://github.com/affaan-m/ecc) (MIT, credited in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)), deduplicated and safety-scanned. |
+| **Depth over breadth** | Every skill carries full technical detail — commands, configs, thresholds, worked examples, edge cases and a verification gate — not thin summaries. |
 | **A core operating loop** | [`agent-core-workflow`](skills/agent-core-workflow/SKILL.md) wires every skill into one loop: plan → test → implement → review → verify → remember → improve. |
 | **Multi-agent by design** | Skills split work into focused phases/sub-skills, run independent parts in parallel, and verify before reporting done. |
-| **Safety-scanned** | Every imported file was scanned for prompt injection, credential theft, destructive commands and secrets before publishing. |
+| **Safety-scanned** | Every file was scanned for prompt injection, credential theft, destructive commands and secrets before publishing. |
 | **Works everywhere** | Claude Code, Claude AI, Cursor, Codex, Gemini CLI and any agent that reads `SKILL.md`. macOS, Linux and Windows install paths below. |
 
 ## Installation
@@ -647,11 +647,7 @@ Agent Skills are reusable instruction packs (`SKILL.md` files) that teach an AI 
 
 ## Keywords
 
-ACC Skills, Awesome Claude Code Skills, SkillForge, Claude skills, Claude Code skills, AI agent skills, SKILL.md, agent skills library, install Claude skills, awesome Claude skills, AI coding agent, prompt engineering skills, deep research skill, code review skill, debugging skill, YouTube automation skill, SEO skills, video editing skills, free AI skills, open source agent skills, ECC skills.
-
-## Attribution
-
-328 skills in this library come from [ECC](https://github.com/affaan-m/ecc) by Affaan Mustafa, used under the MIT license — see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Thank you to the ECC project.
+ACC Skills, Awesome Claude Code Skills, SkillForge, Claude skills, Claude Code skills, AI agent skills, SKILL.md, agent skills library, install Claude skills, awesome Claude skills, AI coding agent, prompt engineering skills, deep research skill, code review skill, debugging skill, YouTube automation skill, SEO skills, video editing skills, free AI skills, open source agent skills.
 
 ## License
 

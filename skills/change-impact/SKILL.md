@@ -50,3 +50,5 @@ Report alignment in the delivery message: planned vs actual, scope drift, remain
 ## Pitfalls
 
 Guessing call graphs; analysing only the happy-path consumer; forgetting generated code, caches, and historical data; treating "tests pass" as impact proof; writing a parallel requirements doc that drifts from the real one; declaring high-risk changes deliverable without recovery steps.
+
+Deep dive: [references/deep-dive.md](references/deep-dive.md) — detail checklist, worked examples, decision tables, verification.

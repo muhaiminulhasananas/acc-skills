@@ -63,3 +63,7 @@ Greenfield work, launch go/no-go audits, security-only sweeps, and team-process 
 ## Pitfalls
 
 Auditing the whole repo before any slice; fixing during audit phases; evidence-free rows; wont-fix without reasons; presenting reconstructed ADRs as contemporaneous; declaring closure without the re-audit.
+
+## Reference
+
+Detailed patterns, worked examples, and edge cases: [references/phases-and-register.md](references/phases-and-register.md).

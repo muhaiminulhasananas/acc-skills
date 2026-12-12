@@ -120,3 +120,5 @@ approved the text. Count check: index rows = ADR files.
 - Backfilling old decisions with invented rationale, unmarked.
 - Editing an accepted ADR instead of superseding it.
 - Letting the index drift from the files on disk.
+
+Deep dive: [references/deep-dive.md](references/deep-dive.md) — detail checklist, worked examples, decision tables, verification.

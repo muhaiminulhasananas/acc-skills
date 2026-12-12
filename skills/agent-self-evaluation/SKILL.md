@@ -110,3 +110,18 @@ The evaluation is complete when: each axis has a score with cited evidence;
 the overall is the plain average (one decimal); every axis ≤3 has one named
 fix, applied or explicitly deferred; and the self-check question is answered
 honestly. If a fix was applied, the re-score reflects the new output.
+
+## Reference files
+
+Load the reference that matches the sub-task; the main skill above is the map, these carry the depth.
+
+- `scripts/evaluate.py`
+- `scripts/score_output.py`
+- `references/evaluation-criteria.md`
+- `references/hook-integration.md`
+- `references/scoring-anchors.md`
+- `examples/high-score-example.md`
+- `examples/low-score-example.md`
+- `templates/evaluation-report.md`
+
+Deep dive: [references/depth-and-calibration.md](references/depth-and-calibration.md) — anchors, triggers, worked contrast, heuristic evaluator.

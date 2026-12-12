@@ -67,3 +67,12 @@ Applies cleanly to a prod-sized snapshot; app tests pass on pre- and post-migrat
 ## Pitfalls
 
 `NOT NULL` without default on populated table · volatile-default rewrite · concurrent index inside a transaction · one giant UPDATE backfill (locks, WAL, lag) · editing applied migrations · trusting generated SQL unread.
+
+## Reference files
+
+Load the reference that matches the sub-task; the main skill above is the map, these carry the depth.
+
+- `examples/expand-contract-demo.sql`
+- `examples/rename-reconciliation.sql`
+- `references/postgres-patterns.md`
+- `references/tool-workflows.md`

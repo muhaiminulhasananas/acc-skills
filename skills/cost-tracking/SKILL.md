@@ -63,3 +63,5 @@ When asked to reduce spend, connect the numbers to levers: dominant model share 
 - [ ] Deduplication applied and stated.
 - [ ] Period, timezone, session count, and source (estimate vs. billed) in the report.
 - [ ] Malformed/skipped lines counted and disclosed if any.
+
+Deep dive: [references/deep-dive.md](references/deep-dive.md) — detail checklist, worked examples, decision tables, verification.

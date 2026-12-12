@@ -80,3 +80,7 @@ Modern C++ done safely is mostly about making invalid states unrepresentable and
 - [ ] No UB bait: lifetimes, invalidation, races, narrowing checked.
 - [ ] Headers minimal and self-contained; naming matches project style.
 - [ ] Warnings clean at the project's level (`-Wall -Wextra` or equivalent) and sanitizers pass in tests.
+
+## References
+- `references/guideline-map.md` — every rule family (P/I/F/C/R/ES/E/Con/CP/T/SL/Enum/SF/NL/Per) with anti-patterns.
+- `references/review-playbook.md` — decision tables, worked refactors, grep sweep, verification, checklist.

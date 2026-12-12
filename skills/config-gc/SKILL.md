@@ -81,3 +81,61 @@ echo "$(date -Iseconds) moved skills/dead-skill -> _gc_trash/$gc_date/ (undo: mv
 ## Pitfalls
 
 Bulk approval; hard-deleting first pass; treating old as dead; cleaning memory by truncation; touching paths outside config; exposing secret values found during the scan.
+
+
+## Channel paths and extra signals
+
+Adapt to the tool in use; the classic layout is `~/.claude/`:
+
+| Channel | Typical location | Extra signals worth checking |
+|---|---|---|
+| Skills | `~/.claude/skills/*/` | near-identical names, domain the user left, empty/broken definition file |
+| Memory | `~/.claude/**/memory/*.md` + index | index entries duplicated per topic, orphan files absent from the index, fragments under ~100 words that should merge, dates already passed |
+| Hooks | `~/.claude/hooks/` + settings | script on disk referenced by no hook config; old version superseded by a rewrite |
+| Permissions | `permissions.allow` in `settings.json` / `settings.local.json` | duplicates; a specific grant already covered by a wildcard (`Bash(git push)` beside `Bash(*)`); one-off experiment grants |
+| MCP servers | `~/.claude.json`, project `.mcp.json` | fails to connect, functional duplicate of another server, long unused |
+| Scheduled jobs | wherever the user keeps them | fired one-shots older than ~30 days; target script no longer exists |
+| Project history | `~/.claude/projects/*/` | stale handoff snapshots superseded by newer state |
+| Caches | `cache/`, `file-history/`, `logs/`, `shell-snapshots/` | sort by size and age; propose large items older than ~30 days |
+
+## More scan recipes (read-only)
+
+Wildcard-shadowed permission grants — if a blanket grant exists, every
+narrower grant of the same tool is redundant review noise:
+
+```bash
+settings=~/.claude/settings.local.json
+if jq -e '.permissions.allow | index("Bash(*)")' "$settings" >/dev/null; then
+  jq -r '.permissions.allow[]' "$settings" | grep '^Bash(' | grep -vF 'Bash(*)'
+fi
+```
+
+Removing one confirmed-redundant entry (JSON allows no comments, so the log
+is the comment — back up, record the entry verbatim, then filter it out):
+
+```bash
+cp "$settings" "$settings.bak"
+printf '%s removed permission: %s (undo: restore .bak or re-add)\n' \
+  "$(date -Iseconds)" 'Bash(git push)' >> ~/.claude/gc_log.md
+jq '.permissions.allow -= ["Bash(git push)"]' "$settings.bak" > "$settings"
+jq -e . "$settings" >/dev/null   # prove the file still parses
+```
+
+Confidence ranking, worked: a hook script referenced nowhere and a
+duplicated permission are high-confidence candidates; a skill untouched for
+60 days is low-confidence (seasonal work exists); a memory file contradicting
+a newer one is medium — it needs a merge decision, not a deletion. Cap a run
+near 20 candidates, confirm each with `[y/n/skip]`, and let the user stop
+mid-list; the remainder is next month's run, not a failure.
+
+## Where this sits among neighbours
+
+Quality audit of surviving skills is a different job (`skill-stocktake`);
+recommending what to *install* is the additive counterpart
+(`workspace-surface-audit`); after a bulk install (`configure-ecc`) run GC to
+reconcile overlaps; memory producers (`continuous-learning`) create much of
+what the memory channel later audits; pair the permissions channel with
+`security-review`. Trigger phrases: "clean up my config", "too many skills",
+"audit my setup", "my config is bloated", or a periodic review coming due.
+Never activate for project source cleanup (refactoring), chat-history
+clearing, or uninstalling the tool.

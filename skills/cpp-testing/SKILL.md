@@ -79,3 +79,7 @@ Read the first failure, not the cascade. Reproduce locally with the exact filter
 - Mocking everything, then asserting the mocks were called — tests that mirror implementation and catch nothing.
 - Ignoring sanitizer findings because "tests pass".
 - One giant test binary where a crash hides all other results; discover tests individually.
+
+## Deep reference
+
+See `references/deep-reference.md` for worked examples, decision tables, edge cases, and verification procedures that expand this skill.

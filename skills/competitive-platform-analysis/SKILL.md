@@ -56,3 +56,7 @@ Boutique identity studio, EU-remote, productised sprints, tension = memorability
 ## Pitfalls
 
 Scoping without the brief; exhaustive lists nobody can benchmark; single-source claims; jumping straight to scoring (that's the next skill); letting award visibility substitute for market reality.
+
+## Reference
+
+See [references/scoping-workbook.md](references/scoping-workbook.md) — positioning brief, selection criteria, eight-axis taxonomy, tiers, sources, pre-filter scoring, worked example. Read it before running this skill on anything non-trivial; the checklist there is part of the procedure, not optional background.

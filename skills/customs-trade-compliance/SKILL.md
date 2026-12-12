@@ -73,3 +73,12 @@ Be precise with numbers (duty impact quantified per entry and annualized), expli
 - DDP terms without import registration; EXW without export-control visibility.
 - Treating de minimis and tariff rates as permanent facts — verify at shipment time.
 - Fixing entries quietly after discovering errors instead of assessing disclosure.
+
+## Reference files
+
+Load the reference that matches the sub-task; the main skill above is the map, these carry the depth.
+
+- `references/classification-valuation-docs.md`
+- `references/incoterms-fta-screening.md`
+- `references/penalties-escalation-communication.md`
+- `references/regional-duty-and-edge-cases.md`
