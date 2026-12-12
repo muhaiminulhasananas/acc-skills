@@ -27,6 +27,9 @@
   <img src="assets/claude-mascot.svg" alt="Claude Code pixel mascot" width="200">
 </p>
 
+<p align="center">
+  <img src="assets/laurel-badge.svg" alt="675 skills and agents — one command, free and open source" width="380">
+</p>
 
 <p align="center"><strong>Built for every stack</strong></p>
 
