@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="560" viewBox="0 0 1280 560" role="img" aria-label="SkillForge — 512 skills and 163 agents for AI coding agents, one command install">
 <title>SkillForge (ACC Skills)</title>
-<desc>512 skills and 163 specialist agents for Claude Code, Codex, Cursor, Gemini and Copilot. Install all with one command. MIT open source.</desc>
+<desc>512 skills and 163 specialist agents for Claude Code, Muse, Codex, Cursor, Gemini and Copilot. Install all with one command. MIT open source.</desc>
 <defs>
 <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0d0b09"/><stop offset=".6" stop-color="#100d0a"/><stop offset="1" stop-color="#171008"/></linearGradient>
 <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#e07856"/><stop offset=".5" stop-color="#f6c3a8"/><stop offset="1" stop-color="#e07856"/><animate attributeName="x1" values="-1;1" dur="5s" repeatCount="indefinite"/><animate attributeName="x2" values="0;2" dur="5s" repeatCount="indefinite"/></linearGradient>
@@ -24,7 +24,7 @@
 <text x="56" y="330" font-family="Helvetica,Arial,sans-serif" font-size="19" fill="#b8ab96">512 deep, production-ready skills and 163 specialist</text>
 <text x="56" y="358" font-family="Helvetica,Arial,sans-serif" font-size="19" fill="#b8ab96">agents — <tspan fill="#f3ede4" font-weight="700">one command</tspan> installs them all.</text>
 <text x="56" y="384" font-family="monospace" font-size="13" letter-spacing="3" fill="#8a7f6e">RUNS ACROSS</text>
-<rect x="56" y="392" width="125" height="36" rx="10" fill="#2a1a12" stroke="#e07856"/><text x="119" y="415" text-anchor="middle" font-family="monospace" font-size="15" fill="#f0916f">Claude Code</text><rect x="193.2" y="392" width="70" height="36" rx="10" fill="#171410" stroke="#332c24"/><text x="228" y="415" text-anchor="middle" font-family="monospace" font-size="15" fill="#cfc4b2">Codex</text><rect x="275.2" y="392" width="79" height="36" rx="10" fill="#171410" stroke="#332c24"/><text x="315" y="415" text-anchor="middle" font-family="monospace" font-size="15" fill="#cfc4b2">Cursor</text><rect x="366.4" y="392" width="79" height="36" rx="10" fill="#171410" stroke="#332c24"/><text x="406" y="415" text-anchor="middle" font-family="monospace" font-size="15" fill="#cfc4b2">Gemini</text><rect x="457.59999999999997" y="392" width="88" height="36" rx="10" fill="#171410" stroke="#332c24"/><text x="502" y="415" text-anchor="middle" font-family="monospace" font-size="15" fill="#cfc4b2">Copilot</text>
+<rect x="56" y="392" width="125" height="36" rx="10" fill="#2a1a12" stroke="#e07856"/><text x="119" y="415" text-anchor="middle" font-family="monospace" font-size="15" fill="#f0916f">Claude Code</text><rect x="193.2" y="392" width="70" height="36" rx="10" fill="#12262b" stroke="#0e7490"/><text x="228" y="415" text-anchor="middle" font-family="monospace" font-size="15" fill="#67e8f9">Muse</text><rect x="275.2" y="392" width="70" height="36" rx="10" fill="#171410" stroke="#332c24"/><text x="310" y="415" text-anchor="middle" font-family="monospace" font-size="15" fill="#cfc4b2">Codex</text><rect x="357.2" y="392" width="79" height="36" rx="10" fill="#171410" stroke="#332c24"/><text x="397" y="415" text-anchor="middle" font-family="monospace" font-size="15" fill="#cfc4b2">Cursor</text><rect x="448.4" y="392" width="79" height="36" rx="10" fill="#171410" stroke="#332c24"/><text x="488" y="415" text-anchor="middle" font-family="monospace" font-size="15" fill="#cfc4b2">Gemini</text><rect x="539.6" y="392" width="88" height="36" rx="10" fill="#171410" stroke="#332c24"/><text x="584" y="415" text-anchor="middle" font-family="monospace" font-size="15" fill="#cfc4b2">Copilot</text>
 <rect x="688" y="118" width="252" height="330" rx="16" fill="#141210" stroke="#2c2721"/>
 <circle cx="712" cy="146" r="5" fill="#e07856"><animate attributeName="opacity" values="1;.35;1" dur="2.4s" repeatCount="indefinite"/></circle>
 <text x="728" y="152" font-family="monospace" font-size="15" letter-spacing="3" fill="#f3ede4">SKILLS</text>
@@ -77,7 +77,7 @@
 <line x1="0" y1="478" x2="1280" y2="478" stroke="#241e18"/>
 <text x="56" y="524" font-family="Helvetica,Arial,sans-serif" font-size="30" font-weight="800" fill="#f7f1e6">675</text>
 <text x="128" y="524" font-family="monospace" font-size="13" letter-spacing="2" fill="#8a7f6e">CATALOG</text>
-<text x="268" y="524" font-family="Helvetica,Arial,sans-serif" font-size="30" font-weight="800" fill="#f7f1e6">5</text>
+<text x="268" y="524" font-family="Helvetica,Arial,sans-serif" font-size="30" font-weight="800" fill="#f7f1e6">6</text>
 <text x="300" y="524" font-family="monospace" font-size="13" letter-spacing="2" fill="#8a7f6e">HARNESSES</text>
 <text x="452" y="524" font-family="Helvetica,Arial,sans-serif" font-size="26" font-weight="800" fill="#f7f1e6">MIT</text>
 <text x="520" y="524" font-family="monospace" font-size="13" letter-spacing="2" fill="#8a7f6e">OPEN SOURCE</text>

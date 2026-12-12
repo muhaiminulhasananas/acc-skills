@@ -7,6 +7,7 @@
 <p align="center">
   <a href="#skill-catalogue-512"><img src="https://img.shields.io/badge/512-Skills-d64541?style=flat" alt="512 Skills"></a>
   <a href="#agents-163"><img src="https://img.shields.io/badge/163-Agents-1a936f?style=flat" alt="163 Agents"></a>
+  <a href="#muse-agents-163"><img src="https://img.shields.io/badge/163-Muse_Agents-0e7490?style=flat" alt="163 Muse Agents"></a>
   <a href="#the-core-loop--how-to-use-this-library"><img src="https://img.shields.io/badge/Core-Loop-2f6fed?style=flat" alt="Core Loop"></a>
   <img src="https://img.shields.io/badge/%E2%9C%B3-Claude_Code-d97757?style=flat" alt="Claude Code">
   <img src="https://img.shields.io/badge/Codex_%C2%B7_Cursor_%C2%B7_Gemini-ready-7c5cbf?style=flat" alt="Codex, Cursor, Gemini ready">
@@ -30,7 +31,7 @@
   <img src="https://img.shields.io/badge/multi--agent-ready-9333ea?style=flat&labelColor=1f2937" alt="Multi-agent ready">
 </p>
 
-<p align="center"><strong><kbd>S</kbd> = Skills &nbsp;·&nbsp; <kbd>A</kbd> = Agents &nbsp;·&nbsp; 675 total, one command</strong></p>
+<p align="center"><strong><kbd>S</kbd> = Skills &nbsp;·&nbsp; <kbd>A</kbd> = Agents (Claude Code + Muse) &nbsp;·&nbsp; 512 + 163, one command</strong></p>
 
 <p align="center">
   <img src="assets/claude-mascot.svg" alt="Claude Code pixel mascot" width="140">
@@ -102,14 +103,15 @@
   <a href="#installation">Installation</a> ·
   <a href="#the-core-loop--how-to-use-this-library">Core loop</a> ·
   <a href="#agents-163">Agents</a> ·
+  <a href="#muse-agents-163">Muse Agents</a> ·
   <a href="#skill-catalogue-512">Catalogue</a> ·
   <a href="#contributing">Contributing</a> ·
   <a href="#license">License</a>
 </p>
 
-# SkillForge (ACC Skills) — 512 Free AI Agent Skills + 163 Agents for Claude Code & AI Coding Agents
+# SkillForge (ACC Skills) — 512 Free AI Agent Skills + 163 Agents for Claude Code, Muse & AI Coding Agents
 
-> **Install 512 production-ready AI agent skills and 163 specialist subagents with one command.** A free, open-source library of `SKILL.md` skills for Claude Code, Claude AI, Cursor, Codex, Gemini CLI and other AI coding agents — coding, debugging, code review, deep research, prompt engineering, video editing, YouTube automation, SEO, marketing, documents, data analysis, business, design and exam preparation.
+> **Install 512 production-ready AI agent skills and 163 specialist subagents with one command.** The same 163 specialists ship in two formats — [`agents/`](agents/) for Claude Code and [`muse-agents/`](muse-agents/) for Muse. A free, open-source library of `SKILL.md` skills for Claude Code, Muse, Claude AI, Cursor, Codex, Gemini CLI and other AI coding agents — coding, debugging, code review, deep research, prompt engineering, video editing, YouTube automation, SEO, marketing, documents, data analysis, business, design and exam preparation.
 
 ## Quick start
 
@@ -124,12 +126,12 @@ That's it. Restart Claude Code (or your AI coding agent) and all **512 skills** 
 | | |
 |---|---|
 | **512 skills, one command** | The whole library installs at once — no picking through repos one skill at a time. |
-| **163 specialist agents** | Ready-to-use Claude Code subagents — architect, security auditor, debugger, SEO specialist and 159 more — each wired to the skills it should use. See [Agents](#agents-163). |
+| **163 specialist agents** | Ready-to-use subagents — architect, security auditor, debugger, SEO specialist and 159 more — each wired to the skills it should use. Two formats, same specialists: [Claude Code](#agents-163) and [Muse](#muse-agents-163). |
 | **Depth over breadth** | Every skill carries full technical detail — commands, configs, thresholds, worked examples, edge cases and a verification gate — not thin summaries. |
 | **A core operating loop** | [`agent-core-workflow`](skills/agent-core-workflow/SKILL.md) wires every skill into one loop: plan → test → implement → review → verify → remember → improve. |
 | **Multi-agent by design** | Skills split work into focused phases/sub-skills, run independent parts in parallel, and verify before reporting done. |
 | **Safety-scanned** | Every file was scanned for prompt injection, credential theft, destructive commands and secrets before publishing. |
-| **Works everywhere** | Claude Code, Claude AI, Cursor, Codex, Gemini CLI and any agent that reads `SKILL.md`. macOS, Linux and Windows install paths below. |
+| **Works everywhere** | Claude Code, Muse, Claude AI, Cursor, Codex, Gemini CLI and any agent that reads `SKILL.md`. macOS, Linux and Windows install paths below. |
 
 ## Installation
 
@@ -510,6 +512,25 @@ Or clone and run `./install.sh`, which installs both the skills and the agents. 
 | [`affiliate-marketing-specialist`](agents/affiliate-marketing-specialist.md) | Partners should sell on performance, e.g. "launch an affiliate programme", "set commission rates", "recruit affiliates in our niche", or "affiliate fraud is inflating payouts". |
 | [`paid-ads-specialist`](agents/paid-ads-specialist.md) | Paid media must perform, e.g. "plan a Google and Meta ads budget", "CPA doubled this month", "structure campaigns for this launch", or "write and test ad creative angles". |
 | [`conversion-rate-optimizer`](agents/conversion-rate-optimizer.md) | Traffic must convert better, e.g. "checkout abandonment is 80%", "design an A/B test for the pricing page", "signup conversion fell after redesign", or "where is the funnel leaking?". |
+
+## Muse Agents (163)
+
+Using **Muse** instead of Claude Code? The same 163 specialists are also in [`muse-agents/`](muse-agents/), adapted for Muse subagents: no Claude Code `tools:`/`model:` frontmatter — each file is just the role, when to use it, a technically detailed workflow, a quality bar and an output format, ready to paste into a subagent spawn message. Same specialists, two formats — 512 skills + 163 agents either way, nothing double-counted.
+
+**Set them up in Muse:**
+
+1. Copy the folder into your Muse workspace, e.g. `~/workspace/custom-agents/`:
+
+   ```bash
+   git clone https://github.com/muhaiminulhasananas/acc-skills.git
+   mkdir -p ~/workspace/custom-agents
+   cp acc-skills/muse-agents/*.md ~/workspace/custom-agents/
+   ```
+
+2. Keep [`muse-agents/INDEX.md`](muse-agents/INDEX.md) as the catalogue — all 163 agents grouped into 16 categories (planning/product/design, engineering, DevOps, quality/security, data/ML/AI, marketing, business, languages/frameworks, platforms, industry domains and more).
+3. When Muse spawns a subagent for a task, it picks the matching agent from the index and pastes that file's Role/Workflow/Quality bar into the subagent's task message. You can also ask by name: "use the security-auditor agent for this".
+
+The 512 skills work in Muse too — copy `skills/*` into your Muse custom-skills folder the same way.
 
 ## Skill catalogue (512)
 
