@@ -1,0 +1,47 @@
+{
+  "author": "Muhaiminul Hasan Anas",
+  "bin": {
+    "acc-skills": "bin/cli.js"
+  },
+  "bugs": {
+    "url": "https://github.com/muhaiminulhasananas/acc-skills/issues"
+  },
+  "description": "SkillForge \u2014 512 AI agent skills + 163 specialist agents for Claude Code & Muse \u2014 install with one command.",
+  "engines": {
+    "node": ">=14"
+  },
+  "files": [
+    "skills",
+    "agents",
+    "muse-agents",
+    "bin",
+    "README.md",
+    "LICENSE"
+  ],
+  "homepage": "https://github.com/muhaiminulhasananas/acc-skills#readme",
+  "keywords": [
+    "claude-code",
+    "claude-code-skills",
+    "agent-skills",
+    "ai-agents",
+    "muse",
+    "codex",
+    "cursor",
+    "gemini",
+    "copilot",
+    "antigravity",
+    "windsurf",
+    "cline",
+    "aider",
+    "ai-coding",
+    "prompt-engineering",
+    "anthropic"
+  ],
+  "license": "MIT",
+  "name": "acc-skills",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/muhaiminulhasananas/acc-skills.git"
+  },
+  "version": "1.0.1"
+}

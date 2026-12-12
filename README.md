@@ -20,6 +20,7 @@
   <a href="https://github.com/muhaiminulhasananas/acc-skills/stargazers"><img src="https://img.shields.io/github/stars/muhaiminulhasananas/acc-skills?style=flat&label=%E2%98%85%20stars&labelColor=1f2937&color=334155" alt="GitHub stars"></a>
   <a href="https://github.com/muhaiminulhasananas/acc-skills/network/members"><img src="https://img.shields.io/github/forks/muhaiminulhasananas/acc-skills?style=flat&label=forks&labelColor=1f2937&color=334155" alt="GitHub forks"></a>
   <img src="https://img.shields.io/github/last-commit/muhaiminulhasananas/acc-skills?style=flat&labelColor=1f2937&color=334155" alt="Last commit">
+  <a href="https://www.npmjs.com/package/acc-skills"><img src="https://img.shields.io/npm/v/acc-skills?style=flat&label=npm&labelColor=1f2937&color=cb3837" alt="npm version"></a>
   <img src="https://img.shields.io/badge/one_command-install-475569?style=flat&labelColor=1f2937" alt="One command install">
 </p>
 
@@ -96,7 +97,7 @@
   <img src="https://img.shields.io/badge/Linux-FCC624?style=flat&logo=linux&logoColor=black" alt="Linux">
 </p>
 
-<p align="center"><code>npx skills add muhaiminulhasananas/acc-skills</code></p>
+<p align="center"><code>npx acc-skills</code></p>
 
 <p align="center">
   <a href="#quick-start"><strong>Quick start</strong></a> ·
@@ -117,10 +118,14 @@
 ## Quick start
 
 ```bash
-npx skills add muhaiminulhasananas/acc-skills
+npx acc-skills
 ```
 
-That's it. Restart Claude Code (or your AI coding agent) and all **512 skills** are available — the agent picks the right one automatically when a matching task arrives. Works on macOS, Linux and Windows; full options under [Installation](#installation).
+That's it. Prefer installing straight from GitHub instead? Use the alternative:
+
+```bash
+npx skills add muhaiminulhasananas/acc-skills
+``` Restart Claude Code (or your AI coding agent) and all **512 skills** are available — the agent picks the right one automatically when a matching task arrives. Works on macOS, Linux and Windows; full options under [Installation](#installation).
 
 ## Why SkillForge
 
@@ -143,8 +148,10 @@ Install all 512 skills on **macOS**, **Linux** or **Windows** — pick your oper
 **Option 1 — one command** (requires [Node.js](https://nodejs.org)):
 
 ```bash
-npx skills add muhaiminulhasananas/acc-skills
+npx acc-skills
 ```
+
+Or install straight from GitHub: `npx skills add muhaiminulhasananas/acc-skills`
 
 **Option 2 — clone and install:**
 
@@ -166,8 +173,10 @@ cp -r skills/* ~/.claude/skills/
 **Option 1 — one command** (requires [Node.js](https://nodejs.org)):
 
 ```bash
-npx skills add muhaiminulhasananas/acc-skills
+npx acc-skills
 ```
+
+Or install straight from GitHub: `npx skills add muhaiminulhasananas/acc-skills`
 
 **Option 2 — clone and install:**
 
@@ -189,8 +198,10 @@ cp -r skills/* ~/.claude/skills/
 **Option 1 — one command** (requires [Node.js](https://nodejs.org); run in PowerShell or Command Prompt):
 
 ```powershell
-npx skills add muhaiminulhasananas/acc-skills
+npx acc-skills
 ```
+
+Or install straight from GitHub: `npx skills add muhaiminulhasananas/acc-skills`
 
 **Option 2 — clone and copy** (PowerShell):
 
@@ -1098,4 +1109,4 @@ See the full [LICENSE](LICENSE) file for the complete terms.
 ---
 
 <p align="center"><strong>SkillForge (ACC Skills)</strong> — 512 skills, one command.<br>
-<code>npx skills add muhaiminulhasananas/acc-skills</code></p>
+<code>npx acc-skills</code></p>
