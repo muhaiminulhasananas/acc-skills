@@ -24,11 +24,29 @@
 <p align="center"><strong><kbd>S</kbd> = Skills &nbsp;·&nbsp; <kbd>A</kbd> = Agents &nbsp;·&nbsp; 675 total, one command</strong></p>
 
 <p align="center">
-  <img src="assets/claude-mascot.svg" alt="Claude Code pixel mascot" width="200">
+  <img src="assets/claude-mascot.svg" alt="Claude Code pixel mascot" width="140">
 </p>
 
 <p align="center">
   <img src="assets/laurel-badge.svg" alt="675 skills and agents — one command, free and open source" width="380">
+</p>
+
+<p align="center"><strong>Works in your language</strong> — every skill and agent works in any language your AI agent speaks, including:</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/English-2563eb?style=flat" alt="English">
+  <img src="https://img.shields.io/badge/%E0%A6%AC%E0%A6%BE%E0%A6%82%E0%A6%B2%E0%A6%BE_Bengali-059669?style=flat" alt="বাংলা Bengali">
+  <img src="https://img.shields.io/badge/%E0%A4%B9%E0%A4%BF%E0%A4%A8%E0%A5%8D%E0%A4%A6%E0%A5%80_Hindi-ea580c?style=flat" alt="हिन्दी Hindi">
+  <img src="https://img.shields.io/badge/%D8%A7%D8%B1%D8%AF%D9%88_Urdu-16a34a?style=flat" alt="اردو Urdu">
+  <img src="https://img.shields.io/badge/Espa%C3%B1ol-dc2626?style=flat" alt="Español">
+  <img src="https://img.shields.io/badge/Fran%C3%A7ais-1d4ed8?style=flat" alt="Français">
+  <img src="https://img.shields.io/badge/Deutsch-334155?style=flat" alt="Deutsch">
+  <img src="https://img.shields.io/badge/Portugu%C3%AAs-15803d?style=flat" alt="Português">
+  <img src="https://img.shields.io/badge/%E6%97%A5%E6%9C%AC%E8%AA%9E-be123c?style=flat" alt="日本語">
+  <img src="https://img.shields.io/badge/%ED%95%9C%EA%B5%AD%EC%96%B4-7c3aed?style=flat" alt="한국어">
+  <img src="https://img.shields.io/badge/%E4%B8%AD%E6%96%87-b91c1c?style=flat" alt="中文">
+  <img src="https://img.shields.io/badge/%D8%A7%D9%84%D8%B9%D8%B1%D8%A8%D9%8A%D8%A9-0f766e?style=flat" alt="العربية">
+  <img src="https://img.shields.io/badge/%D0%A0%D1%83%D1%81%D1%81%D0%BA%D0%B8%D0%B9-475569?style=flat" alt="Русский">
 </p>
 
 <p align="center"><strong>Built for every stack</strong></p>
