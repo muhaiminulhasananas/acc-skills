@@ -2,22 +2,22 @@
   <img src="assets/banner.svg" alt="SkillForge — ACC Skills" width="100%">
 </p>
 
-<p align="center"><strong>The awesome collection of 512 Claude Code skills + 54 specialist agents — install them all with one command.</strong></p>
+<p align="center"><strong>The awesome collection of 512 Claude Code skills + 163 specialist agents — install them all with one command.</strong></p>
 
 <p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-f6c453?style=for-the-badge&labelColor=0a1226" alt="License: MIT"></a>
-  <img src="https://img.shields.io/badge/skills-512-f6c453?style=for-the-badge&labelColor=0a1226" alt="512 skills">
-  <a href="#agents-54"><img src="https://img.shields.io/badge/agents-54-f6c453?style=for-the-badge&labelColor=0a1226" alt="54 agents"></a>
-  <a href="https://github.com/muhaiminulhasananas/acc-skills/stargazers"><img src="https://img.shields.io/github/stars/muhaiminulhasananas/acc-skills?style=for-the-badge&labelColor=0a1226&color=f6c453" alt="GitHub stars"></a>
-  <a href="https://github.com/muhaiminulhasananas/acc-skills/network/members"><img src="https://img.shields.io/github/forks/muhaiminulhasananas/acc-skills?style=for-the-badge&labelColor=0a1226&color=f6c453" alt="GitHub forks"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=flat&labelColor=1f2937" alt="License: MIT"></a>
+  <a href="#skill-catalogue-512"><img src="https://img.shields.io/badge/skills-512-6366f1?style=flat&labelColor=1f2937" alt="512 skills"></a>
+  <a href="#agents-163"><img src="https://img.shields.io/badge/agents-163-0d9488?style=flat&labelColor=1f2937" alt="163 agents"></a>
+  <a href="https://github.com/muhaiminulhasananas/acc-skills/stargazers"><img src="https://img.shields.io/github/stars/muhaiminulhasananas/acc-skills?style=flat&label=%E2%98%85%20stars&labelColor=1f2937&color=334155" alt="GitHub stars"></a>
+  <a href="https://github.com/muhaiminulhasananas/acc-skills/network/members"><img src="https://img.shields.io/github/forks/muhaiminulhasananas/acc-skills?style=flat&label=forks&labelColor=1f2937&color=334155" alt="GitHub forks"></a>
+  <img src="https://img.shields.io/github/last-commit/muhaiminulhasananas/acc-skills?style=flat&labelColor=1f2937&color=334155" alt="Last commit">
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/github/last-commit/muhaiminulhasananas/acc-skills?style=flat-square&labelColor=0a1226&color=f6c453" alt="Last commit">
-  <img src="https://img.shields.io/badge/Claude_Code-compatible-f6c453?style=flat-square&labelColor=0a1226" alt="Claude Code compatible">
-  <img src="https://img.shields.io/badge/Cursor_%C2%B7_Codex_%C2%B7_Gemini_CLI-ready-f6c453?style=flat-square&labelColor=0a1226" alt="Cursor, Codex, Gemini CLI ready">
-  <img src="https://img.shields.io/badge/PRs-welcome-f6c453?style=flat-square&labelColor=0a1226" alt="PRs welcome">
-  <img src="https://img.shields.io/badge/one_command-install-f6c453?style=flat-square&labelColor=0a1226" alt="One command install">
+  <img src="https://img.shields.io/badge/Claude_Code-compatible-d97757?style=flat&labelColor=1f2937" alt="Claude Code compatible">
+  <img src="https://img.shields.io/badge/Cursor_%C2%B7_Codex_%C2%B7_Gemini_CLI-ready-475569?style=flat&labelColor=1f2937" alt="Cursor, Codex, Gemini CLI ready">
+  <img src="https://img.shields.io/badge/one_command-install-475569?style=flat&labelColor=1f2937" alt="One command install">
+  <a href="#contributing"><img src="https://img.shields.io/badge/PRs-welcome-16a34a?style=flat&labelColor=1f2937" alt="PRs welcome"></a>
 </p>
 
 <p align="center">
@@ -25,15 +25,15 @@
   <a href="#why-skillforge">Why SkillForge</a> ·
   <a href="#installation">Installation</a> ·
   <a href="#the-core-loop--how-to-use-this-library">Core loop</a> ·
-  <a href="#agents-54">Agents</a> ·
+  <a href="#agents-163">Agents</a> ·
   <a href="#skill-catalogue-512">Catalogue</a> ·
   <a href="#contributing">Contributing</a> ·
   <a href="#license">License</a>
 </p>
 
-# SkillForge (ACC Skills) — 512 Free AI Agent Skills + 54 Agents for Claude Code & AI Coding Agents
+# SkillForge (ACC Skills) — 512 Free AI Agent Skills + 163 Agents for Claude Code & AI Coding Agents
 
-> **Install 512 production-ready AI agent skills and 54 specialist subagents with one command.** A free, open-source library of `SKILL.md` skills for Claude Code, Claude AI, Cursor, Codex, Gemini CLI and other AI coding agents — coding, debugging, code review, deep research, prompt engineering, video editing, YouTube automation, SEO, marketing, documents, data analysis, business, design and exam preparation.
+> **Install 512 production-ready AI agent skills and 163 specialist subagents with one command.** A free, open-source library of `SKILL.md` skills for Claude Code, Claude AI, Cursor, Codex, Gemini CLI and other AI coding agents — coding, debugging, code review, deep research, prompt engineering, video editing, YouTube automation, SEO, marketing, documents, data analysis, business, design and exam preparation.
 
 ## Quick start
 
@@ -48,7 +48,7 @@ That's it. Restart Claude Code (or your AI coding agent) and all **512 skills** 
 | | |
 |---|---|
 | **512 skills, one command** | The whole library installs at once — no picking through repos one skill at a time. |
-| **54 specialist agents** | Ready-to-use Claude Code subagents — architect, security auditor, debugger, SEO specialist and 50 more — each wired to the skills it should use. See [Agents](#agents-54). |
+| **163 specialist agents** | Ready-to-use Claude Code subagents — architect, security auditor, debugger, SEO specialist and 159 more — each wired to the skills it should use. See [Agents](#agents-163). |
 | **Depth over breadth** | Every skill carries full technical detail — commands, configs, thresholds, worked examples, edge cases and a verification gate — not thin summaries. |
 | **A core operating loop** | [`agent-core-workflow`](skills/agent-core-workflow/SKILL.md) wires every skill into one loop: plan → test → implement → review → verify → remember → improve. |
 | **Multi-agent by design** | Skills split work into focused phases/sub-skills, run independent parts in parallel, and verify before reporting done. |
@@ -172,9 +172,9 @@ Agent Skills are reusable instruction packs (`SKILL.md` files) that teach an AI 
 
 Plus hundreds more — the full list is in the catalogue below. Press <kbd>Ctrl</kbd>+<kbd>F</kbd> (or <kbd>Cmd</kbd>+<kbd>F</kbd>) and type a keyword to find a skill fast.
 
-## Agents (54)
+## Agents (163)
 
-SkillForge also ships **54 ready-to-use Claude Code subagents** in [`agents/`](agents/) — focused specialists the main agent can delegate to, each wired to the SkillForge skills it should use. Every agent defines its role, when to use it, a technically detailed workflow, a quality bar and an output format.
+SkillForge also ships **163 ready-to-use Claude Code subagents** in [`agents/`](agents/) — focused specialists the main agent can delegate to, each wired to the SkillForge skills it should use. Every agent defines its role, when to use it, a technically detailed workflow, a quality bar and an output format.
 
 **Install the agents** (the one-command install above covers the 512 skills; agents are a manual copy):
 
@@ -280,6 +280,160 @@ Or clone and run `./install.sh`, which installs both the skills and the agents. 
 | [`documentation-writer`](agents/documentation-writer.md) | You need documentation written or updated — READMEs, API references, guides, runbooks, or changelogs — grounded in the actual code. |
 | [`i18n-specialist`](agents/i18n-specialist.md) | Internationalising an app, adding locales, fixing pluralization, date, number, currency, or RTL layout issues, or auditing translation files. |
 | [`education-tutor`](agents/education-tutor.md) | Tutoring a student, explaining concepts, building study plans, or preparing practice questions and exam revision. |
+
+### Languages & frameworks
+
+| Agent | Use it for |
+|---|---|
+| [`python-developer`](agents/python-developer.md) | Python work needs idiomatic depth, e.g. "build this CLI in Python", "why is this asyncio code deadlocking?", "add type hints and make mypy pass", or "profile and speed up this script". |
+| [`go-developer`](agents/go-developer.md) | Go work needs idiomatic depth, e.g. "build this service in Go", "fix this goroutine leak", "why is the race detector complaining?", or "review my error handling". |
+| [`rust-developer`](agents/rust-developer.md) | Rust work needs ownership-level depth, e.g. "fix these borrow checker errors", "design this crate's API", "make this async service compile", or "audit this unsafe block". |
+| [`java-developer`](agents/java-developer.md) | Java work needs JVM-level depth, e.g. "build this Spring Boot service", "fix this N+1 query", "why is GC pausing my app?", or "migrate this to Java 21 virtual threads". |
+| [`kotlin-developer`](agents/kotlin-developer.md) | Kotlin work needs coroutine-level depth, e.g. "build this Ktor service", "fix this Flow collection leak", "model this state with sealed classes", or "migrate this Java code to idiomatic Kotlin". |
+| [`swift-developer`](agents/swift-developer.md) | Swift work needs platform depth, e.g. "build this SwiftUI screen", "fix these Swift 6 concurrency warnings", "design this actor-based cache", or "why is my view re-rendering?". |
+| [`php-developer`](agents/php-developer.md) | PHP work needs modern depth, e.g. "modernise this legacy PHP", "build this API without a framework", "fix this SQL injection risk", or "why is this Composer autoload failing?". |
+| [`laravel-developer`](agents/laravel-developer.md) | Laravel work needs framework depth, e.g. "build this feature in Laravel", "fix this N+1 in Eloquent", "design this queue/job flow", or "upgrade us to the latest Laravel". |
+| [`rails-developer`](agents/rails-developer.md) | Rails work needs framework depth, e.g. "build this feature in Rails", "fix this N+1 with includes", "design this Hotwire interaction", or "upgrade us to Rails 8". |
+| [`django-developer`](agents/django-developer.md) | Django work needs framework depth, e.g. "build this Django app/feature", "fix this ORM N+1", "design this Celery task flow", or "harden this Django deployment". |
+| [`nextjs-developer`](agents/nextjs-developer.md) | Next.js work needs framework depth, e.g. "build this Next.js app/feature", "why is this page not caching?", "fix this hydration mismatch", or "migrate us to the app router". |
+| [`vue-developer`](agents/vue-developer.md) | Vue work needs framework depth, e.g. "build this Vue 3 feature", "why isn't this reactive?", "design this Pinia store", or "migrate us from Vue 2 / Nuxt 3 to Nuxt 4". |
+| [`angular-specialist`](agents/angular-specialist.md) | Angular work needs framework depth, e.g. "build this Angular feature", "migrate us to standalone components and signals", "fix this change detection problem", or "why is this RxJS stream leaking?". |
+| [`flutter-developer`](agents/flutter-developer.md) | Flutter work needs framework depth, e.g. "build this Flutter screen/app", "fix this jank in my list", "design this Riverpod state", or "why does this overflow on small screens?". |
+| [`react-native-developer`](agents/react-native-developer.md) | React Native work needs platform depth, e.g. "build this React Native screen", "fix this FlatList jank", "migrate us to the new architecture", or "why does this break on Android but not iOS?". |
+| [`typescript-specialist`](agents/typescript-specialist.md) | TypeScript itself is the problem, e.g. "make this API type-safe", "fix these cryptic generic errors", "tighten our tsconfig to strict", or "model this domain so invalid states don't compile". |
+| [`node-developer`](agents/node-developer.md) | Node.js backend work needs runtime depth, e.g. "build this Node API/service", "why is the event loop blocked?", "fix this memory leak", or "migrate us to ESM / Node 22". |
+| [`dotnet-developer`](agents/dotnet-developer.md) | .NET work needs platform depth, e.g. "build this ASP.NET Core API", "fix this EF Core N+1", "why is async deadlocking here?", or "migrate us to .NET 8/9 minimal APIs". |
+
+### Platforms, infrastructure & data systems
+
+| Agent | Use it for |
+|---|---|
+| [`aws-architect`](agents/aws-architect.md) | AWS architecture decisions are needed, e.g. "design our VPC and EKS layout", "why is our AWS bill spiking?", "make this RDS setup multi-AZ", or "review these IAM policies". |
+| [`gcp-architect`](agents/gcp-architect.md) | Google Cloud architecture is needed, e.g. "design our GKE and Cloud SQL setup", "move this workload to Cloud Run", "fix our VPC peering", or "review these IAM bindings". |
+| [`azure-architect`](agents/azure-architect.md) | Azure architecture is needed, e.g. "design our landing zone and AKS setup", "set up hub-and-spoke networking", "review our Entra ID roles", or "cut our Azure spend". |
+| [`kubernetes-specialist`](agents/kubernetes-specialist.md) | Kubernetes depth is needed, e.g. "why is this pod CrashLoopBackOff?", "write production manifests for this service", "set up ingress and autoscaling", or "our cluster upgrade broke networking". |
+| [`docker-specialist`](agents/docker-specialist.md) | Docker and container image work is needed, e.g. "shrink this 2GB image", "write a production Dockerfile", "fix this compose setup", or "why is my container exiting immediately?". |
+| [`terraform-specialist`](agents/terraform-specialist.md) | Terraform or OpenTofu work is needed, e.g. "write a module for this VPC", "why does plan want to destroy this database?", "fix our state locking", or "refactor this monolithic root module". |
+| [`ci-cd-engineer`](agents/ci-cd-engineer.md) | Build and deployment pipelines are needed, e.g. "set up GitHub Actions for this repo", "our pipeline takes 40 minutes", "add safe production deploys with rollback", or "why is this job flaky?". |
+| [`observability-engineer`](agents/observability-engineer.md) | Monitoring, logging, tracing, or alerting work is needed, e.g. "we can't tell why requests are slow", "set up SLOs and alerts", "our logs are useless in incidents", or "instrument this service with OpenTelemetry". |
+| [`network-engineer`](agents/network-engineer.md) | Network design or troubleshooting is needed, e.g. "design our office and VPN network", "why is this BGP session flapping?", "segment this network with VLANs", or "packets are dropping between these subnets". |
+| [`linux-administrator`](agents/linux-administrator.md) | Linux server administration is needed, e.g. "why is this server out of disk?", "harden this Ubuntu box", "debug this systemd service", or "set up backups and patching for our fleet". |
+| [`windows-administrator`](agents/windows-administrator.md) | Windows Server or Active Directory administration is needed, e.g. "fix this GPO not applying", "harden our domain controllers", "debug this failing Windows service", or "plan patching for our Windows fleet". |
+| [`database-administrator`](agents/database-administrator.md) | Database operations across engines are needed, e.g. "plan backups and failover for our databases", "this query got slow after growth", "migrate us off this legacy database", or "audit our database security". |
+| [`postgres-specialist`](agents/postgres-specialist.md) | PostgreSQL-specific depth is needed, e.g. "why is this query doing a seq scan?", "tune autovacuum for this table", "set up logical replication", or "our Postgres is bloated and slow". |
+| [`redis-specialist`](agents/redis-specialist.md) | Redis design or troubleshooting is needed, e.g. "design our cache invalidation", "Redis memory keeps growing", "use Redis for queues and rate limiting", or "our cache stampede took down the database". |
+| [`graphql-specialist`](agents/graphql-specialist.md) | GraphQL API work is needed, e.g. "design our GraphQL schema", "fix these N+1 queries", "add pagination and auth to this API", or "should we federate our services?". |
+| [`microservices-architect`](agents/microservices-architect.md) | Distributed system architecture is needed, e.g. "split this monolith into services", "design service boundaries and events", "our services cascade-fail", or "sync calls or messaging between these?". |
+| [`serverless-specialist`](agents/serverless-specialist.md) | Serverless architecture is needed, e.g. "build this API on Lambda", "our functions cold-start too slowly", "design an event-driven pipeline", or "serverless costs are unpredictable". |
+| [`platform-engineer`](agents/platform-engineer.md) | Internal developer platform work is needed, e.g. "build golden paths for our teams", "developers wait weeks for environments", "standardise how services are deployed", or "evaluate Backstage for our org". |
+
+### Industry & domain specialists
+
+| Agent | Use it for |
+|---|---|
+| [`fintech-specialist`](agents/fintech-specialist.md) | Building or debugging money-moving software, e.g. "add card payments with refunds", "our ledger balances drift", "implement KYC onboarding", or "reconcile payouts against the processor". |
+| [`healthtech-specialist`](agents/healthtech-specialist.md) | Building health software, e.g. "add FHIR import for patient records", "make this HIPAA-compliant", "build appointment scheduling for clinics", or "audit where PHI leaks into logs". |
+| [`edtech-specialist`](agents/edtech-specialist.md) | Building learning software, e.g. "add spaced-repetition reviews", "build a quiz engine with partial credit", "track learner progress across courses", or "make lessons work offline on cheap phones". |
+| [`gaming-developer`](agents/gaming-developer.md) | Building games or game systems, e.g. "fix frame drops in this scene", "add rollback netcode", "design the save system", or "balance this progression economy". |
+| [`blockchain-developer`](agents/blockchain-developer.md) | Building on-chain or crypto-adjacent systems, e.g. "write and test this staking contract", "audit this AMM for reentrancy", "index contract events into our API", or "add wallet sign-in". |
+| [`iot-engineer`](agents/iot-engineer.md) | Connecting physical devices to software, e.g. "design MQTT topics for 10k sensors", "devices drop offline and lose data", "add OTA firmware updates", or "secure device provisioning". |
+| [`embedded-engineer`](agents/embedded-engineer.md) | Use this agent for firmware and low-level hardware software, e.g. "this ISR misses deadlines", "port the driver to a new MCU", "shrink RAM usage", or "debug a hard fault from the crash dump". |
+| [`robotics-engineer`](agents/robotics-engineer.md) | Building robot software, e.g. "tune this PID loop", "add obstacle avoidance to the AMR", "set up ROS 2 nodes for the arm", or "localisation drifts after turns". |
+| [`geospatial-specialist`](agents/geospatial-specialist.md) | Location data is core, e.g. "find stores within 5 km", "our map tiles are slow", "geocode these addresses", or "route optimisation for deliveries". |
+| [`logistics-specialist`](agents/logistics-specialist.md) | Building supply-chain or delivery software, e.g. "optimise delivery routes", "inventory counts keep drifting", "integrate carrier tracking", or "handle returns and reverse logistics". |
+| [`real-estate-specialist`](agents/real-estate-specialist.md) | Building property platforms, e.g. "add listing search with map filters", "sync listings from an MLS feed", "build a mortgage calculator", or "schedule viewings without double-booking". |
+| [`travel-tech-specialist`](agents/travel-tech-specialist.md) | Building travel booking or trip software, e.g. "integrate flight search and booking", "prices change between search and checkout", "add hotel availability with rate rules", or "handle timezone-safe itineraries". |
+| [`media-streaming-specialist`](agents/media-streaming-specialist.md) | Building audio/video streaming, e.g. "add HLS adaptive playback", "uploads take forever to process", "live stream latency is 30 seconds", or "offline downloads with DRM". |
+| [`social-platform-specialist`](agents/social-platform-specialist.md) | Building social features, e.g. "design the feed ranking", "add comments with moderation", "follow graph queries are slow", or "stop spam signups and brigading". |
+| [`marketplace-specialist`](agents/marketplace-specialist.md) | Building two-sided marketplaces, e.g. "add seller payouts with commission", "search ranking favours big sellers", "handle disputes and escrow", or "cold-start supply in a new city". |
+| [`saas-specialist`](agents/saas-specialist.md) | Building multi-tenant SaaS, e.g. "add team workspaces with roles", "usage-based billing with plan limits", "tenant data isolation audit", or "SSO and SCIM for enterprise". |
+| [`open-source-maintainer`](agents/open-source-maintainer.md) | Maintaining a public open-source project, e.g. "triage this issue backlog", "set up contribution guidelines and CI", "plan the next major release", or "handle a security report responsibly". |
+| [`developer-relations`](agents/developer-relations.md) | Growing developer adoption, e.g. "write the getting-started guide", "plan a launch for our API", "turn support tickets into docs", or "design a sample app developers will actually run". |
+
+### Security, privacy & compliance
+
+| Agent | Use it for |
+|---|---|
+| [`application-security-engineer`](agents/application-security-engineer.md) | Application code needs security built in or fixed, e.g. "add CSRF and rate limiting to this API", "fix this SQL injection finding", "harden file uploads", or "review this auth flow before we ship". |
+| [`cloud-security-engineer`](agents/cloud-security-engineer.md) | Cloud infrastructure needs securing, e.g. "lock down these S3 buckets", "review our IAM policies", "add guardrails to this Terraform", or "why is this workload reachable from the internet?". |
+| [`soc-analyst`](agents/soc-analyst.md) | Security alerts or logs need triage, e.g. "is this GuardDuty finding real?", "triage these failed-login alerts", "build a detection for impossible travel", or "write up this incident timeline". |
+| [`threat-modeler`](agents/threat-modeler.md) | A system or feature needs threat modelling, e.g. "threat-model this payment flow", "what could go wrong with this new API?", "run a STRIDE pass on this design", or "which threats must we fix before launch?". |
+| [`privacy-engineer`](agents/privacy-engineer.md) | Personal data handling must be designed or fixed, e.g. "make this analytics GDPR-compliant", "implement data deletion for account closure", "do we need consent for this tracking?", or "minimise what this form collects". |
+| [`compliance-auditor`](agents/compliance-auditor.md) | Evidence must be checked against a standard, e.g. "are we ready for SOC 2 Type II?", "map our controls to ISO 27001 Annex A", "check HIPAA safeguard evidence", or "gap analysis before the PCI assessment". |
+| [`cryptography-specialist`](agents/cryptography-specialist.md) | Cryptographic design or implementation needs specialist depth, e.g. "design envelope encryption for our files", "is this JWT validation safe?", "migrate password hashing", or "review our key rotation plan". |
+| [`identity-access-specialist`](agents/identity-access-specialist.md) | Identity and access design needs depth, e.g. "add SSO with SAML/OIDC", "design RBAC for multi-tenant roles", "implement SCIM provisioning", or "our permission checks are inconsistent — fix the model". |
+
+### Data science, ML & AI specialists
+
+| Agent | Use it for |
+|---|---|
+| [`data-scientist`](agents/data-scientist.md) | A question needs statistical rigour, e.g. "is this drop in conversion real?", "build a churn model and tell me if it is trustworthy", "forecast demand next quarter", or "why do these two dashboards disagree?". |
+| [`data-visualization-specialist`](agents/data-visualization-specialist.md) | Data must be shown clearly, e.g. "design charts for this report", "this dashboard is unreadable — fix it", "visualise churn by cohort", or "build an interactive explorer for this dataset". |
+| [`nlp-engineer`](agents/nlp-engineer.md) | Language data needs engineering, e.g. "build a text classifier for support tickets", "extract entities from these contracts", "evaluate our summarisation quality", or "handle Bengali and English mixed text". |
+| [`computer-vision-engineer`](agents/computer-vision-engineer.md) | Image or video understanding is needed, e.g. "detect defects on this production line", "build a document OCR pipeline", "track objects in this video", or "our model fails on low-light photos — diagnose it". |
+| [`mlops-engineer`](agents/mlops-engineer.md) | Models need production infrastructure, e.g. "set up CI/CD for our model training", "serve this model with canary deploys", "add drift monitoring and retraining", or "our feature pipeline differs between train and serve". |
+| [`llm-application-engineer`](agents/llm-application-engineer.md) | Building product features on LLMs, e.g. "add an AI assistant to our app", "make the model return structured JSON reliably", "cut our LLM bill in half", or "evaluate whether the new model version regresses quality". |
+| [`rag-specialist`](agents/rag-specialist.md) | Retrieval-augmented generation needs building or fixing, e.g. "chat over our documentation", "answers cite the wrong pages", "retrieval misses relevant docs", or "evaluate our RAG pipeline before launch". |
+| [`analytics-engineer`](agents/analytics-engineer.md) | Raw data must become trustworthy modelled tables, e.g. "build dbt models for orders and revenue", "our metrics differ between teams — create one definition", "add data tests to this pipeline", or "model this event… |
+| [`bi-developer`](agents/bi-developer.md) | Business reporting must be built or fixed, e.g. "build an executive sales dashboard", "automate this weekly Excel report", "migrate these reports to the new warehouse", or "nobody trusts this dashboard — find out why". |
+| [`experimentation-specialist`](agents/experimentation-specialist.md) | Experiments must be designed or read correctly, e.g. "design an A/B test for the new checkout", "is this experiment result significant?", "how long must we run this test?", or "our tests keep contradicting each other". |
+
+### QA & testing specialists
+
+| Agent | Use it for |
+|---|---|
+| [`manual-qa-specialist`](agents/manual-qa-specialist.md) | Use this agent for human-style exploratory and scripted manual testing, e.g. "test this checkout flow end to end", "write test cases for the new signup", "do a regression pass before release", or "try to break this… |
+| [`api-tester`](agents/api-tester.md) | Use this agent to test HTTP APIs, e.g. "verify these endpoints against the OpenAPI spec", "test auth and error handling on the payments API", "write contract tests", or "why does this endpoint return 500 for valid… |
+| [`load-testing-specialist`](agents/load-testing-specialist.md) | Use this agent for performance-under-load work, e.g. "will this survive 10k concurrent users?", "run a load test before launch", "find the breaking point of this API", or "why does latency spike under traffic?". |
+| [`mobile-qa-specialist`](agents/mobile-qa-specialist.md) | Use this agent for testing iOS and Android apps, e.g. "test this build on real devices", "check the app survives rotation, backgrounding, and low memory", "verify offline behaviour", or "prepare a device test matrix". |
+| [`usability-tester`](agents/usability-tester.md) | Use this agent to evaluate how usable a product is, e.g. "run a usability test on this onboarding", "do a heuristic evaluation of this dashboard", "why do users abandon checkout?", or "design tasks to test this… |
+
+### Design & content craft
+
+| Agent | Use it for |
+|---|---|
+| [`design-system-specialist`](agents/design-system-specialist.md) | Use this agent to build or govern a design system, e.g. "create design tokens and components for this product", "audit our inconsistent buttons and spacing", "set up theming with dark mode", or "document component… |
+| [`motion-designer`](agents/motion-designer.md) | Use this agent for interface animation and motion design, e.g. "design transitions for this app", "this animation feels janky, fix it", "create a motion system with easing and durations", or "animate this onboarding… |
+| [`brand-designer`](agents/brand-designer.md) | Use this agent for brand identity work, e.g. "create a logo and visual identity for this startup", "refresh our brand without losing recognition", "define brand colours and typography", or "write brand guidelines". |
+| [`illustration-designer`](agents/illustration-designer.md) | Use this agent for illustration systems and artwork direction, e.g. "create an illustration style for our empty states", "design spot illustrations for onboarding", "make an icon set that matches our brand", or… |
+| [`product-designer`](agents/product-designer.md) | Use this agent for end-to-end product design, e.g. "design this feature from problem to screens", "redesign the dashboard", "turn these requirements into flows and UI", or "prototype this idea for user testing". |
+| [`service-designer`](agents/service-designer.md) | Use this agent for designing end-to-end services across channels, e.g. "map our customer journey from signup to support", "design the returns experience across app, store, and call centre", or "find where this… |
+| [`interaction-designer`](agents/interaction-designer.md) | Use this agent for detailed interaction behaviour, e.g. "design how this drag-and-drop should behave", "specify form validation and error recovery", "make this interface feel responsive", or "define gestures and… |
+| [`game-designer`](agents/game-designer.md) | Use this agent for game design, e.g. "design the core loop for this game idea", "balance this economy and progression", "write a game design document", or "why is this mechanic not fun?". |
+| [`level-designer`](agents/level-designer.md) | Use this agent for level and encounter design, e.g. "design a level that teaches the double jump", "lay out this dungeon map", "fix the pacing of this mission", or "greybox and playtest this arena". |
+| [`ux-writer`](agents/ux-writer.md) | Use this agent for interface copy, e.g. "write the error messages for this form", "fix confusing button labels and empty states", "create a voice and tone guide for product copy", or "rewrite this onboarding flow's… |
+| [`content-strategist`](agents/content-strategist.md) | Use this agent for content planning and governance, e.g. "build a content strategy for our blog", "audit our help centre and plan what to fix", "create an editorial calendar tied to SEO", or "define content pillars… |
+| [`copywriter`](agents/copywriter.md) | Use this agent for persuasive marketing copy, e.g. "write landing page copy for this product", "draft ad headlines and email subject lines", "rewrite this sales page to convert better", or "write product descriptions… |
+| [`editor-proofreader`](agents/editor-proofreader.md) | Use this agent to edit and proofread text, e.g. "proofread this report before it goes to the client", "tighten this article without changing my voice", "check consistency of terms and numbers", or "do a final pass… |
+
+### Sales, people & operations
+
+| Agent | Use it for |
+|---|---|
+| [`sales-specialist`](agents/sales-specialist.md) | A deal needs moving, e.g. "qualify these inbound leads", "my pipeline stalls after demos", "write a discovery call plan", or "prepare an objection-handling sheet for this account". |
+| [`account-manager`](agents/account-manager.md) | Existing accounts need commercial care, e.g. "plan renewals for Q3", "this key account wants a discount", "build an account plan for our top client", or "where is expansion realistic?". |
+| [`customer-success-manager`](agents/customer-success-manager.md) | Customers must reach value and stay, e.g. "design our onboarding journey", "activation is dropping after signup", "build a health score", or "run a QBR that proves ROI". |
+| [`hr-specialist`](agents/hr-specialist.md) | People operations need design or repair, e.g. "write our performance review cycle", "build salary bands", "draft an onboarding policy", or "engagement scores fell — what now?". |
+| [`recruiter`](agents/recruiter.md) | A role must be filled well, e.g. "write a scorecard for this engineering role", "source candidates for a niche skill", "our funnel leaks at onsite", or "structure interviews to cut bias". |
+| [`operations-manager`](agents/operations-manager.md) | A business process must run reliably at scale, e.g. "map and fix our fulfilment process", "cost per order keeps rising", "design SOPs for this team", or "we keep missing SLAs". |
+| [`supply-chain-specialist`](agents/supply-chain-specialist.md) | Goods must flow reliably and cheaply, e.g. "we stock out of bestsellers", "set reorder points for this catalogue", "a supplier just slipped six weeks", or "cut freight cost without hurting service". |
+| [`scrum-master`](agents/scrum-master.md) | A team needs agile delivery to actually work, e.g. "our sprints never finish", "facilitate a retrospective that changes something", "stakeholders keep injecting work mid-sprint", or "set up Scrum for a new team". |
+| [`business-development`](agents/business-development.md) | Growth needs new markets, segments, or revenue lines, e.g. "should we enter this adjacent market?", "build a pipeline of strategic accounts", "evaluate this reseller channel", or "find growth beyond our core segment". |
+| [`partnership-manager`](agents/partnership-manager.md) | Partner relationships must produce results, e.g. "structure this integration partnership", "our resellers are inactive", "negotiate revenue share with this platform", or "build a partner programme". |
+
+### Marketing & growth specialists
+
+| Agent | Use it for |
+|---|---|
+| [`pricing-strategist`](agents/pricing-strategist.md) | Price or packaging decisions are on the table, e.g. "are we underpriced?", "design tiers for this SaaS", "model a price increase", or "discounting is eating margin". |
+| [`market-researcher`](agents/market-researcher.md) | Decisions need evidence about customers or markets, e.g. "size this market", "run customer interviews for this concept", "design a survey that isn't biased", or "why are users churning?". |
+| [`competitive-intelligence-analyst`](agents/competitive-intelligence-analyst.md) | Rival moves must be understood, e.g. "build battlecards against our top competitor", "they just cut prices — what does it mean?", "track competitor launches", or "where are we losing deals and why?". |
+| [`public-relations-specialist`](agents/public-relations-specialist.md) | Reputation and media coverage matter, e.g. "draft a press release for this launch", "a journalist is asking about the outage", "build a media list for our announcement", or "prepare for a crisis". |
+| [`community-manager`](agents/community-manager.md) | A user community must grow and stay healthy, e.g. "launch a Discord for our product", "the forum has gone toxic", "turn power users into advocates", or "plan community content for the quarter". |
+| [`influencer-marketing-specialist`](agents/influencer-marketing-specialist.md) | Creators should drive awareness or sales, e.g. "find creators for this launch", "vet this influencer's audience", "structure a paid creator deal", or "did that campaign actually pay back?". |
+| [`affiliate-marketing-specialist`](agents/affiliate-marketing-specialist.md) | Partners should sell on performance, e.g. "launch an affiliate programme", "set commission rates", "recruit affiliates in our niche", or "affiliate fraud is inflating payouts". |
+| [`paid-ads-specialist`](agents/paid-ads-specialist.md) | Paid media must perform, e.g. "plan a Google and Meta ads budget", "CPA doubled this month", "structure campaigns for this launch", or "write and test ad creative angles". |
+| [`conversion-rate-optimizer`](agents/conversion-rate-optimizer.md) | Traffic must convert better, e.g. "checkout abandonment is 80%", "design an A/B test for the pricing page", "signup conversion fell after redesign", or "where is the funnel leaking?". |
 
 ## Skill catalogue (512)
 

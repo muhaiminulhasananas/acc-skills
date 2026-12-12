@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="440" viewBox="0 0 1280 440" role="img" aria-label="SkillForge — ACC Skills, 512 skills and 54 agents, one command">
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="440" viewBox="0 0 1280 440" role="img" aria-label="SkillForge — ACC Skills, 512 skills and 163 agents, one command">
   <title>SkillForge — ACC Skills</title>
-  <desc>512 skills and 54 specialist agents for Claude Code and AI coding agents. Install all with one command. MIT open source.</desc>
+  <desc>512 skills and 163 specialist agents for Claude Code and AI coding agents. Install all with one command. MIT open source.</desc>
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#070d1f"/>
@@ -8,15 +8,15 @@
       <stop offset="1" stop-color="#131c3a"/>
     </linearGradient>
     <linearGradient id="gold" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#f6c453"/>
-      <stop offset="0.5" stop-color="#ffe9a8"/>
-      <stop offset="1" stop-color="#f6c453"/>
+      <stop offset="0" stop-color="#e07856"/>
+      <stop offset="0.5" stop-color="#f5c6b3"/>
+      <stop offset="1" stop-color="#e07856"/>
       <animate attributeName="x1" values="-1;1" dur="4s" repeatCount="indefinite"/>
       <animate attributeName="x2" values="0;2" dur="4s" repeatCount="indefinite"/>
     </linearGradient>
     <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
-      <stop offset="0" stop-color="#f6c453" stop-opacity="0.55"/>
-      <stop offset="1" stop-color="#f6c453" stop-opacity="0"/>
+      <stop offset="0" stop-color="#e07856" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#e07856" stop-opacity="0"/>
     </radialGradient>
     <clipPath id="termclip">
       <rect x="392" y="352" width="496" height="34">
@@ -26,7 +26,7 @@
   </defs>
   <rect width="1280" height="440" fill="url(#bg)"/>
   <rect x="0" y="0" width="1280" height="3" fill="url(#gold)"/>
-  <g fill="#f6c453">
+  <g fill="#e07856">
     <circle cx="150" cy="90" r="3" opacity="0.7"><animate attributeName="cy" values="90;70;90" dur="5s" repeatCount="indefinite"/><animate attributeName="opacity" values="0.7;0.2;0.7" dur="5s" repeatCount="indefinite"/></circle>
     <circle cx="240" cy="300" r="2.5" opacity="0.5"><animate attributeName="cy" values="300;278;300" dur="6s" repeatCount="indefinite"/></circle>
     <circle cx="1090" cy="80" r="3" opacity="0.7"><animate attributeName="cy" values="80;102;80" dur="5.5s" repeatCount="indefinite"/><animate attributeName="opacity" values="0.7;0.25;0.7" dur="5.5s" repeatCount="indefinite"/></circle>
@@ -41,14 +41,14 @@
   <g>
     <animateTransform attributeName="transform" type="translate" values="0 0;0 -9;0 0" dur="3.2s" repeatCount="indefinite"/>
     <polygon points="640,58 692,88 692,148 640,178 588,148 588,88" fill="none" stroke="url(#gold)" stroke-width="5" stroke-linejoin="round"/>
-    <polygon points="640,82 671,100 671,136 640,154 609,136 609,100" fill="#f6c453" opacity="0.16"/>
-    <path d="M640 96 L640 140 M622 108 L640 118 L658 108" fill="none" stroke="#ffe9a8" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+    <polygon points="640,82 671,100 671,136 640,154 609,136 609,100" fill="#e07856" opacity="0.16"/>
+    <path d="M640 96 L640 140 M622 108 L640 118 L658 108" fill="none" stroke="#f5c6b3" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
   <g font-family="Segoe UI, Helvetica, Arial, sans-serif">
-    <rect x="490" y="196" width="300" height="30" rx="15" fill="none" stroke="#f6c453" stroke-opacity="0.65"/>
-    <text x="640" y="216" text-anchor="middle" font-size="14" letter-spacing="3" fill="#f6c453">ACC SKILLS · AWESOME CLAUDE CODE</text>
+    <rect x="490" y="196" width="300" height="30" rx="15" fill="none" stroke="#e07856" stroke-opacity="0.65"/>
+    <text x="640" y="216" text-anchor="middle" font-size="14" letter-spacing="3" fill="#e07856">ACC SKILLS · AWESOME CLAUDE CODE</text>
     <text x="640" y="292" text-anchor="middle" font-size="76" font-weight="800" fill="#ffffff">Skill<tspan fill="url(#gold)">Forge</tspan></text>
-    <text x="640" y="330" text-anchor="middle" font-size="23" fill="#c9d4f2">512 skills + 54 agents · one command · free &amp; open source</text>
+    <text x="640" y="330" text-anchor="middle" font-size="23" fill="#c9d4f2">512 skills + 163 agents · one command · free &amp; open source</text>
   </g>
   <g font-family="Consolas, Menlo, monospace">
     <rect x="380" y="348" width="520" height="42" rx="10" fill="#05080f" stroke="#2a3766"/>
@@ -58,7 +58,7 @@
     <g clip-path="url(#termclip)">
       <text x="452" y="376" font-size="15" fill="#8be9a8">$ npx skills add muhaiminulhasananas/acc-skills</text>
     </g>
-    <rect x="878" y="358" width="9" height="22" fill="#f6c453">
+    <rect x="878" y="358" width="9" height="22" fill="#e07856">
       <animate attributeName="opacity" values="1;0;1" dur="1s" repeatCount="indefinite"/>
     </rect>
   </g>
