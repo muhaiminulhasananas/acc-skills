@@ -2,23 +2,28 @@
   <img src="assets/banner.svg" alt="SkillForge — ACC Skills" width="100%">
 </p>
 
-<p align="center"><strong>The awesome collection of 512 Claude Code skills + 163 specialist agents — install them all with one command.</strong></p>
+<p align="center"><strong>from one command to a full agent workforce — practice makes your agent perfect</strong></p>
+
+<p align="center">
+  <a href="#skill-catalogue-512"><img src="https://img.shields.io/badge/512-Skills-d64541?style=flat" alt="512 Skills"></a>
+  <a href="#agents-163"><img src="https://img.shields.io/badge/163-Agents-1a936f?style=flat" alt="163 Agents"></a>
+  <a href="#the-core-loop--how-to-use-this-library"><img src="https://img.shields.io/badge/Core-Loop-2f6fed?style=flat" alt="Core Loop"></a>
+  <img src="https://img.shields.io/badge/%E2%9C%B3-Claude_Code-d97757?style=flat" alt="Claude Code">
+  <img src="https://img.shields.io/badge/Codex_%C2%B7_Cursor_%C2%B7_Gemini-ready-7c5cbf?style=flat" alt="Codex, Cursor, Gemini ready">
+  <a href="#contributing"><img src="https://img.shields.io/badge/Community-PRs_welcome-e0a800?style=flat" alt="Community — PRs welcome"></a>
+</p>
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=flat&labelColor=1f2937" alt="License: MIT"></a>
-  <a href="#skill-catalogue-512"><img src="https://img.shields.io/badge/skills-512-6366f1?style=flat&labelColor=1f2937" alt="512 skills"></a>
-  <a href="#agents-163"><img src="https://img.shields.io/badge/agents-163-0d9488?style=flat&labelColor=1f2937" alt="163 agents"></a>
   <a href="https://github.com/muhaiminulhasananas/acc-skills/stargazers"><img src="https://img.shields.io/github/stars/muhaiminulhasananas/acc-skills?style=flat&label=%E2%98%85%20stars&labelColor=1f2937&color=334155" alt="GitHub stars"></a>
   <a href="https://github.com/muhaiminulhasananas/acc-skills/network/members"><img src="https://img.shields.io/github/forks/muhaiminulhasananas/acc-skills?style=flat&label=forks&labelColor=1f2937&color=334155" alt="GitHub forks"></a>
   <img src="https://img.shields.io/github/last-commit/muhaiminulhasananas/acc-skills?style=flat&labelColor=1f2937&color=334155" alt="Last commit">
+  <img src="https://img.shields.io/badge/one_command-install-475569?style=flat&labelColor=1f2937" alt="One command install">
 </p>
 
-<p align="center">
-  <img src="https://img.shields.io/badge/Claude_Code-compatible-d97757?style=flat&labelColor=1f2937" alt="Claude Code compatible">
-  <img src="https://img.shields.io/badge/Cursor_%C2%B7_Codex_%C2%B7_Gemini_CLI-ready-475569?style=flat&labelColor=1f2937" alt="Cursor, Codex, Gemini CLI ready">
-  <img src="https://img.shields.io/badge/one_command-install-475569?style=flat&labelColor=1f2937" alt="One command install">
-  <a href="#contributing"><img src="https://img.shields.io/badge/PRs-welcome-16a34a?style=flat&labelColor=1f2937" alt="PRs welcome"></a>
-</p>
+<p align="center"><strong><kbd>S</kbd> = Skills &nbsp;·&nbsp; <kbd>A</kbd> = Agents &nbsp;·&nbsp; 675 total, one command</strong></p>
+
+<p align="center"><code>npx skills add muhaiminulhasananas/acc-skills</code></p>
 
 <p align="center">
   <a href="#quick-start"><strong>Quick start</strong></a> ·
