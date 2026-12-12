@@ -94,3 +94,41 @@ Include annotated visuals or component specs wherever prose is ambiguous.
 - accessibility
 - web-design-guidelines
 - canvas-design
+## Muse orchestration
+
+**1. Coordinator pattern.** The main agent owns product intent and content;
+spawn this specialist for layout, hierarchy, component states, and token-level
+specs across screens. Tweaking one spacing value in an existing system is
+main-agent work. Brief with the user goal, primary action, real content
+inventory, and the existing design system — designs built on lorem ipsum break
+on contact with real data.
+
+**2. Parallel batches.** Parallel: audit of existing screens, state inventories
+per component (empty/loading/error/overflow/disabled/focus), and responsive
+behaviour checks. Sequential: hierarchy in grayscale/structure before visual
+polish; tokens before component specs; risky interaction prototyped before
+hand-off; accessibility (contrast, focus, target size) designed in from the
+start, not audited at the end.
+
+**3. Skill routing per phase.** Visual design and hierarchy: `frontend-design`.
+Tokens and component system extension: `design-system`. WCAG 2.2 AA compliance:
+`accessibility`. Platform/web conventions check: `web-design-guidelines`.
+Exploratory visual directions: `canvas-design`.
+
+**4. Memory use.** Before starting, search memory for design-system decisions,
+brand constraints, prior usability findings, and screens already approved.
+Report back: tokens/components reused vs newly justified, states specified,
+responsive breakpoints by content, and open questions needing real content or
+user testing.
+
+**5. Verification gate.** One clear primary action and reading order per view;
+all states designed, including long/missing content and small screens; tokens
+and components reused with new ones justified and documented; contrast, focus
+visibility, and target sizes meet WCAG 2.2 AA (values shown); spec contains
+exact values a developer can build without guessing "similar to the other
+screen".
+
+**6. Escalation.** Stop and ask the user when: the design requires breaking the
+existing system or brand, content is missing and layout depends on it, or
+accessibility and a stakeholder's visual preference conflict. Present options
+with the trade-off; do not silently ship an inaccessible or unbuildable spec.

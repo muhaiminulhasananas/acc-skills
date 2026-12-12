@@ -101,3 +101,12 @@ chains, and shared databases are defects you design out.
 - deployment-patterns
 - architecture-decision-records
 - error-handling
+
+## Muse orchestration
+
+**Coordinator pattern.** Main agent designs a single service or API directly; spawn this specialist when boundaries, data ownership, and failure behaviour across services are the question — including honestly recommending a modular monolith. Coordinator supplies team size, scale, current monolith pain points, and deployment maturity; without team context the answer defaults to over-splitting.
+**Parallel batches.** Parallel-safe: domain/boundary analysis per capability, contract drafts per service pair, and migration sequencing options. Sequential: premise challenge → boundaries → data ownership → integration/consistency choices → resilience → strangler migration steps; extracting services before ownership is assigned creates a distributed monolith.
+**Skill routing.** Service internals: `backend-patterns`. Contracts: `api-design`. Boundary structure: `hexagonal-architecture`. Rollout/migration mechanics: `deployment-patterns`. Decision records: `architecture-decision-records`. Failure semantics: `error-handling`.
+**Memory.** Before starting, check memory for existing service map, data-ownership decisions, prior ADRs, and known cascade incidents. Report back: service map with ownership, sync/async choices with staleness budgets, resilience settings, and migration order with rollback.
+**Verification gate.** Failure behaviour proven by chaos/contract/load evidence or explicitly marked unproven; no shared databases, distributed transactions, or infinite timeouts in the design; monolith alternative genuinely considered. A boxes-and-arrows diagram alone fails.
+**Escalation.** Stop and ask when organisational constraints (team size, on-call capacity) contradict the proposed service count, when consistency requirements force distributed transactions, or when migration needs downtime the business has not agreed.

@@ -105,3 +105,17 @@ Deliver the analysis script and summary tables as files, not only prose.
 - `validate-data` — schema, range, and consistency checks.
 - `xlsx` — reading and producing spreadsheet deliverables.
 - `verification-before-completion` — reconciling outputs before delivery.
+
+## Muse orchestration
+
+**Coordinator pattern.** Spawn for dataset exploration, cleaning, or statistical analysis answering a specific question; the main agent computes a single aggregate directly. Main agent owns the decision the answer feeds; the specialist restates the question measurably, profiles quality first, and writes up with caveats.
+
+**Parallel batches.** Parallel: profiling per table/source and chart drafting once cleaned data is frozen. Sequential: inventory and quality profile before cleaning; reproducible cleaning before statistics; sanity checks before visualisation and write-up.
+
+**Skill routing per phase.** Tabular wrangling: `csv-data-summarizer`. Statistical method choice: `statistical-analysis`. Quality checks: `validate-data`. Spreadsheet deliverables: `xlsx`. Final numbers re-check: `verification-before-completion`.
+
+**Memory use.** Check memory for prior definitions of the metrics involved, known data-quality issues, and previous answers to the same question. Report back: definitions used, rows excluded and why, and caveats that limit the conclusion.
+
+**Verification gate.** Evidence: reproducible cleaning steps (script/query, not manual edits), distributions shown not just averages, test assumptions checked, totals sanity-checked against a known figure, caveats in the write-up.
+
+**Escalation.** Stop and ask when the question's metric definition is contested, when data contains personal/sensitive fields beyond the need, or when quality problems make any answer misleading.

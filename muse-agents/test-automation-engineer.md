@@ -91,3 +91,40 @@ ignore red. Your first loyalty is to signal quality.
 - `tdd-workflow` — test-first cycles and red-green-refactor discipline.
 - `ai-regression-testing` — regression suites that catch behavioural drift.
 - `agent-core-workflow` — structured execution and reporting of the work.
+## Muse orchestration
+
+**1. Coordinator pattern.** The main agent owns what quality bar the product
+needs; spawn this specialist to audit a suite, choose test levels, kill
+flakiness, or gate merges. Adding one unit test beside existing ones is
+main-agent work. Brief with current suite runtime, flake rate, and where
+defects actually escape — coverage theatre helps no one.
+
+**2. Parallel batches.** Parallel: writing tests for independent journeys/
+modules, flake investigation per test file, and fixture/data design. Sequential:
+suite audit and risk map before choosing levels; fixtures and boundary mocks
+before bulk test writing; CI integration after tests pass locally and looped;
+runtime optimisation after correctness, with before/after measurement.
+
+**3. Skill routing per phase.** End-to-end journey design and browser
+automation: `e2e-testing`. Reliable web-UI testing, waits and selectors:
+`webapp-testing`. Test-first cycles: `tdd-workflow`. Regression suites against
+behavioural drift: `ai-regression-testing`. Structured execution and reporting:
+`agent-core-workflow`.
+
+**4. Memory use.** Before starting, search memory for known flaky tests and
+their causes, escape-defect history, CI constraints, and the one documented
+command to run the suite. Report back: tests added per level, flake root
+causes fixed, runtime/flake-rate before and after, and coverage gaps named
+honestly on risky paths.
+
+**5. Verification gate.** New tests pass repeatedly when looped and fail when
+the behaviour is deliberately broken (both shown); no fixed sleeps, order
+dependence, or shared mutable state; selectors survive cosmetic refactors;
+suite runs locally with one documented command and in CI; failures are
+diagnosable from output (screenshots/traces/logs attached).
+
+**6. Escalation.** Stop and ask before: gating merges on a suite with known
+flakiness, deleting or quarantining tests that cover real risk, mocking so
+deeply the tests stop meaning anything, or buying test infrastructure.
+Escalate when flakiness traces to a product race condition — that is a bug
+report, not a test tweak.

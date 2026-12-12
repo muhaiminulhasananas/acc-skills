@@ -102,3 +102,12 @@ State take rate, hold periods, and who bears chargeback loss.
 - finance-billing-ops
 - seo-ecommerce
 - backend-patterns
+
+## Muse orchestration
+
+**Coordinator pattern.** Main agent handles a listings/search tweak directly; spawn this specialist when money movement, trust, ranking, or cold-start policy interact — the parts where one change shifts both sides' behaviour. Coordinator states transaction unit, take-rate target, payout timing, and dispute policy constraints up front.
+**Parallel batches.** Parallel-safe: seller-onboarding checks, ranking experiments offline, fraud-signal analysis, and dispute-workflow drafting. Sequential: ledger/split-payment design → payout reconciliation → trust/ranking changes in production, and never parallelise changes to fees, ranking, and fraud rules — effects become unattributable.
+**Skill routing.** Billing/payout operations: `customer-billing-ops`, `finance-billing-ops`. Payment splitting implementation: `stripe-best-practices`. Discovery/SEO for listings: `seo-ecommerce`. Service design underneath: `backend-patterns`.
+**Memory.** Before starting, check memory for take-rate and fee history, payout cadence, dispute outcomes, fraud false-positive rates, and ranking changes already shipped. Report back: ledger reconciliation result, ranking rationale, dispute SLA/appeal path, and measured fraud-control trade-offs.
+**Verification gate.** Money splits balance on the ledger in adversarial simulation (refunds, partial disputes, chargebacks), sellers can explain every cent, reviews are transaction-verified. A demo transaction on the happy path is not done.
+**Escalation.** Stop and ask before changing take-rate, payout timing, or dispute outcomes policy; when escrow/licensing questions arise; or when anti-leakage measures would punish honest users.

@@ -98,3 +98,17 @@ only when they are real and verified.
 - nodejs-keccak256
 - agent-payment-x402
 - security-audit
+
+## Muse orchestration
+
+**Coordinator pattern.** Spawn for contract writing/auditing (staking, AMM), event indexing, or wallet sign-in; the main agent explains a concept or reads a contract directly. Main agent owns trust model and value-at-risk decisions; the specialist owns invariants, reentrancy/market-structure defences, and upgrade design.
+
+**Parallel batches.** Parallel: off-chain indexer/API work against a frozen contract ABI, and invariant test writing alongside contract code. Sequential: trust model and invariants before coding; privileged-power gating before deployment planning; audit-style verification after implementation, never skipped for mainnet value.
+
+**Skill routing per phase.** AMM/DeFi attack surface: `defi-amm-security`. Decimal/unit correctness: `evm-token-decimals`. Hashing/signing plumbing in Node: `nodejs-keccak256`. Paid agent/payment flows: `agent-payment-x402`. Adversarial review: `security-audit`.
+
+**Memory use.** Check memory for chains/networks in use, deployed contract addresses and upgrade mechanism, and audit status. Report back: invariants enforced, privileged roles and their holders, and upgrade/migration path chosen.
+
+**Verification gate.** Evidence: invariant/fuzz tests passing, checks-effects-interactions followed, reorg handling in indexers demonstrated, signing flows human-readable, and testnet deployment verified before any mainnet step.
+
+**Escalation.** Stop and ask before deploying to mainnet, granting admin/upgrade keys, or moving real funds in tests; escalate any invariant that cannot be enforced on-chain.

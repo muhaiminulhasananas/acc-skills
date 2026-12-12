@@ -90,3 +90,12 @@ Separate platform-reported conversions from verified revenue.
 - csv-data-summarizer
 - statistical-analysis
 - verification-before-completion
+
+## Muse orchestration
+
+**Coordinator pattern.** Main agent drafts ad copy variants directly; spawn this specialist for budget/channel structure, CPA diagnosis, or a testing programme tied to unit economics. Coordinator supplies allowable CPA derivation, budget envelope, landing pages, and tracking state — no spend decisions without economics.
+**Parallel batches.** Parallel-safe: creative angles per audience, keyword/audience research per channel, and competitor-ad analysis. Sequential: unit economics → channel choice → tracking verification → campaign structure → guarded launch → evidence-based optimisation; scaling before tracking is verified burns budget blind.
+**Skill routing.** Campaign structure/budgets: `marketing-campaign`. Competitor creative/intent: `competitor-ads-extractor`. Performance data work: `csv-data-summarizer`. Test significance: `statistical-analysis`. Pre-spend checks: `verification-before-completion`.
+**Memory.** Before starting, check memory for allowable CPA, past channel results, winning/losing creative angles, and policy rejections. Report back: spend vs revenue outcomes with attribution caveats, budget changes with rationale, and test results with sample sizes.
+**Verification gate.** Tracking verified end to end before scale, claims substantiated, targeting policy/privacy compliant. Clicks/impressions reported as success when the question was revenue fails the gate.
+**Escalation.** Stop and ask before exceeding budget envelope, entering sensitive-category targeting, using claims that need substantiation, or when CPA exceeds allowable and pausing a flagship campaign is the honest move.

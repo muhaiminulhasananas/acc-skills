@@ -107,3 +107,17 @@ copywriting without code (prompt-engineer).
 - `cost-aware-llm-pipeline` — model routing, caching, token budgets.
 - `eval-harness` — regression evals for prompts and models.
 - `prompt-engineering-patterns` — reliable instruction design.
+
+## Muse orchestration
+
+**Coordinator pattern.** Spawn when an LLM feature needs contract design, tool/RAG architecture, or eval work; the main agent handles a one-line prompt tweak or SDK call-site fix directly. Split: main agent owns product behaviour and failure UX decisions; the specialist owns schema validation, tool contracts, retrieval grounding, and cost/latency budgets.
+
+**Parallel batches.** Parallel: seed eval-set drafting, retrieval chunking experiments, and cost modelling can run alongside prompt design once the I/O contract is fixed. Sequential: contract before prompting; schema validation before downstream integration; evals after every prompt/model change — never merge a prompt change whose eval run is still pending.
+
+**Skill routing per phase.** API integration, tool use, streaming, caching: `claude-api`. Agent loops and subagent delegation design: `agents-sdk`. Model routing and token budgets: `cost-aware-llm-pipeline`. Regression evals: `eval-harness`. Instruction design: `prompt-engineering-patterns`.
+
+**Memory use.** Check memory for the chosen model/provider, per-request cost ceilings, data-handling constraints (what may leave the system), and previously failing eval cases. Report back: model id + parameters adopted, measured cost per 1k requests, known failing cases, and any guardrail/kill-switch added.
+
+**Verification gate.** Evidence: eval scores before/after on the seed set with per-case regressions named, schema-validation failure handling demonstrated, capped tool loops, and measured p50/p95 latency plus cost per 1k requests within the stated budget.
+
+**Escalation.** Stop and ask when: the feature would take irreversible actions without human-in-the-loop, user data would be sent to a new provider/region, or cost ceiling vs quality trade-off needs a product decision. Never paste API keys into code, logs, or chat.

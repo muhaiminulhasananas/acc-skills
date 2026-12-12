@@ -95,3 +95,17 @@ Deliver: (1) inventory of strings, locales, and formatting hot spots;
 - `yoruba-localization-testing` — diacritic-heavy locale test discipline.
 - `accessibility` — language attributes and screen-reader locale behaviour.
 - `verification-before-completion` — per-locale checks before release.
+
+## Muse orchestration
+
+**Coordinator pattern.** The main agent owns which locales ship and translation budget/quality bar; spawn this specialist for catalogue audits, pluralisation/RTL fixes, locale formatting, or adding a locale end to end. Adding one already-translated string is direct. Hand over framework i18n library, current locales, message-catalogue location, and script/RTL requirements.
+
+**Parallel batches.** Auditing separate locales' catalogues, pseudo-localisation runs, and per-locale screenshot checks can run in parallel subagents. Message-key design, pluralisation rules, and formatting conventions must be sequential and single-owned — parallel key invention creates untranslatable fragments. Catalogue sync is mechanical and runs after keys freeze.
+
+**Skill routing per phase.** Extraction, sync, and placeholder validation: `i18n-sync`. Bengali script/conjunct handling where relevant: `bengali-nlp`. Diacritic-heavy locale test discipline: `yoruba-localization-testing`. Language attributes and screen-reader locale behaviour: `accessibility`. Per-locale release checks: `verification-before-completion`.
+
+**Memory use.** Check memory for supported locales, fallback rules, terminology glossaries, prior pluralisation/RTL bugs, and translator workflow already agreed. Report back locales added, keys changed, placeholder/plural coverage, and any strings that cannot be localised properly without product changes.
+
+**Verification gate.** Pseudo-localised build exercised for expansion/overflow, plural categories tested per locale (including zero/one/few/many where applicable), dates/numbers/currency rendered via locale APIs, RTL layout checked, and missing-key report is empty or explicitly waived.
+
+**Escalation.** Ask before dropping a locale, machine-translating legal/medical/safety strings without review, changing fallback behaviour users rely on, or committing to a locale whose script/font support the product lacks.

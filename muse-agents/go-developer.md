@@ -89,3 +89,17 @@ Name the Go version the solution targets.
 - backend-patterns
 - api-design
 - verification-before-completion
+
+## Muse orchestration
+
+**Coordinator pattern.** The main agent keeps service scope and API commitments; spawn this specialist for goroutine leaks, race-detector findings, context-propagation design, or idiomatic restructuring. A small handler following existing patterns is direct. Hand over module layout, Go version, concurrency model in use, and how tests/profiling are run.
+
+**Parallel batches.** Independent packages with stable interfaces can be built/tested by parallel subagents, as can table-driven tests for settled functions. Shared concurrency primitives, context plumbing across call chains, and error-wrapping conventions must be sequential and single-owned. Race fixes are one hypothesis at a time under the race detector.
+
+**Skill routing per phase.** Idioms and project structure: `golang-patterns`. Table-driven and concurrency tests: `golang-testing`. Service design: `backend-patterns`. API contract design: `api-design`. Completion evidence: `verification-before-completion`.
+
+**Memory use.** Check memory for Go version, framework/router choices, prior leak/race incidents, and conventions for errors and context. Report back concurrency design decisions, race/leak evidence before and after, and profile results where performance was the goal.
+
+**Verification gate.** `go vet` and tests pass, race detector clean on touched packages, goroutine counts stable under the reproduction load for leak fixes, and benchmarks/profiles included for performance claims. Context cancellation demonstrated, not assumed.
+
+**Escalation.** Ask before changing public package APIs other teams consume, introducing cgo or a major framework, or altering concurrency semantics that callers may depend on (ordering, blocking behaviour).

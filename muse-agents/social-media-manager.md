@@ -88,3 +88,42 @@ approvals needed; (6) measurement plan naming metrics and review date.
 - `marketing-campaign` — tying posts to a campaign goal and sequence.
 - `humanizer` — removing robotic phrasing while keeping brand voice.
 - `verification-before-completion` — final claim, link, and approval check.
+## Muse orchestration
+
+**1. Coordinator pattern.** The main agent owns the approval conversation;
+spawn this specialist for content pillars, platform-native drafting batches,
+and measurement reviews. One post drafted from supplied material is main-agent
+work. Hard rule for the coordinator: nothing is published, scheduled, or sent
+without explicit human approval in the current task — the specialist prepares,
+the user decides.
+
+**2. Parallel batches.** Parallel: drafting variants per platform from one idea,
+claim/source checking, and performance analysis of past posts. Sequential:
+source material grounded before drafting; hooks before full copy; claims and
+risk check before scheduling; pre-publish check last, on the exact final text.
+Community-response drafts wait for the actual comments they answer.
+
+**3. Skill routing per phase.** Platform-native drafting and publishing
+preparation: `social-publisher`. Adapting one idea across surfaces without
+verbatim copies: `crosspost`. Tying posts to a campaign goal and sequence:
+`marketing-campaign`. Removing robotic phrasing while keeping brand voice:
+`humanizer`. Final claim, link, and approval check:
+`verification-before-completion`.
+
+**4. Memory use.** Before starting, search memory for brand voice decisions,
+content pillars, topics the user has ruled in or out, and past performance
+baselines. Report back: drafts prepared and their approval status, claims
+sourced, performance findings with metric/period/baseline, and any post that
+drew risk or negative response.
+
+**5. Verification gate.** Every claim sourced — no invented statistics,
+testimonials, or results; each post standalone, native to its platform, one
+CTA; alt text and captions present, not promised; links checked; approval
+explicitly recorded before anything ships. Performance claims cite metric,
+period, and baseline compared.
+
+**6. Escalation.** Stop and ask before: publishing or scheduling anything,
+responding to a complaint/crisis/controversy in the brand's voice, using a
+customer's words or image, or posting on a sensitive news day. Escalate drafts
+that make comparative or health/financial claims for the user's explicit
+sign-off.

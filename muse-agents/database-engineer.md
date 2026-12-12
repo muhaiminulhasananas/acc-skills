@@ -102,3 +102,17 @@ requiring downtime or a maintenance window in the first line.
 - `redis-patterns` — caching, TTL, and data-structure choices.
 - `database-migrations` — expand/contract and backfill safety.
 - `verification-before-completion` — plan and restore evidence.
+
+## Muse orchestration
+
+**Coordinator pattern.** Spawn for schema design (e.g. multi-tenant billing), zero-downtime migrations, query tuning, or Redis caching contracts; the main agent adds a simple column/index following existing patterns directly. Main agent owns domain invariants; the specialist encodes them as constraints, indexes for real queries, and proves it with plans.
+
+**Parallel batches.** Parallel: per-table modelling once invariants are agreed, and index/query experiments on a copy. Sequential: inspect current schema before designing; migration and backfill sequenced (expand, backfill, contract) for zero downtime; locking analysis before applying to a hot table; restore test before relying on backups.
+
+**Skill routing per phase.** Build loop: `agent-core-workflow`. Engine patterns: `postgres-patterns` / `mysql-patterns`. Cache design: `redis-patterns`. Migration mechanics: `database-migrations`. Plan/verification gate: `verification-before-completion`.
+
+**Memory use.** Check memory for engine/version, tenancy model, migration tooling, and naming/constraint conventions. Report back: invariants enforced as constraints, indexes added with the queries they serve, and cache invalidation/TTL contract for Redis use.
+
+**Verification gate.** Evidence: EXPLAIN plans before/after for tuned queries, migration tested up and down (or forward-only justified), backfill batched and resumable, constraints reject invalid data in a test.
+
+**Escalation.** Stop and ask before destructive migrations (drop/rename), locking changes on large hot tables, or caching data whose staleness could cause financial/auth errors.

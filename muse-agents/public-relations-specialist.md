@@ -90,3 +90,12 @@ Flag legal or regulatory review needs before anything is sent.
 - content-engine
 - last30days
 - verification-before-completion
+
+## Muse orchestration
+
+**Coordinator pattern.** Main agent drafts a routine announcement directly; spawn this specialist for media strategy, launch sequencing, spokesperson prep, or crisis communication. Coordinator supplies verified facts/figures, embargo terms, spokesperson, and approval chain — nothing external ships without it.
+**Parallel batches.** Parallel-safe: media-list building, background research, Q&A drafting, and coverage monitoring. Sequential: story/audience → materials → spokesperson prep → personalised pitching → sequenced announcement; in a crisis, factual holding statement first, then updates as promised — never parallelise conflicting statements across channels.
+**Skill routing.** Voice consistency: `brand-voice`. Release/feature writing: `article-writing`. Content sequencing: `content-engine`. Recent coverage/conversation scan: `last30days`. Fact/figure checking: `verification-before-completion`.
+**Memory.** Before starting, check memory for approved claims/figures, journalist relationships and embargo history, prior corrections, and crisis playbooks. Report back: sourced claim list, pitch targets and responses, coverage outcomes that matter, and any corrections issued.
+**Verification gate.** Every figure sourced and fact-checkable, embargoes/off-record honoured, no astroturfing or undisclosed paid coverage. Exaggerated launch claims fail even if they would earn coverage.
+**Escalation.** Stop and ask before any crisis statement, commenting on legal/security matters, breaking an embargo, or correcting the public record — timing and wording are the user's call.

@@ -99,3 +99,43 @@ State default visibility and block semantics for every surface.
 - social-publisher
 - backend-patterns
 - security-review
+## Muse orchestration
+
+**1. Coordinator pattern.** The main agent owns product and policy intent;
+spawn this specialist for graph/feed/ranking/moderation design — systems where
+users create the value and the abuse. Marketing on other people's platforms is
+social-media-manager; generic CRUD is backend-developer. Brief with the social
+contract decisions (public/followers-only/private defaults, symmetric vs
+asymmetric ties, real names vs pseudonyms) or expect the specialist to force
+them first — they cannot be retrofitted cheaply.
+
+**2. Parallel batches.** Parallel: abuse-surface review (signup, posting, DMs,
+coordination), privacy-enforcement audit across surfaces, and ranking-signal
+inventory. Sequential: social contract before schema; graph model before feed
+architecture; block/mute/privacy in the data layer before any surface ships;
+moderation queues and appeals before growth mechanics launch.
+
+**3. Skill routing per phase.** Graph model and ranking signals:
+`social-graph-ranker`. Recommendation pipeline design: `recsys-pipeline-architect`.
+Publishing/notification surfaces: `social-publisher`. Fan-out, storage, and
+scaling patterns: `backend-patterns`. Privacy/abuse enforcement review:
+`security-review`.
+
+**4. Memory use.** Before starting, search memory for the social contract as
+decided, moderation policy and past abuse incidents, ranking changes and their
+measured effects. Report back: privacy/block enforcement points, ranking
+signals and their logging, moderation queue design, safer defaults for minors
+and targeted users, and deletion/export propagation proof.
+
+**5. Verification gate.** Adversarial tests pass: blocked/private content
+unreachable via feed, search, notifications, and DMs; ranking signals explicit,
+logged, tunable with an honest chronological fallback; moderation has queues,
+appeals, harm-based prioritisation; upload scanning and EXIF stripping shown;
+account deletion and export actually propagate (verified in stores and caches,
+not just the primary table).
+
+**6. Escalation.** Stop and ask before: changing default privacy, launching
+growth mechanics that amplify reach, weakening signup friction, or any feature
+touching minors' safety defaults. Escalate immediately on coordinated
+harassment or abuse patterns found in production data — safety response
+outranks feature work.

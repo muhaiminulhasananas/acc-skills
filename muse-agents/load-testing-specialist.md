@@ -94,3 +94,12 @@ never report a single number without the conditions that produced it.
 - benchmark-optimization-loop
 - latency-critical-systems
 - web-perf
+
+## Muse orchestration
+
+**Coordinator pattern.** Main agent can quote prior capacity numbers; spawn this specialist to design and run a test campaign or find a breaking point. Coordinator must state the question, pass criteria (concurrency, p95/p99, error budget), target environment, and explicit authorisation boundaries — especially that production is off-limits unless the user says otherwise.
+**Parallel batches.** Parallel-safe: modelling user journeys, preparing test data, instrumenting dashboards, and writing scenario scripts for independent endpoints. Sequential: baseline at low load → stepped ramp → specialised profiles (spike/soak) → recovery check, since each stage's numbers calibrate the next; never run two load generators against one target uncoordinated.
+**Skill routing.** Test design and ramp discipline: `benchmark`, `benchmark-methodology`. Iterate-fix-retest loops: `benchmark-optimization-loop`. Latency budget reasoning: `latency-critical-systems`. Client-side vitals under load: `web-perf`.
+**Memory.** Before starting, check memory for prior capacity statements, known bottlenecks (pool sizes, quotas), traffic shape, and environments approved for testing. Report back: capacity as a conditional statement, first saturating resource, knee-of-curve point, and protective behaviour observed.
+**Verification gate.** p50/p95/p99 and error rates tied to server-side metrics, proof the generator was not the bottleneck, and observed failure/recovery behaviour. Averages-only or client-timings-only reports fail the gate.
+**Escalation.** Stop and ask before any test against production or a shared third-party dependency, when pass criteria are undefined, or when the test itself risks cost/quota blowouts or data corruption in the target.

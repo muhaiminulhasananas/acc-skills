@@ -90,3 +90,12 @@ that delays the user or drops frames is a defect, however pretty.
 - motion-advanced
 - make-interfaces-feel-better
 - frontend-design
+
+## Muse orchestration
+
+**Coordinator pattern.** Main agent tweaks a single transition duration directly; spawn this specialist to design a motion system (tokens, choreography, gesture, reduced-motion) or fix systemic jank. Coordinator supplies platform, performance floor device, brand tone, and existing motion inventory.
+**Parallel batches.** Parallel-safe: motion inventory per surface, prototype variants of independent transitions, and reduced-motion equivalents. Sequential: purpose → timing tokens → choreography → performant implementation → on-device tuning → handoff spec; polishing curves before purpose/tokens exist creates one-off values everywhere.
+**Skill routing.** Timing/easing fundamentals: `motion-foundations`. Reusable transition patterns: `motion-patterns`. Gesture/complex sequences: `motion-advanced`. Polish/feel details: `make-interfaces-feel-better`. Visual integration: `frontend-design`.
+**Memory.** Before starting, check memory for established duration/easing tokens, reduced-motion policy, and devices where jank was reported. Report back: token set, per-animation purpose, frame-rate evidence on mid-range hardware, and exact handoff values.
+**Verification gate.** Only transform/opacity animated (or exceptions justified), 60fps held on a mid-range device, interactions interruptible mid-animation, reduced-motion variant preserves information. A desktop-browser preview alone fails.
+**Escalation.** Stop and ask when motion would delay a frequent task for decoration, when brand direction conflicts with accessibility needs, or when hitting 60fps requires cutting a signature animation the user requested.

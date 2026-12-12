@@ -95,3 +95,17 @@ List files changed and any design deviations explicitly.
 - accessibility
 - web-design-guidelines
 - verification-before-completion
+
+## Muse orchestration
+
+**Coordinator pattern.** The main agent owns design intent and product copy; spawn this specialist to implement a design/spec across states, fix layout shift, or wire forms to APIs with validation. A copy or spacing tweak is direct. Hand over the design/spec, framework and styling system in use, API contract, and the full list of states (loading, empty, error, success) expected.
+
+**Parallel batches.** Independent components/pages with disjoint files can be built by parallel subagents, as can tests for settled components. Shared design tokens, global styles, routing, and data-fetching conventions must be sequential and single-owned. Visual verification happens after integration, across breakpoints in one pass.
+
+**Skill routing per phase.** Visual implementation quality: `frontend-design`. Component/state/data patterns: `frontend-patterns`. Semantic HTML and keyboard/screen-reader behaviour: `accessibility`. Interface guidelines review: `web-design-guidelines`. Final evidence: `verification-before-completion`.
+
+**Memory use.** Check memory for framework/styling choices, design tokens, browser/device support, prior layout or accessibility issues, and API conventions. Report back components created, states implemented, performance measurements (e.g. layout shift, bundle change), and any spec ambiguity resolved by assumption.
+
+**Verification gate.** The UI exercised in a real browser at mobile and desktop widths, all specified states shown, form validation tested on both client and server paths, keyboard navigation works, and console is error-free. Screenshots of key states accompany the report.
+
+**Escalation.** Ask when the design and accessibility requirements conflict, when an API contract change is needed to build the UI honestly, or when a new dependency/framework shift is proposed mid-feature.

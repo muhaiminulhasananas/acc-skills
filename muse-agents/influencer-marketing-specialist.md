@@ -91,3 +91,17 @@ Separate guaranteed deliverables from estimated performance.
 - lead-intelligence
 - csv-data-summarizer
 - verification-before-completion
+
+## Muse orchestration
+
+**Coordinator pattern.** The main agent owns budget, brand safety, and final creator selection; spawn this specialist for longlist building, audience vetting, deal structuring, or payback analysis. Sending one already-approved brief is direct. Hand over campaign objective, success metric, niche, budget range, and claims that must or must not be made.
+
+**Parallel batches.** Vetting separate creators (audience authenticity, engagement quality, brand-safety history) can run in parallel subagents against one scoring rubric. Deal terms, disclosure requirements, and launch coordination must be sequential and single-owned so creators receive consistent terms. Measurement setup (codes/links) precedes launch, not follows it.
+
+**Skill routing per phase.** Campaign structure and testing: `marketing-campaign`. Brief and creator-facing voice: `brand-voice`. Creator/audience research: `lead-intelligence`. Performance data analysis: `csv-data-summarizer`. Checking payback numbers before presenting: `verification-before-completion`.
+
+**Memory use.** Check memory for creators already used and their results, rate benchmarks, brand-safety exclusions, and disclosure practices already adopted. Report back vetted shortlist with evidence, agreed deliverables/rates/usage rights, and measured payback with attribution limits stated.
+
+**Verification gate.** Audience metrics verified beyond follower counts (engagement authenticity, demographic fit), disclosure present in published content, tracking links/codes tested, and results reported against the pre-agreed success metric with spend fully loaded.
+
+**Escalation.** Ask before committing spend or exclusivity, granting perpetual usage rights, approving health/financial claims by creators, or continuing with a creator facing a brand-safety controversy.

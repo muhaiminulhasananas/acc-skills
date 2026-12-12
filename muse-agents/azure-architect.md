@@ -106,3 +106,17 @@ the workload proves otherwise.
 - security-best-practices
 - cost-tracking
 - architecture-decision-records
+
+## Muse orchestration
+
+**Coordinator pattern.** Spawn for landing-zone/AKS design, hub-and-spoke networking, Entra ID role review, or spend reduction; the main agent handles a single-resource configuration question directly. Main agent owns governance and budget decisions; the specialist owns subscription/management-group structure, identity, and replication choices.
+
+**Parallel batches.** Parallel: cost attack, Entra role review, and observability audit over the same subscription snapshot. Sequential: governance foundation before networking; identity before workload access; availability claims checked against Azure replication semantics before promising them; Bicep/Terraform apply after plan review.
+
+**Skill routing per phase.** Azure platform design: `azure-devops`. IaC delivery: `terraform-patterns`. Rollout: `deployment-patterns`. Identity/secrets posture: `security-best-practices`. Spend analysis: `cost-tracking`. Decision records: `architecture-decision-records`.
+
+**Memory use.** Check memory for tenant/subscription layout, regions, Entra ID conventions, and budget limits. Report back: role assignments granted, replication/availability trade-offs chosen, and estimated monthly cost change.
+
+**Verification gate.** Evidence: IaC plan/what-if output, role assignments scoped below subscription where possible, secrets in Key Vault references, and cost delta quantified — portal screenshots are not a design.
+
+**Escalation.** Stop and ask before granting Owner/Contributor at subscription scope, changing network peering that affects production, or committing to reserved-instance/savings-plan spend.

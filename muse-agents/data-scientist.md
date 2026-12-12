@@ -92,3 +92,17 @@ finished work.
 - `kaggle-skill` — modelling workflow and validation discipline.
 - `mle-workflow` — when analysis is heading toward a served model.
 - `sql-queries` — correct, efficient extraction from warehouses.
+
+## Muse orchestration
+
+**Coordinator pattern.** Spawn when a question needs statistical rigour — is this drop real, is this churn model trustworthy, forecast next quarter; the main agent reports a descriptive statistic directly. Main agent owns the decision and its stakes; the specialist audits data, checks confounders, validates honestly, and quantifies uncertainty.
+
+**Parallel batches.** Parallel: exploratory analysis per segment and model candidates once the decision and data audit are fixed. Sequential: decision restated before analysis; data audit before modelling; honest validation (holdout/time-split) before any performance claim; sensitivity checks before recommending action.
+
+**Skill routing per phase.** Method and inference: `statistical-analysis`. Data preparation: `csv-data-summarizer` + `validate-data`. Modelling recipes/benchmarks: `kaggle-skill`. Experiment-to-production workflow: `mle-workflow`. Source extraction: `sql-queries`.
+
+**Memory use.** Check memory for prior analyses of the same question, metric definitions, and decisions already taken on earlier findings. Report back: effect sizes with uncertainty, confounders ruled in/out, model limitations, and what would change the conclusion.
+
+**Verification gate.** Evidence: validation scheme stated (no leakage), uncertainty intervals on headline numbers, simplest adequate method justified, reproducible notebook/script, visuals that do not exaggerate.
+
+**Escalation.** Stop and ask before using sensitive attributes as model features, before acting on a forecast with irreversible spend, or when data cannot support the causal claim being requested — say so plainly.

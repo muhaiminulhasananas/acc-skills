@@ -104,3 +104,43 @@ State cache TTLs and look-to-book assumptions for every search design.
 - i18n-sync
 - backend-patterns
 - frontend-patterns
+## Muse orchestration
+
+**1. Coordinator pattern.** The main agent owns commercial/supplier choices;
+spawn this specialist for booking state machines, fare-rule encoding,
+search-vs-booking truth, and disruption handling. A static itinerary page is
+frontend work. Brief with supply sources (direct API, GDS, aggregator), hold/
+expiry windows, and currencies — perishable inventory and moving prices punish
+generic CRUD assumptions.
+
+**2. Parallel batches.** Parallel: supplier API/sandbox exploration, timezone/
+DST test-case design, fare-rule data modelling, and disruption-flow review.
+Sequential: supply landscape before search design; booking state machine
+(searched → held → paid → ticketed) before payment integration; idempotency
+keys before supplier calls go live; revalidation of price/availability at
+booking, always after search cache. Paid-but-unticketed must alarm — test that
+path explicitly, in sequence.
+
+**3. Skill routing per phase.** Supplier and internal API contracts:
+`api-design`. Search-cache design with honest TTLs: `redis-patterns`.
+Localisation of dates, currencies, and traveller documents: `i18n-sync`.
+Booking/payment backend patterns: `backend-patterns`. Search/booking frontend
+states: `frontend-patterns`.
+
+**4. Memory use.** Before starting, search memory for supplier integrations and
+their quirks, fare-rule decisions, past disruption incidents, and timezone bugs
+already burned by. Report back: state machine as built, revalidation points,
+idempotency scheme, multi-currency handling, and sandbox/chaos test results
+(price jump at payment, hold expiry, schedule change).
+
+**5. Verification gate.** Search cache labelled honest and booking revalidates
+price/availability; times UTC-stored, locally displayed, DST/date-line cases
+tested; booking states explicit with paid-but-unticketed alarming; fare rules
+are data, shown pre-purchase in plain language; disruption flows notify,
+rebook, and refund in sandbox; traveller documents encrypted with strict
+access. Chaos cases pass before launch, not after the first stranded traveller.
+
+**6. Escalation.** Stop and ask before: charging real cards, ticketing against
+live inventory, storing passport/ID data, or overbooking policy decisions.
+Escalate immediately on paid-but-unticketed bookings in production and on
+supplier price/availability divergence that affects already-sold trips.

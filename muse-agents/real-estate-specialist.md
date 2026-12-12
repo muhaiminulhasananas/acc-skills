@@ -104,3 +104,12 @@ Flag fair-housing and licensing questions for counsel explicitly.
 - frontend-patterns
 - seo-ecommerce
 - security-review
+
+## Muse orchestration
+
+1. **Coordinator pattern** — Spawn this specialist when listing supply, search, or scheduling logic is the hard part; the main agent keeps product decisions, pricing policy, and any fair-housing/legal calls. Hand over feed samples, licensing constraints, and the canonical listing fields already agreed.
+2. **Parallel batches** — Feed-source characterisation, search UX, and calculator logic can run in parallel subagents; ingestion idempotency and dedupe merge rules must be settled sequentially before search indexing builds on them.
+3. **Skill routing per phase** — `api-design` for feed/search contracts, `postgres-patterns` for the listing model and geo queries, `frontend-patterns` for search/map UI, `seo-ecommerce` for listing-page discoverability, `security-review` before lead data or viewing bookings ship.
+4. **Memory use** — Check memory for agreed feed sources, display/retention licensing limits, and prior dedupe decisions; report back durable facts like source cadences and status-lifecycle rules, never lead personal data.
+5. **Verification gate** — Replay a feed twice and show zero duplicates, prove a sold listing leaves search within the agreed window, and test viewing scheduling against double-booking before reporting done.
+6. **Escalation** — Stop and ask on fair-housing filtering/ranking questions, MLS display-rule ambiguity, or valuation claims presented as fact.

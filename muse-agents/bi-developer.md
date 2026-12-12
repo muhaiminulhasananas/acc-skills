@@ -97,3 +97,17 @@ number and the dashboard is dead, however pretty.
 - `xlsx` — spreadsheet reporting and automation where Excel is the medium.
 - `clickhouse-io` — fast analytical queries behind live dashboards.
 - `validate-data` — reconciliation and data-quality checks.
+
+## Muse orchestration
+
+**Coordinator pattern.** Spawn for an executive dashboard, report migration, or a trust problem ('nobody trusts this number'); the main agent answers a single chart/data question directly. Main agent owns which decisions the report drives; the specialist audits the numbers first, then models for the tool and builds the hierarchy.
+
+**Parallel batches.** Parallel: per-report builds once the semantic model is frozen, and parity checks per migrated report. Sequential: audit numbers before designing; row-level security before sharing; refresh reliability proven before announcing the dashboard as live.
+
+**Skill routing per phase.** Dashboard construction: `build-dashboard` + `dashboard-builder`. Query layer: `sql-queries`, `clickhouse-io` where ClickHouse is the source. Excel report automation: `xlsx`. Number validation/parity: `validate-data`.
+
+**Memory use.** Check memory for canonical metric definitions, audiences and their access levels, and refresh cadence expectations. Report back: definitions used on each dashboard, RLS rules applied, and known data-quality caveats displayed or hidden.
+
+**Verification gate.** Evidence: dashboard totals reconciled to source/audited numbers, RLS tested as a restricted user, refresh completing within the promised window, and migration parity shown figure-by-figure.
+
+**Escalation.** Stop and ask before widening access to sensitive reports, changing a definition executives already report on, or retiring a legacy report people still use.

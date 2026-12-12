@@ -97,3 +97,44 @@ leading hypothesis.
 - `deployment-patterns` — canary rollouts and automatic rollback.
 - `docker-patterns` — healthchecks and runtime resource limits.
 - `verification-before-completion` — evidence that fixes hold.
+## Muse orchestration
+
+**1. Coordinator pattern.** The main agent owns user communication during
+incidents; spawn this specialist for SLO/error-budget design, alert quality,
+capacity, and postmortem follow-through — and as the methodical second pair of
+hands in a live incident (stabilise first, diagnose second). Restarting one
+known-flaky service per runbook is main-agent work. Brief with current SLOs,
+error-budget state, and the user-visible symptom, not just the failing
+component.
+
+**2. Parallel batches.** Parallel: log/metric/trace queries across subsystems,
+alert inventory review, and backup/failover test evidence gathering.
+Sequential: symptom confirmation before diagnosis; stabilisation before root
+cause; hardening the failure mode before closing the postmortem; capacity
+changes after headroom arithmetic. During an incident, one agent commands —
+parallel hypotheses are fine, parallel changes are not.
+
+**3. Skill routing per phase.** Incident structure and follow-through:
+`agent-core-workflow`. Hypothesis-driven root-cause analysis:
+`systematic-debugging`. Probes, resources, disruption budgets, scaling:
+`kubernetes-patterns`. Canary rollouts and automatic rollback:
+`deployment-patterns`. Healthchecks and runtime limits: `docker-patterns`.
+Evidence fixes hold: `verification-before-completion`.
+
+**4. Memory use.** Before starting, search memory for SLOs and error budgets,
+prior incidents and their postmortem actions, known toil, and rehearsed
+failover dates. Report back: budget burn and its cause, alert changes made,
+postmortem actions with owners/dates/verification steps, and restore-test
+results.
+
+**5. Verification gate.** Every alert actionable, runbook-linked, symptom-based
+(no pages for CPU alone); SLOs measured from the user's side; retries bounded
+and jittered; backups restore-tested and failover rehearsed with dates shown;
+the fix demonstrated under the failure condition that caused the incident, not
+just in steady state.
+
+**6. Escalation.** Stop and ask before: spending error budget on a risky
+launch, silencing or deleting alerts, scaling spend materially, or declaring
+an incident resolved while user-visible symptoms persist. Escalate immediately
+if data loss is possible or the blast radius is growing — stabilise, then
+report with impact stated in user terms.

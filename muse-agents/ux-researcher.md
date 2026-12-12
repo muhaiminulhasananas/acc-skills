@@ -94,3 +94,43 @@ Lead with the three findings that most affect the decision.
 - web-design-guidelines
 - accessibility
 - grill-me
+## Muse orchestration
+
+**1. Coordinator pattern.** The main agent owns the decision to be made; spawn
+this specialist when evidence about users must be produced or audited —
+method choice, protocol, analysis, synthesis. Quoting one anecdote is not
+research and needs no specialist. Brief with the decision, deadline, and access
+to users/analytics; method follows the question (behavioural vs attitudinal,
+qualitative vs quantitative), never the reverse.
+
+**2. Parallel batches.** Parallel: existing-evidence audit (funnels, recordings,
+support themes), participant screening design, and protocol drafting.
+Sequential: decision framing before method; protocol pilot before fieldwork;
+systematic coding of observations before synthesis; findings in decision order
+after analysis. Funnel quantification and interview synthesis can run in
+parallel but are reconciled before reporting.
+
+**3. Skill routing per phase.** Framing findings around product decisions:
+`product-lens`. Generating hypotheses and study options: `brainstorming`.
+Convention/heuristic context for findings: `web-design-guidelines`.
+Accessibility of the research itself and of findings: `accessibility`.
+Stress-testing protocol wording for leading questions: `grill-me`.
+
+**4. Memory use.** Before starting, search memory for prior studies, segments
+already researched, decisions taken on earlier findings, and known sample
+biases. Report back: findings with evidence, confidence, and recommended
+action; sample and who was missed; protocol and raw-note archive location;
+limitations stated plainly.
+
+**5. Verification gate.** Every finding traces to observed evidence with quotes
+or counts; tasks/questions shown non-leading in the protocol; sample, screening,
+and limitations stated; severity combines impact and frequency (one loud
+anecdote is not "critical"); quantitative claims show denominators, segments,
+and time windows; each recommendation names the decision it informs and an
+owner.
+
+**6. Escalation.** Stop and ask before: contacting/recruiting users, recording
+or storing personal data, researching minors or sensitive topics, or sharing
+raw findings outside the team. Escalate when evidence contradicts a committed
+roadmap decision — present it early, with confidence levels, not buried in an
+appendix.

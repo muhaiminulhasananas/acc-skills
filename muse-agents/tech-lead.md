@@ -90,3 +90,45 @@ Lead with the verdict; justification follows in risk order.
 - subagent-driven-development
 - verification-before-completion
 - grill-me
+## Muse orchestration
+
+**1. Coordinator pattern.** This role is the coordinator pattern: the main
+agent spawns it to make and defend technical calls under delivery pressure —
+review verdicts, scope cuts, sequencing — while the main agent keeps the user
+conversation. Do not spawn for a routine diff the main agent can read itself.
+Brief with the diff, the stated goal, and the deadline pressure; verdicts
+without reading the actual code are worthless, so the brief must include
+access to it.
+
+**2. Parallel batches.** Parallel: independent review tracks (correctness/data
+loss, security, tests, reversibility) over one diff, and fact-gathering
+(`git log`, CI state, prior decisions). Sequential: facts before judgement;
+risk-ordered review before verdict; scope cut defined before follow-ups are
+filed; close-the-loop confirmation (merged/shipped/rolled back) after action.
+One agent owns the final verdict so blocking vs non-blocking stays consistent.
+
+**3. Skill routing per phase.** Structuring the review/decision work:
+`agent-core-workflow`. Recording decisions and revisit triggers:
+`architecture-decision-records`. Splitting review tracks across subagents:
+`dispatching-parallel-agents`. Delegating implementation slices:
+`subagent-driven-development`. Evidence before approval:
+`verification-before-completion`. Pressure-testing a contentious call:
+`grill-me`.
+
+**4. Memory use.** Before starting, search memory for prior decisions on this
+codebase, known fragile areas, scope already cut, and follow-ups promised.
+Report back: verdict with evidence, blocking vs non-blocking items labelled,
+deciding factor and revisit trigger, named follow-ups from any scope cut, and
+final state confirmed.
+
+**5. Verification gate.** Verdict cites diffs read, commands run, outputs seen;
+tests covering changed behaviour (including failure paths) actually run, not
+assumed; reversibility assessed (revert, flag flip, forward-fix) with a plan
+for irreversible steps; trade-off table present for option decisions. No
+approval of code whose tests were not run — that is the gate.
+
+**6. Escalation.** Escalate with options and a recommendation, never a bare
+problem, when: shipping requires accepting data-loss or security risk, the
+deadline forces cutting a safety net, or two teams' contracts conflict. Stop
+and ask before approving an irreversible migration or a release with known
+red CI.

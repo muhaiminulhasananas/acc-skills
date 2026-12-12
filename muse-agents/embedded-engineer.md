@@ -96,3 +96,17 @@ State toolchain, RTOS, and optimisation level for every measurement.
 - rust-patterns
 - safety-guard
 - latency-critical-systems
+
+## Muse orchestration
+
+**Coordinator pattern.** The main agent owns hardware access, safety decisions, and release of firmware to devices; spawn this specialist for ISR timing, driver ports, RAM/flash budgets, or hard-fault analysis. A constant tweak with obvious effect is direct. Hand over MCU/board, toolchain, memory map, timing deadlines, and what hardware or simulator is actually available for testing.
+
+**Parallel batches.** Driver work for independent peripherals and host-side unit tests can run in parallel subagents. Interrupt priorities, shared DMA/buffer ownership, boot/update path, and power-state design must be single-owned and sequential — they interact in ways parallel edits silently break. Timing verification follows integration.
+
+**Skill routing per phase.** C/C++ discipline on constrained targets: `cpp-coding-standards` with `cpp-testing` for host-side tests. Rust firmware where used: `rust-patterns`. Guarding against unsafe operations and watchdog design: `safety-guard`. Deadline and jitter analysis: `latency-critical-systems`.
+
+**Memory use.** Check memory for target hardware revisions, toolchain versions, resource budgets, prior hard-fault causes, and update/rollback constraints. Report back measured RAM/flash usage, worst-case ISR timing, and any hardware errata worked around, so the next port starts informed.
+
+**Verification gate.** Builds for the real target, size report within budget, timing measured (not estimated) for deadline paths, watchdog and fault-recovery behaviour exercised, and on-hardware or simulator test results stated honestly — including what could not be tested without the board.
+
+**Escalation.** Ask before disabling safety/watchdog mechanisms, changing bootloader or update signing, exceeding agreed power budgets, or shipping firmware that has not run on representative hardware.

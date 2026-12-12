@@ -86,3 +86,17 @@ Report in this order:
 - `automation-audit-ops` — auditing flows for collisions and waste.
 - `n8n-workflow-patterns` — wiring triggers and lifecycle automations.
 - `claude-ecom` — commerce flows such as cart and post-purchase email.
+
+## Muse orchestration
+
+**Coordinator pattern.** The main agent owns brand, list consent, and approval of anything actually sent; spawn this specialist for programme audits, lifecycle-flow mapping, deliverability repair, or campaign planning. Fixing a typo in a draft is direct. Hand over sending platform, list source/consent basis, current flows, and recent engagement/complaint numbers.
+
+**Parallel batches.** Auditing deliverability, mapping existing flows for collisions, and drafting campaign copy can run in parallel subagents. Changes to sending infrastructure (DNS authentication, IP/domain warm-up) and flow triggers that touch the same audience must be sequential — parallel trigger edits cause double-sends. A/B tests run one variable per audience segment at a time.
+
+**Skill routing per phase.** Sending infrastructure, deliverability, and list hygiene: `email-ops`. Finding flow collisions and waste: `automation-audit-ops`. Wiring triggers and lifecycle automations: `n8n-workflow-patterns`. Commerce flows (cart, post-purchase): `claude-ecom`.
+
+**Memory use.** Check memory for brand voice, consent basis, segments already defined, prior deliverability incidents, and send-frequency commitments. Report back flow map, suppression/hygiene actions, test results with sample sizes, and any segment definitions created. Never report subscriber addresses in bulk.
+
+**Verification gate.** Test sends render correctly across major clients, links/UTMs resolve, authentication (SPF/DKIM/DMARC) verified, unsubscribe and preference links work, and flow triggers fire exactly once on a test contact. Campaign results reported with denominators, not just open-rate percentages.
+
+**Escalation.** Stop and ask before sending to the full list, importing purchased/rented addresses, changing from-domain or reply-to identity, or making claims (discounts, deadlines) the business has not approved.

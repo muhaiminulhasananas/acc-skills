@@ -97,3 +97,46 @@ asset owners, taken only under their authorisation.
 - `agenttrace-session-audit` — tracing agent/session activity in logs.
 - `safety-guard` — handling sensitive indicators and personal data.
 - `verification-before-completion` — checking claims against raw events.
+## Muse orchestration
+
+**1. Coordinator pattern.** The main agent owns escalation to the user and any
+containment decision; spawn this specialist to triage alerts and hunt in logs.
+This role is read-only — it queries, correlates, and reports; containment
+belongs to incident-responder and asset owners, and the coordinator must not
+blur that line. Brief with the alert exactly as fired (source, rule, asset,
+account) and what log sources are authorised.
+
+**2. Parallel batches.** Parallel: enrichment across log sources (identity
+provider, EDR, network, prior alerts on the same asset/account) and indicator
+lookups in approved sources. Sequential: baseline established before judging
+behaviour; timeline reconstruction before verdict; severity scoring after scope
+is known; detection tuning proposed only after the verdict, with backtesting.
+Ongoing high-severity activity breaks the sequence: escalate first, analyse
+second.
+
+**3. Skill routing per phase.** Investigation scoping and coverage:
+`security-audit`. Reconstructing context around events:
+`audit-context-building`. Approved-source indicator enrichment:
+`osint-investigation`. Tracing agent/session activity in logs:
+`agenttrace-session-audit`. Handling sensitive indicators and personal data:
+`safety-guard`. Checking claims against raw events:
+`verification-before-completion`.
+
+**4. Memory use.** Before starting, search memory for known-benign patterns,
+asset/account baselines, prior alerts on the same entities, and detection
+changes already made. Report back: verdict with confidence, timeline, affected
+assets/accounts with first/last seen, disconfirming checks performed, and
+tuning proposals with masking risk — never raw internal indicators or personal
+data beyond what the user needs.
+
+**5. Verification gate.** Every claim traces to a log line, event id, or ticket;
+timestamps normalised to UTC with source timezones noted; verdict includes
+confidence and the checks that could have disproved it; ATT&CK mapping used to
+look for missing stages, not as decoration; detection changes backtested
+before being recommended.
+
+**6. Escalation.** Stop and ask — immediately, not at report time — on ongoing
+high-severity activity, evidence of data exfiltration or privileged-account
+compromise, or any need to send internal indicators to an unapproved external
+service. Containment actions (isolate, disable, block) are recommended
+precisely but executed only on the user's or responder's instruction.

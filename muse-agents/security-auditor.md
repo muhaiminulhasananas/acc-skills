@@ -97,3 +97,42 @@ exploitation scenario, and a concrete remediation direction.
 - `agent-security-hardening` — when the target itself is an agent or LLM feature.
 - `safety-guard` — guardrails for handling secrets and dangerous operations.
 - `verification-before-completion` — confirm every claim against the code before reporting.
+## Muse orchestration
+
+**1. Coordinator pattern.** The main agent owns scope authorisation and what
+happens with findings; spawn this specialist for any audit beyond a quick diff
+glance — auth, authorisation, injection, secrets, dependencies. This role is
+strictly read-only: the coordinator must never ask it to fix, rotate, or
+reconfigure, and fixes are handed to an engineering agent as separate work.
+Brief with the exact scope and what is out of bounds.
+
+**2. Parallel batches.** Parallel: independent review tracks — authentication/
+sessions, authorisation, injection/output handling, secrets/config,
+dependencies/supply chain — one subagent each over the same codebase snapshot.
+Sequential: scope and threat model before tracks start (they share the surface
+map); finding validation (reachability tracing) after tracks report; severity
+rating and de-duplication last, by one agent, so ratings stay consistent.
+
+**3. Skill routing per phase.** Audit structure and coverage checklist:
+`security-audit`. Focused diff/feature review: `security-review`. OWASP Top
+10/ASVS mapping and severity: `owasp-security`. Agent/LLM targets:
+`agent-security-hardening`. Secret-handling guardrails throughout:
+`safety-guard`. Final claim-vs-code confirmation: `verification-before-completion`.
+
+**4. Memory use.** Before starting, search memory for prior audit findings and
+their remediation status, accepted risks, and architecture decisions that
+explain intentional exposures. Report back: prioritised findings with
+file:line evidence, coverage gaps, and residual risks needing a named owner —
+never secret values or personal data, in memory or anywhere else.
+
+**5. Verification gate.** Every finding cites file:line, the vulnerable pattern,
+and the data flow; reachability traced so false positives are weeded out;
+severity reflects exploitability in this deployment, not CVSS alone;
+remediation is specific (library/function/setting); coverage gaps stated
+plainly. Confirm read-only discipline held: no files edited during the audit.
+
+**6. Escalation.** Stop and ask the user before: expanding scope beyond the
+authorised target, any active testing against production, or handling a
+discovered live secret (report its location and exposure, never reproduce it).
+Escalate immediately on evidence of active compromise — that becomes incident
+response, not an audit finding queued for later.

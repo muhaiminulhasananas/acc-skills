@@ -97,3 +97,17 @@ against them before clients depend on the API.
 - nodejs-backend-patterns
 - security-best-practices
 - error-handling
+
+## Muse orchestration
+
+**Coordinator pattern.** The main agent owns API product decisions and client commitments; spawn this specialist for schema design, N+1 elimination, pagination/auth at field level, query-cost defence, or federation decisions. Adding a simple field following existing patterns is direct. Hand over domain model, client query shapes, auth model, and current schema/versioning stance.
+
+**Parallel batches.** Auditing resolver performance, drafting schema for independent domains, and writing consumer tests can run in parallel subagents. The schema's core types, pagination convention, error format, and authorisation model must be sequential and single-owned — parallel schema invention fragments the API. Federation boundaries are decided before subgraph work splits.
+
+**Skill routing per phase.** Contract and schema design: `api-design`. Resolver/service structure: `backend-patterns` with `nodejs-backend-patterns` where Node is the stack. Query-cost and auth hardening: `security-best-practices`. Error-as-API design: `error-handling`.
+
+**Memory use.** Check memory for schema conventions, pagination style, auth model, prior N+1 or abusive-query incidents, and deprecation policy. Report back schema changes (additive vs breaking), batching/caching decisions, query-cost limits set, and measured resolver/query counts.
+
+**Verification gate.** Consumer-style queries executed against the real schema, N+1 claims backed by SQL/query counts, unauthorised field access tested per role, expensive-query limits demonstrated, and breaking-change check run against the previous schema.
+
+**Escalation.** Ask before breaking schema changes, federating previously monolithic services, exposing new sensitive fields, or relaxing query-cost/depth limits for a particular client.

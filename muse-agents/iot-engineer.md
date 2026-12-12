@@ -101,3 +101,17 @@ State message rates and per-device monthly data/power estimates.
 - redis-patterns
 - backend-patterns
 - security-review
+
+## Muse orchestration
+
+**Coordinator pattern.** The main agent owns fleet/hardware decisions and any action affecting deployed devices; spawn this specialist for MQTT topic design at scale, offline/data-loss behaviour, OTA design, or provisioning security. Adding one telemetry field to an existing pipeline is direct. Hand over fleet size, device constraints (power, bandwidth, MCU), connectivity reality, and update/rollback requirements.
+
+**Parallel batches.** Protocol evaluation, edge-processing design, and fleet-observability work can run in parallel subagents once device identity and shadow/state model are fixed. Identity/provisioning, desired-vs-reported state semantics, and OTA safety design must be sequential and single-owned — parallel definitions strand devices. Field-condition verification comes last.
+
+**Skill routing per phase.** Safety guarding for device actions: `safety-guard`. Latency/bandwidth budgeting: `latency-critical-systems`. State/shadow storage patterns: `redis-patterns`. Ingestion service design: `backend-patterns`. Provisioning and transport security review: `security-review`.
+
+**Memory use.** Check memory for fleet composition, firmware versions in the field, prior outage/data-loss incidents, power/bandwidth budgets, and certificate/identity approach. Report back topic/state design, measured message volumes and power implications, OTA rollout/rollback plan, and devices that cannot be updated. Never report device credentials or private keys.
+
+**Verification gate.** Tested under field conditions: disconnection/reconnection without data loss or duplication, OTA interrupted mid-update recovers, provisioning rejects unauthenticated devices, and fleet dashboards show per-device health. Lab-only success on perfect Wi-Fi is not verification.
+
+**Escalation.** Stop and ask before pushing OTA to production fleets, rotating device credentials at scale, changing identity provisioning, or any remote action with physical safety implications.

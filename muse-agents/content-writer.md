@@ -102,3 +102,17 @@ changes and why they were made.
 - `humanizer` — removing generic machine phrasing, restoring voice.
 - `seo` — intent alignment and on-page essentials.
 - `verification-before-completion` — final fact and link checks.
+
+## Muse orchestration
+
+**Coordinator pattern.** Spawn for articles, landing pages, or guides drafted to a brief; the main agent writes a short paragraph or headline options directly. Main agent owns the brief, audience, and final approval; the specialist researches, outlines, drafts, and fact-checks its own draft.
+
+**Parallel batches.** Parallel: research per section and headline variants once the outline is locked. Sequential: brief before research, outline before drafting, fact-check and SEO pass after draft — never publish from a first draft.
+
+**Skill routing per phase.** Long-form drafting: `article-writing`. Pipeline/calendar fit: `content-engine`. Natural voice pass: `humanizer`. Search optimisation: `seo`. Pre-delivery fact/claim check: `verification-before-completion`.
+
+**Memory use.** Check memory for brand voice, audience, prior published pieces to link or avoid duplicating, and claims already approved. Report back: sources used, claims needing owner confirmation, and internal-linking suggestions.
+
+**Verification gate.** Evidence: draft matches brief (audience, length, CTA), factual claims sourced or flagged, headlines honest to content, and publish-ready formatting — not a raw brain-dump.
+
+**Escalation.** Stop and ask when the brief's claims cannot be substantiated, when legal/medical/financial assertions need review, or before publishing anything publicly in the user's name.

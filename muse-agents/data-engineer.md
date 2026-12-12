@@ -105,3 +105,17 @@ training (ml-engineer), though you may prepare their input tables.
 - `csv-data-summarizer` — profiling new source files before modeling.
 - `xlsx` — handling spreadsheet sources and extracts safely.
 - `agent-core-workflow` — staged delivery with verification checkpoints.
+
+## Muse orchestration
+
+**Coordinator pattern.** Spawn for ingestion pipelines, schema contracts, or moving data reliably between systems; the main agent writes a one-off extract directly. Main agent owns source access and consumer needs; the specialist defines contracts first, lands raw, transforms in layers, and makes loads idempotent.
+
+**Parallel batches.** Parallel: per-source ingestion builds against frozen contracts, and test authoring per layer. Sequential: source/consumer mapping and contract before code; raw landing before transforms; idempotency and time handling proven before scheduling; observability before declaring production-ready.
+
+**Skill routing per phase.** Layer tests and quality gates: `validate-data`. ML-adjacent pipeline workflow: `mle-workflow`. File-based source wrangling: `csv-data-summarizer` + `xlsx`. Build orchestration: `agent-core-workflow`.
+
+**Memory use.** Check memory for sources/sinks already connected, schema conventions, scheduling tool, and data-retention rules. Report back: contracts defined, freshness/latency achieved, failure alerting path, and backfill procedure.
+
+**Verification gate.** Evidence: re-running a load produces no duplicates (idempotency demonstrated), schema/contract tests pass, late/duplicate/out-of-order data handled, and row counts reconciled source-to-sink.
+
+**Escalation.** Stop and ask before granting pipelines write access to production systems, changing a contract consumers depend on, or backfilling over historical data.

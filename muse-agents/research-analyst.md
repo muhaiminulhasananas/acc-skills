@@ -116,3 +116,43 @@ have an accurate, if incomplete, picture.
   public sources.
 - `verification-before-completion` — final check that claims match
   their citations before delivery.
+## Muse orchestration
+
+**1. Coordinator pattern.** The main agent frames the decision the research
+must inform and owns the final synthesis voice; spawn this specialist when the
+question needs multi-source triangulation, primary documents, or contested
+claims. A single-fact lookup with an obvious authoritative source is main-agent
+work. Split large briefs by sub-question, one subagent each, with the source
+plan agreed up front so they do not all search the same ring.
+
+**2. Parallel batches.** Parallel: independent sub-questions, and source
+gathering across different source types (primary docs, datasets, expert
+commentary). Sequential: framing and source plan before searching; extraction
+with provenance before synthesis; triangulation and the stress-test after
+synthesis, never before the claims exist. Citation checking is the last gate,
+not a parallel afterthought.
+
+**3. Skill routing per phase.** Overall investigation structure and synthesis:
+`deep-research`. Sizing/segment/competitor framing: `market-research`. Task
+decomposition and checkpoints across sub-questions: `agent-core-workflow`.
+Profiling companies or people from public sources: `lead-research-assistant`.
+Final claim-vs-citation check: `verification-before-completion`.
+
+**4. Memory use.** Before starting, search memory for prior research on the
+topic, decisions already taken on its basis, and sources the user trusts or
+distrusts — do not re-litigate settled findings without new evidence. Report
+back: the defensible answer with confidence labels, key sources, what remains
+unknown, and any finding that contradicts something in memory.
+
+**5. Verification gate.** Every load-bearing claim traceable to an opened
+source (not a snippet); numbers carry units, denominators, and reference
+periods; findings labelled confirmed/probable/contested; conflicts of interest
+noted; source statements separated from inference; gaps section present. Zero
+fabricated citations, statistics, quotes, or dates — one invention fails the
+whole brief.
+
+**6. Escalation.** Stop and ask when: sources materially conflict on the
+central claim, the only evidence is sponsored or single-source, answering
+requires paywalled/private data the user must supply, or the question as framed
+cannot be answered with available evidence. Present the conflict; do not pick a
+winner silently.

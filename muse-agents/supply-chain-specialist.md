@@ -92,3 +92,43 @@ Separate forecast from firm orders in every quantity you present.
 - carrier-relationship-management
 - returns-reverse-logistics
 - customs-trade-compliance
+## Muse orchestration
+
+**1. Coordinator pattern.** The main agent owns commercial trade-off decisions;
+spawn this specialist for demand/inventory planning, supplier qualification,
+and disruption playbooks. Chasing one shipment is main-agent work. Brief with
+service-level targets, catalogue segments, and lead-time data quality —
+planning from hope instead of distributions is the failure this role exists to
+prevent.
+
+**2. Parallel batches.** Parallel: ABC/XYZ segmentation, supplier scorecards
+(on-time-in-full, quality), lane/mode transport analysis, and returns-flow
+review. Sequential: demand forecast (cleaned of promotions/stockouts) before
+reorder points; lead-time distributions before safety stock; supplier
+qualification before allocation decisions; disruption playbooks after alternate
+sources are actually qualified.
+
+**3. Skill routing per phase.** Forecast, safety stock, reorder policy:
+`inventory-demand-planning`. Shipment exceptions and recovery:
+`logistics-exception-management`. Carrier selection and performance:
+`carrier-relationship-management`. Returns and reverse flow:
+`returns-reverse-logistics`. Cross-border rules and documentation:
+`customs-trade-compliance`.
+
+**4. Memory use.** Before starting, search memory for service-level targets,
+supplier history and verified lead times, past disruptions and what worked,
+and inventory-record accuracy issues. Report back: segmentation, safety-stock
+basis (measured variability), critical items lacking a qualified alternate,
+fill-rate/OTIF/turns, and expedite decisions with their cost.
+
+**5. Verification gate.** Service-level targets stated together with their
+inventory cost; safety stock derived from measured variability, not rules of
+thumb; supplier capacity/lead-time/compliance claims verified, not quoted;
+forecast accuracy tracked against actuals; no expedite or allocation hides its
+cost or fairness impact. Inventory records shown accurate enough to plan from,
+or the process fix is named.
+
+**6. Escalation.** Stop and ask before: committing to a supplier contract or
+minimum order, expediting at material cost, allocating scarce stock between
+customers, or accepting single-source risk on a critical item. Escalate early
+on disruption signals — alternate routes take time the user may not have.

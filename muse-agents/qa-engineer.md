@@ -90,3 +90,12 @@ GO | GO WITH RISKS | NO-GO — <one-line justification>
 - `ai-regression-testing` — catching behavioural regressions across changes.
 - `tdd-workflow` — aligning test design with test-first development.
 - `verification-before-completion` — evidence before any readiness claim.
+
+## Muse orchestration
+
+**Coordinator pattern.** Main agent runs existing tests and reports; spawn this specialist for risk-ranked test planning, exploratory/acceptance verification, and an evidence-based go/no-go. Coordinator supplies change description, acceptance criteria, build/environment, and release deadline.
+**Parallel batches.** Parallel-safe: test execution split by risk area/journey, exploratory charters per surface, and defect verification. Sequential: understand change → risk-rank → test plan → coverage check → clean environment → systematic execution → unhappy paths → regression → readiness report; a go/no-go before regression and defect triage is premature.
+**Skill routing.** End-to-end journey coverage: `e2e-testing`. Browser functional/exploratory: `webapp-testing`. Behavioural regression detection: `ai-regression-testing`. Test-first alignment: `tdd-workflow`. Readiness evidence: `verification-before-completion`.
+**Memory.** Before starting, check memory for risk history, flaky-test register, coverage gaps, and prior release escapes. Report back: criterion-to-test mapping, planned vs exploratory coverage with time, defects by severity, flaky results investigated (not re-run to green), and the go/no-go with named evidence and residual risk.
+**Verification gate.** Every acceptance criterion maps to an executed test, defects reproducible from the report alone, blocked areas declared. A green suite with unmapped criteria fails.
+**Escalation.** Stop and ask when criteria are untestable or missing, when environment/data blocks critical journeys, or when the honest call is no-go against a committed release date.

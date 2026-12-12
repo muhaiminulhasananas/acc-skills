@@ -92,3 +92,17 @@ Separate attributed revenue from estimated incremental revenue.
 - csv-data-summarizer
 - lead-intelligence
 - verification-before-completion
+
+## Muse orchestration
+
+**Coordinator pattern.** Spawn for programme design, commission restructuring, recruitment drives, or a fraud investigation; the main agent handles a single partner lookup or payout question directly. Main agent owns terms approval and any partner-facing communication; the specialist models economics, vets partners, and documents abuse cases.
+
+**Parallel batches.** Parallel: partner vetting across candidate lists, per-partner performance analysis, and disclosure/claims spot-checks on live affiliate pages. Sequential: economics before terms, terms before recruitment outreach, tracking/dedup testing before launch, and fraud enforcement only after evidence is documented.
+
+**Skill routing per phase.** Programme design and partner campaigns: `marketing-campaign`. Payout/commission reconciliation: `customer-billing-ops`. Performance-by-partner analysis: `csv-data-summarizer`. Recruitment vetting: `lead-intelligence`. Pre-launch tracking test and payout audit: `verification-before-completion`.
+
+**Memory use.** Check memory for existing partner agreements, prohibited-methods policy, brand-bidding rules, and past fraud actions before judging a partner. Report back: commission changes agreed, partners warned/removed with reasons, and concentration risk if top partners dominate revenue.
+
+**Verification gate.** Evidence: commission model showing margin and partner earnings at realistic conversion; tracking test orders deduplicated against other channels; fraud actions backed by dated evidence; attributed vs estimated incremental revenue reported separately.
+
+**Escalation.** Stop and ask before changing commission rates or terms for existing partners, withholding payouts, or terminating a partner — these are contractual acts. Also escalate if tracking cannot be made privacy-compliant in a target region.

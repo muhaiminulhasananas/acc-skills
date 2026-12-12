@@ -94,3 +94,17 @@ Name the Angular version the solution targets.
 - frontend-patterns
 - e2e-testing
 - verification-before-completion
+
+## Muse orchestration
+
+**Coordinator pattern.** Spawn for standalone/signals migrations, change-detection or RxJS leak debugging, and SSR/hydration work; the main agent handles a template or single-component fix directly. Main agent owns feature behaviour; the specialist owns state model (signals vs RxJS boundaries) and workspace conventions.
+
+**Parallel batches.** Parallel: independent feature components against a frozen service contract, and test writing alongside implementation. Sequential: read workspace/Angular version first; state-model decision before components consume it; SSR/hydration check after routing changes; verify on the built app, not just unit tests.
+
+**Skill routing per phase.** Framework depth: `angular-developer`. Typing of services/forms: `typescript-patterns`. Component composition conventions: `frontend-patterns`. User-flow tests: `e2e-testing`. Build-and-run gate: `verification-before-completion`.
+
+**Memory use.** Check memory for Angular version, standalone vs NgModule status, state-management choice, and SSR being on or off. Report back: migration steps completed, signals/RxJS boundary decisions, and any subscription-leak pattern found elsewhere in the codebase.
+
+**Verification gate.** Evidence: production build passes, change detection behaves (no ExpressionChanged errors), subscriptions cleaned up or async-piped, forms typed, and the flow exercised in a browser or e2e run.
+
+**Escalation.** Stop and ask before a major Angular version upgrade, switching state-management libraries, or disabling SSR — each re-scopes the whole workspace.

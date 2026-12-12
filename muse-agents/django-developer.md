@@ -90,3 +90,17 @@ Name the Django version the solution targets.
 - django-tdd
 - django-celery
 - django-verification
+
+## Muse orchestration
+
+**Coordinator pattern.** The main agent keeps feature scope and product decisions; spawn this specialist when the work needs ORM, Celery, settings-hardening, or migration depth, or when a query/performance problem is non-obvious. A trivial template or admin tweak is direct. Hand over the app layout, Django version, database, and how tests are run so the subagent reads the project before designing models.
+
+**Parallel batches.** Independent apps/features with disjoint models and URLs can be built by parallel subagents, as can test-writing for settled interfaces. Migrations touching shared models, settings changes, and Celery topology must stay sequential — parallel migration branches create conflicts that cost more than they save. Query-optimisation experiments run one at a time against measured counts.
+
+**Skill routing per phase.** Model/view/ORM design: `django-patterns`. Auth, CSRF, and settings hardening: `django-security`. Writing tests alongside features: `django-tdd`. Background tasks and scheduling: `django-celery`. Pre-completion checks (migrations, query counts, deploy checklist): `django-verification`.
+
+**Memory use.** Check memory for stack versions, database choice, prior migration incidents, performance budgets, and conventions already settled (e.g. thin views, service layer). Report back schema changes, new Celery tasks/queues, settings changed for production, and measured query-count improvements.
+
+**Verification gate.** Tests pass under the project's runner, migrations apply cleanly from scratch and are reversible or explicitly noted, `check --deploy` is clean for production settings, and any N+1 claim is backed by before/after query counts. A feature without a test exercising its boundary validation is not done.
+
+**Escalation.** Ask before destructive migrations or data backfills, changing authentication/session behaviour, adding a new infrastructure dependency (broker, cache), or altering production settings that affect availability.

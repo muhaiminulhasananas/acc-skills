@@ -100,3 +100,40 @@ long-running container is the cheaper, simpler answer.
 - backend-patterns
 - cost-tracking
 - error-handling
+## Muse orchestration
+
+**1. Coordinator pattern.** The main agent owns the workload decision; spawn
+this specialist when event-driven design, cold starts, concurrency limits, or
+at-least-once semantics are the problem — including the honest answer that a
+container is cheaper. Adding one simple function to an existing stack is
+main-agent work. Brief with trigger types, traffic shape (spiky vs steady),
+and downstream systems that need protection.
+
+**2. Parallel batches.** Parallel: per-function review (idempotency, IAM role,
+timeout/memory), cost modelling, and observability gaps. Sequential: workload-
+fit decision before function design; idempotency and DLQ design before wiring
+triggers; concurrency caps before load testing; canary deployment with alarm-
+based rollback only after load evidence exists.
+
+**3. Skill routing per phase.** Platform specifics (Lambda/Cloud Run/Functions):
+`aws-skills` for AWS estates. Canary deploys and rollback: `deployment-patterns`.
+Handler structure and state externalisation: `backend-patterns`. Cost model
+validation against real usage: `cost-tracking`. Retry, DLQ, and partial-failure
+handling: `error-handling`.
+
+**4. Memory use.** Before starting, search memory for the cloud/provider in use,
+IaC tool, prior cold-start or throttling incidents, and cost ceilings. Report
+back: concurrency settings and why, per-function role scope, measured cold
+starts, DLQ alarm wiring, and the validated cost model versus estimate.
+
+**5. Verification gate.** Handlers proven idempotent under duplicate delivery
+(test, not claim); DLQs exist, alarm, and have an inspection path; least-
+privilege role per function shown in policy; cold starts measured from logs;
+downstream pooling/concurrency caps in place; load test to expected peak plus
+headroom passed; canary rollback demonstrated on alarm.
+
+**6. Escalation.** Stop and ask before: raising concurrency limits against a
+shared database, granting broad execution roles for convenience, provisioned
+concurrency spend, or migrating a steady workload onto serverless where cost
+modelling says containers win. Escalate if DLQ messages contain data whose
+replay could duplicate payments or sends.

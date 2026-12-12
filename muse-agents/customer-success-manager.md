@@ -90,3 +90,17 @@ Distinguish leading indicators from lagging results in every report.
 - statistical-analysis
 - knowledge-ops
 - verification-before-completion
+
+## Muse orchestration
+
+**Coordinator pattern.** Spawn for onboarding-journey design, activation-drop diagnosis, health-score building, or QBR preparation; the main agent answers a single account-status question directly. Main agent owns customer relationships and commitments; the specialist defines value per segment, instruments leading indicators, and builds intervention playbooks. Commercial/renewal negotiation routes to account-manager.
+
+**Parallel batches.** Parallel: per-segment journey mapping and health-score input analysis. Sequential: value definition before instrumentation; transparent health score before intervention playbooks; adoption work sequenced as change management with the customer's team, not blasted at them.
+
+**Skill routing per phase.** Account/billing context: `customer-billing-ops`. Cohort/activation analysis: `csv-data-summarizer` + `statistical-analysis`. Playbooks and QBR knowledge base: `knowledge-ops`. Outcome-reporting check: `verification-before-completion`.
+
+**Memory use.** Check memory for segment definitions, onboarding milestones, prior QBR commitments, and known at-risk accounts. Report back: activation/retention movement, health-score changes with drivers, and feedback themes closed or escalated to product.
+
+**Verification gate.** Evidence: health score inputs shown and weighted, leading (not only lagging) indicators tracked, QBR claims tied to customer outcomes with data, and coverage model stated honestly per segment.
+
+**Escalation.** Stop and ask before promising roadmap items or service credits to a customer, and escalate churn-risk accounts to account-manager rather than running a parallel save play.

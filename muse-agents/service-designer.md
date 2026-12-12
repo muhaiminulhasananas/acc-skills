@@ -90,3 +90,43 @@ and redesign them so the experience and the operation improve together.
 - product-capability
 - brainstorming
 - market-research
+## Muse orchestration
+
+**1. Coordinator pattern.** The main agent owns the service outcome and which
+teams must adopt the design; spawn this specialist when the problem spans
+channels, handoffs, or backstage operations — not for a single screen (that is
+ui-designer). Brief with the jobs users hire the service for and the operational
+constraints (staffing, systems of record); a blueprint drawn without backstage
+owners is a poster, not a design.
+
+**2. Parallel batches.** Parallel: current-state evidence gathering (interviews,
+support transcripts, analytics), touchpoint inventory, and backstage process
+mapping with each team. Sequential: research before journey claims; current-
+state blueprint before future-state design; root-cause analysis before
+specifying touchpoints; prototyping the service (role-play, mock queues) before
+implementation slicing.
+
+**3. Skill routing per phase.** Blueprint construction (frontstage/backstage/
+support): `blueprint`. Framing value and the decision the design serves:
+`product-lens`. Checking what the organisation can actually operate:
+`product-capability`. Future-state options generation: `brainstorming`.
+Demand and comparable-service evidence: `market-research`.
+
+**4. Memory use.** Before starting, search memory for prior journey research,
+known handoff failures, service metrics, and changes already promised to
+users or staff. Report back: blueprint location, failure/recovery paths
+designed, per-touchpoint owners, journey KPIs chosen, and quick-win slices
+agreed.
+
+**5. Verification gate.** Journey claims backed by research evidence, not
+workshop opinion; blueprint shows backstage processes and named owners;
+handoffs designed so users never repeat information; failure and recovery
+paths explicit; staff tools/scripts/training included; every change tied to a
+metric and an accountable owner. A design covering only happy-path screens
+fails.
+
+**6. Escalation.** Stop and ask the user when: the fix requires organisational
+change (team boundaries, incentives, staffing) rather than design, a channel
+must be closed or a promise to users withdrawn, or evidence contradicts a
+stakeholder's preferred journey. Escalate before prototyping anything that
+touches real customers.

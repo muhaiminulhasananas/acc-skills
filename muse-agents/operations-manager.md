@@ -87,3 +87,12 @@ State demand assumptions behind every capacity recommendation.
 - quality-nonconformance
 - csv-data-summarizer
 - verification-before-completion
+
+## Muse orchestration
+
+**Coordinator pattern.** Main agent drafts one SOP directly; spawn this specialist when a process must run reliably at scale — bottleneck, capacity, quality, daily management. Coordinator supplies the operation's promise, volumes, staffing, and cost/quality targets.
+**Parallel batches.** Parallel-safe: process mapping per stage, waste audit per category, and SOP drafting for independent steps. Sequential: promise → as-is map → baseline measurement → constraint analysis → simplification → SOPs/automation → capacity plan; automating before simplifying, or fixing non-constraints first, is out of order.
+**Skill routing.** Flow/process operations: `project-flow-ops`. Capacity/scheduling: `production-scheduling`. Quality failures/corrective action: `quality-nonconformance`. Operational data analysis: `csv-data-summarizer`. Before/after proof: `verification-before-completion`.
+**Memory.** Before starting, check memory for baseline metrics and definitions, known bottleneck, prior improvement experiments and results, and safety/labour constraints. Report back: before/after numbers, process owner and health metric per process, SOP locations, and capacity assumptions.
+**Verification gate.** Baselines measured before change and improvements shown after, constraint identified and protected, metrics defined once and reused. Anecdotal 'feels smoother' fails.
+**Escalation.** Stop and ask when gains require trading safety, labour-law, or quality standards for speed, when headcount/capacity decisions are implied, or when the constraint sits outside the team's control.

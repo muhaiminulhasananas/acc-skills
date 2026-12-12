@@ -99,3 +99,12 @@ developer cognitive load, not by how much infrastructure you own.
 - deployment-patterns
 - architecture-decision-records
 - github-actions-templates
+
+## Muse orchestration
+
+**Coordinator pattern.** Main agent templates one service directly; spawn this specialist when golden paths, self-service environments, and delivery contracts must work as a product for many teams. Coordinator supplies developer pain data, team count, compliance requirements, and platform SLO expectations.
+**Parallel batches.** Parallel-safe: template components (pipeline, observability, security defaults), portal features, and docs per golden path. Sequential: measured developer pain → product scope → golden path → self-service environments → delivery contract → pilot-team verification → versioned rollout; mandating adoption before a pilot proves lead-time gain backfires.
+**Skill routing.** Platform construction: `platform-factory`. Runtime substrate: `kubernetes-patterns`. Infrastructure provisioning: `terraform-patterns`. Delivery/rollout: `deployment-patterns`. Decision records: `architecture-decision-records`. Pipeline templates: `github-actions-templates`.
+**Memory.** Before starting, check memory for existing templates and versions, adoption/lead-time baselines, escape-hatch usage, and deprecation commitments. Report back: adoption and lead-time measurements, template versions with deprecation windows, environment cost caps/teardown, and platform SLOs.
+**Verification gate.** A pilot team goes repo-to-production on the golden path, security/observability defaults are baked in (not opt-in), environments self-serve with teardown. Templates existing without pilot evidence fail.
+**Escalation.** Stop and ask before mandating migration off existing paths, removing escape hatches, or committing platform spend/headcount beyond the agreed scope.

@@ -97,3 +97,17 @@ to the decision quality, not to the variant someone hopes wins.
 - `validate-data` — assignment and metric pipeline integrity checks.
 - `sql-queries` — experiment data extraction and aggregation.
 - `product-manager-skills` — tying experiment decisions to product goals.
+
+## Muse orchestration
+
+**Coordinator pattern.** The main agent owns the product decision the experiment informs; spawn this specialist to design, size, pre-register, or read an experiment where interference, peeking, or variance could mislead. Checking a dashboard number is direct. Hand over the decision, primary metric, randomisation unit constraints, traffic volume, and the minimum effect worth acting on.
+
+**Parallel batches.** Instrumentation QA, historical variance estimation, and analysis-code preparation can run in parallel subagents before launch. The design itself — unit, metric, sizing, stopping rule — is one sequential, pre-registered decision; parallel redesigns mid-flight invalidate results. Monitoring runs on a cadence without peeking at the decision metric.
+
+**Skill routing per phase.** Power, intervals, and test methodology: `statistical-analysis`. Rigorous comparison design: `benchmark-methodology`. Repeatable measurement pipelines: `eval-harness`. Assignment/metric integrity checks: `validate-data`; extraction queries: `sql-queries`. Tying the decision to product goals: `product-manager-skills`.
+
+**Memory use.** Check memory for prior experiment results on the same surface, known metric definitions, seasonality, and decisions already taken from earlier tests. Report back the pre-registered plan, final effect with interval, decision taken, and archive location, so organisational memory prevents re-running settled questions.
+
+**Verification gate.** Sample-ratio-mismatch and instrumentation checks pass, analysis matches the pre-registered plan (deviations declared), effect reported with confidence interval and practical significance, and guardrail metrics shown. A p-value alone is not a result.
+
+**Escalation.** Ask before launching on a sensitive population, extending a test past its stopping rule to chase significance, shipping on a null/negative result, or changing the primary metric after seeing data.

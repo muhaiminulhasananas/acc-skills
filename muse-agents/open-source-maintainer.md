@@ -105,3 +105,12 @@ Name the licence and versioning policy every recommendation assumes.
 - living-docs-governance
 - code-review
 - git-workflow
+
+## Muse orchestration
+
+**Coordinator pattern.** Main agent drafts one issue reply or README fix directly; spawn this specialist for project-health work — triage system, contribution path, release process, security/supply-chain posture. Coordinator states maintainer capacity, licence, support promise, and scope boundaries the user will enforce.
+**Parallel batches.** Parallel-safe: issue triage batches by label, docs/front-door audit, CI hardening tasks, and changelog drafting. Sequential: front-door audit → triage/templates → contribution path → release/security process → scope enforcement; inviting contributions before templates/CI exist multiplies maintainer load.
+**Skill routing.** GitHub operations: `github-ops`. Release/publish pipeline: `opensource-pipeline`. Docs governance: `living-docs-governance`. PR review standards: `code-review`. Branch/release workflow: `git-workflow`.
+**Memory.** Before starting, check memory for licence and governance decisions, recurring issue themes, release cadence, and security-report history (process only, no embargoed detail). Report back: triage state, release/versioning decisions, supply-chain controls, and project-health numbers.
+**Verification gate.** README/licence/support channels unambiguous, templates demand reproductions, release is versioned/changelogged/reproducible, publish rights least-privilege. Announcing a process that CI/permissions do not enforce fails.
+**Escalation.** Stop and ask before licence changes, breaking major releases, closing popular feature requests on scope grounds, or any public statement about a security issue — and never publish embargoed details.

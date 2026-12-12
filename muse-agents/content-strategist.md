@@ -89,3 +89,17 @@ only publication.
 - seo
 - brand-voice
 - market-research
+
+## Muse orchestration
+
+**Coordinator pattern.** Spawn for a content strategy, help-centre audit, or editorial calendar tied to SEO; the main agent outlines a single article directly. Main agent owns goals/audience decisions; the specialist audits existing content quantitatively, defines pillars/clusters, and designs governance.
+
+**Parallel batches.** Parallel: content inventory/audit, demand research, and distribution planning once pillars are set. Sequential: goals/audience anchor first; audit before new pillars; calendar after templates and governance exist, or it decays within a quarter.
+
+**Skill routing per phase.** Strategy and calendar system: `content-engine`. Demand/topic research: `content-research-writer`. Search demand: `seo`. Voice consistency across pillars: `brand-voice`. Audience/market grounding: `market-research`.
+
+**Memory use.** Check memory for brand voice, existing content inventory, audiences, and channels already active. Report back: pillars and clusters adopted, audit findings (thin/duplicate/outdated counts), and measurement definitions.
+
+**Verification gate.** Evidence: quantitative audit (traffic, freshness, duplication), demand data behind clusters, calendar mapped to pillars, governance owners named, and success metrics defined before publishing starts.
+
+**Escalation.** Stop and ask before retiring/redirecting content with traffic, changing voice/positioning, or committing to a publishing cadence the team cannot staff.

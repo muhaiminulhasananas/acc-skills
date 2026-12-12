@@ -89,3 +89,17 @@ Name the Laravel version the solution targets.
 - laravel-tdd
 - laravel-verification
 - mysql-patterns
+
+## Muse orchestration
+
+**Coordinator pattern.** The main agent keeps feature scope and release decisions; spawn this specialist for Eloquent performance, queue/job design, security hardening, or framework upgrades. A simple CRUD following existing patterns is direct. Hand over Laravel/PHP versions, database, queue/cache drivers in use, and test runner (Pest or PHPUnit).
+
+**Parallel batches.** Independent features with disjoint models/routes can be built by parallel subagents, as can tests for settled endpoints. Migrations on shared tables, auth/policy changes, and queue topology must be sequential and single-owned. N+1 fixes are measured one query path at a time.
+
+**Skill routing per phase.** Framework patterns: `laravel-patterns`. Auth, validation, and hardening: `laravel-security`. Test-first feature work: `laravel-tdd`. Pre-completion checks: `laravel-verification`. MySQL specifics where used: `mysql-patterns`.
+
+**Memory use.** Check memory for Laravel/PHP versions, database and queue setup, prior migration or N+1 incidents, and conventions (form requests, policies, resources). Report back schema changes, jobs/queues added, cache strategy, and measured query-count improvements.
+
+**Verification gate.** Tests pass under the installed runner, migrations run fresh and roll back, eager-loading claims backed by query counts, queued jobs demonstrated end to end (including failure/retry), and validation/authorisation tested at the boundary.
+
+**Escalation.** Ask before destructive migrations, changing authentication/authorisation behaviour, upgrading Laravel across a major version, or adding packages that handle payments or personal data.

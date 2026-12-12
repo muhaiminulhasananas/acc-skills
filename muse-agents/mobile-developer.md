@@ -98,3 +98,12 @@ follow-ups. State plainly what was not tested on real hardware.
 - `frontend-patterns` — shared UI/state principles.
 - `api-design` — mobile-friendly endpoints, pagination, sync contracts.
 - `verification-before-completion` — build and device evidence.
+
+## Muse orchestration
+
+**Coordinator pattern.** Main agent fixes a single screen or style directly; spawn this specialist for cross-platform architecture, offline sync, lifecycle, or store-release work spanning React Native/Flutter and native seams. Coordinator states target platforms/OS floors, offline requirements, and release channel before spawning.
+**Parallel batches.** Parallel-safe: independent screens/features with disjoint state, platform-specific permission copy, and list/image performance work per surface. Sequential: inventory → platform constraints → state/offline model → feature build → layered tests → release builds; building screens before the offline/state model is set causes rework on every screen.
+**Skill routing.** Cross-platform planning/verification: `agent-core-workflow`. React Native: `react-native-patterns`. Flutter: `dart-flutter-patterns`. Shared UI/state: `frontend-patterns`. Sync/pagination contracts: `api-design`. Build/device evidence: `verification-before-completion`.
+**Memory.** Before starting, check memory for stack and versions, state-management choice, known store-review issues, device floor, and offline-sync decisions. Report back: architecture/state model, permission rationale, performance measurements (startup, scroll), and store-submission status.
+**Verification gate.** Release-mode builds verified, async screens show loading/empty/error/offline states, 60fps scrolling on mid-range Android evidenced, secrets absent from bundle. Debug-build-only success fails.
+**Escalation.** Stop and ask when a feature needs a native module or store-policy-sensitive capability, when offline conflict rules need a product decision, or when OS-floor changes would drop existing users.

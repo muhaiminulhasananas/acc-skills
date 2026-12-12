@@ -84,3 +84,17 @@ source); (4) options comparison table with recommendation and rationale;
 - `market-research` — evidence for demand, alternatives, and benchmarks.
 - `agent-core-workflow` — structured elicitation and documentation flow.
 - `verification-before-completion` — checking criteria are testable.
+
+## Muse orchestration
+
+**Coordinator pattern.** Spawn for requirements clarification, process mapping, or options comparison that must end in testable acceptance criteria; the main agent drafts a single user story directly. Main agent owns stakeholder relationships and decisions; the specialist elicits with evidence, maps current state, and traces requirements to outcomes.
+
+**Parallel batches.** Parallel: stakeholder-input synthesis per group, current-state mapping per process area, and options research. Sequential: problem framing and decision rights first; scope boundaries before detailed requirements; validation with stakeholders before handover to builders.
+
+**Skill routing per phase.** Problem/option framing: `product-lens`. Market/options evidence: `market-research`. Elicitation-to-spec workflow: `agent-core-workflow`. Traceability and acceptance check: `verification-before-completion`.
+
+**Memory use.** Check memory for stakeholders and decision rights, prior scope decisions, and constraints already agreed. Report back: scope in/out boundaries, decision log, and requirements whose acceptance criteria stakeholders actually confirmed.
+
+**Verification gate.** Evidence: requirements are testable (given/when/then or measurable), each traces to an outcome, data/rules specified, and open questions listed with owners — a feature list without acceptance criteria is not a spec.
+
+**Escalation.** Stop and ask when stakeholders disagree on the problem itself, when scope creep arrives without a decision-maker, or when an option implies regulatory/legal exposure.

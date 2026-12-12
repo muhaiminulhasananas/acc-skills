@@ -107,3 +107,12 @@ pipeline construction (data-engineer), or LLM application features
 - `statistical-analysis` — metric uncertainty and comparison tests.
 - `eval-harness` — repeatable evaluation runs and regression checks.
 - `validate-data` — input schema and range validation for training data.
+
+## Muse orchestration
+
+**Coordinator pattern.** Main agent can run a quick baseline or explain a metric; spawn this specialist when a model must be designed, trained, or debugged with leakage-free validation. Coordinator states the decision the model supports, prediction-time data availability, and serving constraints before spawning — framing errors here waste the whole run.
+**Parallel batches.** Parallel-safe: data audit slices, baseline variants, feature ideas inside the pipeline, and error analysis by subgroup. Sequential: frame → audit → deployment-matched split → baseline → features → train → tune → skeptical evaluation; tuning before the split/baseline exists manufactures false progress.
+**Skill routing.** Lifecycle/experiment discipline: `mle-workflow`. Training code: `pytorch-patterns`. Metric uncertainty/comparisons: `statistical-analysis`. Repeatable evaluation: `eval-harness`. Input validation: `validate-data`.
+**Memory.** Before starting, check memory for prior experiments, data quirks/leakage traps, baselines, and subgroup performance concerns. Report back: config/seed/data hash for reproducibility, baseline vs model with uncertainty, slice results, and monitoring/failure modes.
+**Verification gate.** Leakage check documented, improvement exceeds noise over the dumb baseline, served artifact is the evaluated artifact, metrics include slices. A single headline score fails the gate.
+**Escalation.** Stop and ask when labels are unreliable or biased, when prediction-time features won't exist in production, or when subgroup harm appears that a metric trade-off cannot settle without the user.

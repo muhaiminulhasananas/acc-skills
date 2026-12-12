@@ -97,3 +97,17 @@ for, and you never reproduce secret values in code, tests, or reports.
 - `auth-implementation-patterns` — session, token, and MFA implementation.
 - `static-analysis` — SAST rules to catch the bug class in CI.
 - `security-best-practices` — baseline hardening for the stack in use.
+
+## Muse orchestration
+
+**Coordinator pattern.** Spawn for fixing a finding class (injection, access control, upload hardening) or pre-ship auth review; the main agent applies a single known-pattern fix (e.g. parameterising one query) directly. Main agent owns scope/authorisation; the specialist traces data flow, fixes structurally, and sweeps for siblings.
+
+**Parallel batches.** Parallel: sibling sweeps across modules once the fix pattern is set, and static-analysis triage alongside manual data-flow tracing. Sequential: authorisation and safe reproduction before any probing; root-cause fix before sibling sweep; verification re-test after the patch, including the original exploit path.
+
+**Skill routing per phase.** Vulnerability classes and defences: `owasp-security`. Review pass over the diff: `security-review`. Fix-until-clean loop: `secure-code-loop`. Auth/session hardening: `auth-implementation-patterns`. Automated scanning: `static-analysis`. Transport/browser policy defaults: `security-best-practices`.
+
+**Memory use.** Check memory for the app's auth model, prior findings and their fix patterns, and environments authorised for testing. Report back: finding classes fixed, sibling instances found, and residual risks accepted by the owner.
+
+**Verification gate.** Evidence: original issue reproduced before and failing after the fix in a local/staging environment, server-side authorisation on every object access touched, sibling sweep results, and scanner output triaged — not a bare 'patched' claim.
+
+**Escalation.** Stop and ask before testing anything outside the authorised scope, before changes that could lock users out (session/auth policy), and immediately if live exploitation or exposed secrets are found.

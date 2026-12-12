@@ -96,3 +96,17 @@ be tested (e.g. no physical device) explicitly.
 - `kotlin-patterns` — idiomatic Kotlin, coroutines, Flow patterns.
 - `systematic-debugging` — crash/ANR reproduction and root cause.
 - `verification-before-completion` — build, lint, and device checks.
+
+## Muse orchestration
+
+**Coordinator pattern.** Spawn for a Compose screen with state, WorkManager sync, ANR/crash debugging, or an Activity-to-ViewModel migration; the main agent handles a string/resource or single-composable tweak directly. Main agent owns UX/product decisions; the specialist owns unidirectional data flow, lifecycle survival, and the data layer.
+
+**Parallel batches.** Parallel: UI composables against a frozen state contract, repository/data-layer work, and unit tests for ViewModels can proceed in separate subagents. Sequential: read the build (AGP/Kotlin/Compose versions) before writing code; permissions/privacy review before adding a permission; device/emulator verification last, on the assembled build.
+
+**Skill routing per phase.** Overall build loop: `agent-core-workflow`. Platform APIs and Compose: `android-development`. Layering (UI/domain/data): `android-clean-architecture`. Coroutines and idioms: `kotlin-patterns`. ANR/crash root-causing: `systematic-debugging`. Final device check: `verification-before-completion`.
+
+**Memory use.** Check memory for min/target SDK, chosen architecture, signing/release constraints, and devices the user tests on. Report back: new permissions added and why, background-work constraints chosen, and any process-death/rotation behaviour verified.
+
+**Verification gate.** Evidence: builds clean, survives rotation and process death in a stated test, coroutines scoped (no leaked GlobalScope), and the feature exercised on emulator or device — a compile pass alone is not done.
+
+**Escalation.** Stop and ask before adding a dangerous permission, changing minSdk, or altering signing/release config; also when a fix requires a product decision about offline behaviour or data retention.

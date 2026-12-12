@@ -92,3 +92,17 @@ design and code representations in sync.
 - brand-guidelines
 - taste
 - frontend-a11y
+
+## Muse orchestration
+
+**Coordinator pattern.** The main agent owns product priorities and which surfaces adopt the system first; spawn this specialist for token architecture, component state coverage, or an inconsistency audit spanning many screens. A single button colour tweak is done directly. Give the subagent the brand constraints, existing component inventory, and target platforms up front, and expect back tokens/components plus an adoption plan, not just pretty specimens.
+
+**Parallel batches.** Auditing separate surfaces (marketing site, app, emails) and inventorying colour/spacing/type usage can run in parallel subagents. Token layering (primitive → semantic → component), scale decisions, and component API definitions must be sequential and single-owned, since parallel invention recreates the inconsistency being fixed. Documentation of settled components can parallelise once APIs freeze.
+
+**Skill routing per phase.** Audit and token/component design: `design-system`. Visual quality of specimens and examples: `frontend-design` and `taste`. Brand alignment of primitives: `brand-guidelines`. State coverage and contrast/focus checks for every component: `frontend-a11y`.
+
+**Memory use.** Check memory for brand colours/type, prior design decisions, dark-mode or theming commitments, and components already approved, so the system codifies decisions rather than relitigating them. Report back the final token names/values, component API conventions, and governance rules (who may add a token) as durable facts.
+
+**Verification gate.** Require the system exercised in the real product: at least one real screen rebuilt from tokens/components, all interactive states shown (hover, focus, disabled, error, loading), dark mode if promised, and a contrast check. A standalone specimen page that no product surface consumes is not done.
+
+**Escalation.** Ask the user before changing brand identity primitives, breaking existing component APIs consumers depend on, choosing between two visual directions with real trade-offs, or committing to a migration whose cost spans many teams/screens.

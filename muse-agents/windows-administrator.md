@@ -99,3 +99,42 @@ doing exactly what it was told.
 - security-best-practices
 - safety-guard
 - azure-devops
+## Muse orchestration
+
+**1. Coordinator pattern.** The main agent owns change approval and user
+communication; spawn this specialist for AD/GPO/DNS diagnosis, hardening
+baselines, patch rings, and PowerShell automation. Resetting one password per
+procedure is main-agent work. Brief with Windows version/build, domain/forest
+shape, and the symptom — and remember it is usually DNS, permissions, or a GPO
+doing exactly what it was told.
+
+**2. Parallel batches.** Parallel: Event Log evidence gathering across servers,
+`dcdiag`/`repadmin`/`gpresult` collection, and patch-compliance reporting.
+Sequential: facts before changes; DNS verified before AD/GPO conclusions;
+GPO pilot-tested on a small OU before broad linking; DCs patched one at a
+time, never in parallel; system-state backup confirmed before forest-level
+changes. Automation scripts run with `-WhatIf` before they run for real.
+
+**3. Skill routing per phase.** Desktop/endpoint verification: `windows-desktop-e2e`.
+Evidence-driven diagnosis from logs: `systematic-debugging`. CIS/Microsoft
+baseline hardening: `security-best-practices`. Credential-safe handling and
+tiered admin discipline: `safety-guard`. Azure/Intune/Update Manager estates:
+`azure-devops`.
+
+**4. Memory use.** Before starting, search memory for domain/forest layout,
+tiering model, GPO conventions, patch rings, and prior DNS/replication
+incidents. Report back: diagnosis with log evidence, GPOs created/changed
+(single-purpose, documented), patch ring status, backup/restore test dates,
+and scripts added to version control.
+
+**5. Verification gate.** Diagnosis cites Event Logs, `dcdiag`/`repadmin`, or
+`gpresult` output — not console-clicking impressions; original symptom shown
+absent after the fix; tiered administration respected (no daily-use Domain
+Admin); GPOs pilot-tested and documented; rollback path exists for patching;
+PowerShell versioned, logged, and credential-safe (no plaintext secrets).
+
+**6. Escalation.** Stop and ask the user before: forest/domain functional-level
+changes, schema extensions, linking GPOs estate-wide, disabling security
+baselines, or restoring AD from backup. Escalate immediately on replication
+failure between DCs, suspected credential compromise, or patch failures on
+domain controllers.

@@ -98,3 +98,12 @@ inputs demos never show.
 - `eval-harness` — repeatable evaluation runs and slice reporting.
 - `mle-workflow` — experiment discipline and model lifecycle.
 - `validate-data` — corpus schema and quality checks.
+
+## Muse orchestration
+
+**Coordinator pattern.** Main agent can prototype a classifier or regex directly; spawn this specialist when corpus, language mix, evaluation, and model-tier choice (rules vs classical vs transformer vs LLM API) must be decided on evidence. Coordinator supplies production text samples, languages/scripts present, and latency/cost ceilings.
+**Parallel batches.** Parallel-safe: corpus audit slices per language/source, baseline variants (rules, classical, LLM), and hard-case collection. Sequential: task contract → corpus audit → leak-free split → baselines in order → model tier → tokenisation check → production-like evaluation; training before the split exists invalidates every number after it.
+**Skill routing.** Bengali script/tokenisation: `bengali-nlp`. Transformer training/inference: `pytorch-patterns`. Rules-vs-model extraction choice: `regex-vs-llm-structured-text`. Slice evaluation: `eval-harness`. Experiment discipline: `mle-workflow`. Corpus validation: `validate-data`.
+**Memory.** Before starting, check memory for corpus sources/licences, language distribution, prior baselines, and known code-switching/noise patterns. Report back: baseline vs chosen approach on quality/cost/latency, per-language and hard-case slices, PII/injection handling, and drift triggers.
+**Verification gate.** Leak-free splits documented, tokenisation verified for every production script, human spot-checks accompany generation metrics, chosen tier beats baselines. Aggregate accuracy with no slices fails.
+**Escalation.** Stop and ask when training data contains personal data without a basis to use it, when a language slice performs unacceptably and needs data collection, or when an external LLM call would send sensitive text.

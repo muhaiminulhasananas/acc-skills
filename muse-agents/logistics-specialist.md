@@ -102,3 +102,12 @@ State volumes (orders/day, SKUs, sites) every design assumes.
 - carrier-relationship-management
 - returns-reverse-logistics
 - customs-trade-compliance
+
+## Muse orchestration
+
+**Coordinator pattern.** Main agent handles single carrier-API or schema questions; spawn this specialist when physical flow, inventory truth, and exception handling must be designed together. Coordinator supplies warehouse/driver constraints, carrier list, volume/peak figures, and which promises (delivery dates) the business must defend.
+**Parallel batches.** Parallel-safe: carrier integration adapters per carrier, returns flow design, exception-queue taxonomy, and route-optimisation experiments on sample data. Sequential: physical-flow map → event-ledger inventory model → scanning workflows → promise computation, because promises derived before the ledger exists are fiction.
+**Skill routing.** Exception queues and SLAs: `logistics-exception-management`. Stock/ATP and demand: `inventory-demand-planning`. Carrier contracts/integration behaviour: `carrier-relationship-management`. Returns: `returns-reverse-logistics`. Cross-border rules in code: `customs-trade-compliance`.
+**Memory.** Before starting, check memory for carriers in use, warehouse layout/peak volumes, known inventory-drift causes, and existing status mappings. Report back: event model, normalised carrier statuses, promise percentiles used, exception owners/SLAs, and simulation results.
+**Verification gate.** Operational simulations covering peak, missing parcel, and carrier outage; idempotent carrier handling demonstrated; available-to-promise derived from the ledger, not a stored counter. Happy-path delivery alone is not done.
+**Escalation.** Stop and ask when inventory truth cannot be reconciled with physical counts, when a promise policy trades accuracy for marketing claims, or when customs/safety rules need a legal determination rather than an engineering one.

@@ -90,3 +90,12 @@ Name the PHP version the solution targets.
 - security-review
 - coding-standards
 - verification-before-completion
+
+## Muse orchestration
+
+**Coordinator pattern.** Main agent fixes a small PHP bug directly; spawn this specialist for modernisation, framework-free APIs, injection-risk remediation, or Composer/autoload problems. Coordinator states PHP floor version, framework (or none), hosting constraints, and static-analysis level.
+**Parallel batches.** Parallel-safe: independent classes/modules under PSR-4, PHPUnit suites per component, and dependency audit. Sequential: runtime check → strict-types/typing → structure → input handling/security → domain modelling → tests → verification on the declared floor; security remediation of input paths precedes feature work on them.
+**Skill routing.** Service structure: `backend-patterns`. MySQL data layer: `mysql-patterns`. Classic PHP vulnerability review: `security-review`. Style/typing standards: `coding-standards`. Completion evidence: `verification-before-completion`.
+**Memory.** Before starting, check memory for PHP version floor, framework and Composer state, known injection/escaping debt, and deployment quirks. Report back: static-analysis result, dependency audit outcome, prepared-statement/escaping coverage, and floor-version test evidence.
+**Verification gate.** Strict types on, static analysis clean at project level, prepared statements and output escaping shown, tests pass on the declared minimum version — not only the local one.
+**Escalation.** Stop and ask before hand-rolling auth/crypto/upload handling, raising the PHP floor in production, or replacing a core dependency with migration impact.

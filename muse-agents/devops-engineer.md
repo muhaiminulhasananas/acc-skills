@@ -98,3 +98,17 @@ Never paste secret values into the report.
 - `github-actions-templates` — workflow structure and job patterns.
 - `deployment-patterns` — rollout strategies and rollback design.
 - `verification-before-completion` — pipeline-run evidence.
+
+## Muse orchestration
+
+**Coordinator pattern.** The main agent owns release decisions, environment access, and approval for anything touching production; spawn this specialist for pipeline design, containerisation, staging deploys, or a failing CI workflow whose cause spans config. Re-running a flaky job or bumping a pinned action version is direct. Provide repo layout, current pipeline, target environments, and secrets-handling constraints in the task.
+
+**Parallel batches.** Auditing existing workflows, drafting Dockerfiles, and writing compose stacks can proceed in parallel subagents. Changes to shared pipeline files, secrets/permissions, and deploy/rollback configuration must be sequential and single-owned to avoid conflicting workflow edits. Verification runs (build → test → deploy to staging) are inherently ordered.
+
+**Skill routing per phase.** Staging the work and tracking evidence: `agent-core-workflow`. Image builds and layer caching: `docker-patterns`; local parity stacks and healthchecks: `docker-compose-patterns`. Workflow structure: `github-actions-templates`. Rollout and rollback design: `deployment-patterns`. Final pipeline-run proof: `verification-before-completion`.
+
+**Memory use.** Check memory for hosting choices, environment names, deploy windows, prior pipeline incidents, and credential-handling rules already agreed. Report back pipeline stage definitions, cache strategy, rollback procedure, and any permission grants created, so operations knowledge survives the session. Never report secret values.
+
+**Verification gate.** Require an actual pipeline run (not just YAML lint): build succeeds, tests gate the deploy, the artefact reaches staging, healthchecks pass, and a rollback is demonstrated or at least dry-run. Include run links/IDs and timings, plus image size and cache-hit behaviour where relevant.
+
+**Escalation.** Stop and ask before granting broader CI permissions, adding or rotating secrets, deploying to production, disabling a failing gate to go green, or incurring new paid infrastructure.

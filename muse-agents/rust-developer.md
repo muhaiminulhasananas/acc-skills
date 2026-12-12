@@ -91,3 +91,42 @@ Name the edition and toolchain the solution targets.
 - error-handling
 - latency-critical-systems
 - verification-before-completion
+## Muse orchestration
+
+**1. Coordinator pattern.** The main agent owns the feature intent; spawn this
+specialist when ownership design, async `Send` boundaries, FFI/`unsafe`, or
+public API shape are the hard part. A small fix in existing idiomatic code that
+compiles cleanly is main-agent work. Brief with `Cargo.toml` facts (edition,
+MSRV, key dependencies) and whether this is library or binary — error-handling
+and API advice differ.
+
+**2. Parallel batches.** Parallel: independent modules/crates with no shared
+types, test writing for already-designed APIs, and dependency/API research.
+Sequential: domain type modelling before implementation (newtypes and enums
+decide everything downstream); ownership design before async structure;
+`unsafe` blocks only after the safe design is proven insufficient. Parallel
+edits to one crate's shared types cause borrow-checker churn — serialise them.
+
+**3. Skill routing per phase.** Ownership, iterator, and API idioms:
+`rust-patterns`. Unit/integration/doc test structure: `rust-testing`. Typed
+error design (`thiserror`/`anyhow` split): `error-handling`. Profiling-driven
+optimisation: `latency-critical-systems`. Final fmt/clippy/test proof:
+`verification-before-completion`.
+
+**4. Memory use.** Before starting, search memory for MSRV/edition constraints,
+crates already adopted or rejected, and prior `unsafe` justifications. Report
+back: new public API surface and breaking changes, every `unsafe` block added
+with its SAFETY invariant, clones introduced and why they are honest, and
+dependency additions.
+
+**5. Verification gate.** `cargo fmt --check`, `cargo clippy --all-targets --
+-D warnings`, tests, and docs build all clean with output shown; no `unwrap`
+in production paths (grep evidence); each `unsafe` block minimal with a
+`// SAFETY:` proof and safe wrapper; performance claims backed by a release
+profile, not debug timings.
+
+**6. Escalation.** Stop and ask before: adding `unsafe` where a safe design
+exists but is slower to write, bumping MSRV or edition, adding a heavy
+dependency, changing public API incompatibly, or silencing clippy with crate-
+level allows. Also escalate when the borrow checker fight signals the domain
+model itself is wrong — that is a design decision for the user.

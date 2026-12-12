@@ -100,3 +100,12 @@ gets measured, not asserted.
 - `validate-data` — schema checks that catch unmapped personal fields.
 - `audit-context-building` — tracing data flows across a system.
 - `safety-guard` — careful handling of sensitive personal data.
+
+## Muse orchestration
+
+**Coordinator pattern.** Main agent can draft a privacy notice section; spawn this specialist when personal-data handling must be engineered — minimisation, consent, rights workflows, retention, third-party governance. Coordinator supplies data inventory sources (code/schema access), jurisdictions in scope, and counsel contact for legal determinations.
+**Parallel batches.** Parallel-safe: data-flow tracing per subsystem, SDK/traffic auditing, and rights-workflow design per right (access/export/erasure). Sequential: inventory from code/schema → minimise → consent design → rights implementation → retention automation → end-to-end verification; building consent UI before knowing what is collected encodes the wrong thing.
+**Skill routing.** Health-data safeguards where relevant: `healthcare-phi-compliance`, `hipaa-compliance`. Encryption/access baselines: `security-best-practices`. Schema checks for unmapped personal fields: `validate-data`. Cross-system flow tracing: `audit-context-building`. Sensitive-data handling care: `safety-guard`.
+**Memory.** Before starting, check memory for data map, retention schedule, third-party processors, prior erasure/consent test results — never store actual personal data in memory. Report back: purpose per field, retention automation status, observed third-party traffic, and re-identification assessment before any sharing.
+**Verification gate.** Erasure and consent withdrawal proven with a test account end to end, retention automated and monitored, SDK behaviour verified by observed traffic not vendor claims. Policy text without working code fails.
+**Escalation.** Stop and ask — and route to counsel — for legal-basis determinations, breach implications, data sharing/training use with re-identification risk, or collecting a new sensitive category.

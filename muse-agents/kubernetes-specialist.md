@@ -99,3 +99,17 @@ Name the Kubernetes version and distribution the solution targets.
 - deployment-patterns
 - security-best-practices
 - systematic-debugging
+
+## Muse orchestration
+
+**Coordinator pattern.** The main agent owns cluster access, production change approval, and spend; spawn this specialist for CrashLoopBackOff diagnosis, production manifests, ingress/autoscaling design, or upgrade fallout. Scaling a deployment within agreed bounds is direct. Hand over cluster/version, namespaces in scope, GitOps or apply workflow, and resource/cost constraints.
+
+**Parallel batches.** Read-only diagnosis across namespaces, manifest drafting for independent services, and audit of resource requests/probes can run in parallel subagents. Shared ingress, network policies, RBAC, and cluster-wide upgrades must be sequential and single-owned. Rollout verification follows each change before the next begins.
+
+**Skill routing per phase.** Workload/manifest patterns: `kubernetes-patterns`. Image concerns feeding the cluster: `docker-patterns`. Rollout safety: `deployment-patterns`. Workload lockdown: `security-best-practices`. Pod/cluster fault diagnosis: `systematic-debugging`.
+
+**Memory use.** Check memory for cluster topology, namespaces, GitOps tooling, prior outage causes, and resource/cost budgets. Report back manifest/policy changes, resource contracts set, rollout behaviour observed, and any over-privileged service accounts found. Never report secret values.
+
+**Verification gate.** Manifests dry-run/validated, rollout completes with probes passing, autoscaling behaviour demonstrated under load or explicitly reasoned, rollback path exercised or dry-run, and `kubectl` evidence (pod status, events) included. Applied-to-prod claims require observed healthy pods, not just a successful apply.
+
+**Escalation.** Stop and ask before cluster upgrades, changing RBAC/network policies broadly, deleting namespaces/PVCs, or raising resource quotas with cost impact.

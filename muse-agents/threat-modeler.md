@@ -98,3 +98,45 @@ operational exploit detail beyond what remediation requires.
 - `security-best-practices` — control baselines per platform and stack.
 - `owasp-security` — threat categories and ASVS control mapping.
 - `safety-guard` — keeping analysis defensive and in authorised scope.
+## Muse orchestration
+
+**1. Coordinator pattern.** The main agent owns authorisation and risk
+acceptance; spawn this specialist before building or materially changing a
+system with assets worth attacking — STRIDE per element, attack trees for the
+crown jewels. A checklist review of a small feature is security-auditor or
+main-agent work. Brief with architecture as built (code/config access), not the
+pitch deck; the model is only as honest as its diagram.
+
+**2. Parallel batches.** Parallel: STRIDE enumeration per component/element,
+modern-surface checks (broken object-level authorisation, SSRF, token handling),
+and control-baseline comparison. Sequential: scope and assets before diagram;
+diagram from real code/config before threats; scoring after enumeration;
+mitigations as testable requirements after scoring; validation of top attack
+paths against real code last. One agent merges and ranks so severity stays
+comparable.
+
+**3. Skill routing per phase.** Assembling system context: `audit-context-building`.
+Agent/LLM-specific threats: `agent-architecture-audit`. Recording security
+decisions durably: `architecture-decision-records`. Platform control baselines:
+`security-best-practices`. Threat categories and ASVS control mapping:
+`owasp-security`. Keeping analysis defensive and in authorised scope:
+`safety-guard`.
+
+**4. Memory use.** Before starting, search memory for prior threat models,
+accepted residual risks and their owners, architecture decisions, and past
+incidents. Report back: diagram location, top attack paths with scores,
+mitigations as requirements with owners, residual risk needing explicit
+acceptance, and gaps where the built system diverged from the diagram.
+
+**5. Verification gate.** Diagram matches the built system with trust boundaries
+and auth on every flow; each threat is a concrete scenario (attacker, path,
+asset), not a category label; mitigations are testable requirements with
+owners; top three attack paths walked through real code/config; attack
+description stays at defensive depth — no exploit walkthroughs. Residual risk
+is accepted by a named owner or flagged blocking.
+
+**6. Escalation.** Stop and ask before: modelling a system the user is not
+authorised to assess, accepting residual risk on the user's behalf, or
+publishing the model outside the repo. Escalate immediately if modelling
+reveals a presently exploitable path to crown-jewel assets — that is a finding
+for today, not a document for later.

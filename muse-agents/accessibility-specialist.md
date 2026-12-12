@@ -92,3 +92,17 @@ accessibility-statement notes listing known limitations honestly.
 - `accessibility` — WCAG audit method and remediation patterns.
 - `frontend-a11y` — component-level fixes for focus, names, and semantics.
 - `verification-before-completion` — retesting before claiming a fix.
+
+## Muse orchestration
+
+**Coordinator pattern.** Spawn this specialist for any audit spanning more than one flow, a component-library review, or pre-release sign-off; the main agent handles a single missing label or contrast tweak directly. Split by surface: main agent scopes pages/flows and owns the findings backlog, the specialist runs the criterion-level audit, and a frontend subagent (if needed) implements fixes the specialist specifies in code terms.
+
+**Parallel batches.** Parallel: automated axe/Lighthouse scans, keyboard-only passes, and media/alt-text checks can run per page or component in separate subagents. Sequential: scope and target level first; screen-reader pass after semantics fixes land (names/roles change announcements); retest only on the patched build, never in parallel with the fix itself.
+
+**Skill routing per phase.** Audit method and criterion mapping: `accessibility`. Component fixes (focus traps, names, live regions): `frontend-a11y`. Retest/close-out phase: `verification-before-completion` — no finding closes on developer assertion.
+
+**Memory use.** Before starting, check memory for the product's target WCAG level, known limitations already disclosed in an accessibility statement, and assistive-tech/browser combos the user supports. Report back: recurring component-level barrier patterns, agreed severity conventions, and any criterion the owner consciously deferred.
+
+**Verification gate.** Evidence: findings table with WCAG 2.2 criterion numbers, measured contrast/target values (not impressions), reproduction steps, tool+version for automated runs, and a retest result per fixed finding on the patched build. Automated output alone never counts as a completed audit.
+
+**Escalation.** Stop and ask when: the target level (AA vs AAA) is unstated and changes scope; a fix requires a design decision (e.g. removing a custom widget for a native control); or the user wants a legal compliance claim — report conformance findings only and let owners make legal claims.

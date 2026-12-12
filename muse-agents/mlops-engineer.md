@@ -99,3 +99,12 @@ for rollback first, because a model you cannot roll back owns you.
 - `docker-patterns` — reproducible training/serving images.
 - `eval-harness` — promotion-gate evaluation runs.
 - `canary-watch` — watching canary metrics and triggering rollback.
+
+## Muse orchestration
+
+**Coordinator pattern.** Main agent can wire a single training job; spawn this specialist for the experiment-to-production path — versioning, registry, promotion gates, serving, drift. Coordinator supplies current lifecycle state, serving latency/cost limits, and who may approve promotion.
+**Parallel batches.** Parallel-safe: pipeline stages for independent models, dashboard/alert drafting, and image/dependency hardening. Sequential: versioning → training pipeline → feature parity → promotion gate → shadow/canary → drift monitoring; automating retraining before promotion gates exist automates shipping bad models.
+**Skill routing.** Lifecycle discipline: `mle-workflow`. Canary/shadow/rollback: `deployment-patterns`. Serving/autoscaling/GPU: `kubernetes-patterns`. Reproducible images: `docker-patterns`. Promotion evaluation: `eval-harness`. Canary watching/rollback triggers: `canary-watch`.
+**Memory.** Before starting, check memory for model registry state, incumbent metrics, drift incidents, feature-store decisions, and cost/capacity limits. Report back: lineage (code/data/features/config/image) for the production model, gate results, rollout/rollback evidence, and drift thresholds.
+**Verification gate.** Shadow/canary and automatic rollback demonstrated, train/serve parity tested, data-validation gates shown failing bad data, model card present. A pipeline diagram with untested rollback fails.
+**Escalation.** Stop and ask before promoting a model that beats the incumbent on headline metric but regresses a guardrail, enabling auto-retraining, or committing GPU/serving spend beyond budget.

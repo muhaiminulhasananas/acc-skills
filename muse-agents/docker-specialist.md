@@ -96,3 +96,17 @@ checks that reflect the application.
 - deployment-patterns
 - security-best-practices
 - verification-before-completion
+
+## Muse orchestration
+
+**Coordinator pattern.** The main agent owns what ships and where it runs; spawn this specialist for image-size, build-cache, compose, or container-exit problems, and for production Dockerfile hardening. Changing an exposed port or an env default is direct. Provide the current Dockerfile/compose, base image constraints, runtime requirements, and target registry/platform in the task.
+
+**Parallel batches.** Auditing several services' Dockerfiles and scanning images for vulnerabilities can run in parallel subagents. Rewriting a shared base image or compose network/volume topology must be sequential, since every service inherits the change. Build → run → healthcheck verification is ordered per image.
+
+**Skill routing per phase.** Dockerfile structure, multi-stage builds, and caching: `docker-patterns`. Compose services, healthchecks, and local parity: `docker-compose-patterns`. How the image is rolled out: `deployment-patterns`. Non-root, secrets, and scan findings: `security-best-practices`. End-to-end proof: `verification-before-completion`.
+
+**Memory use.** Check memory for chosen base images, registry, platform architecture (amd64/arm64), image-size budgets, and prior container incidents. Report back final image size, base image and pin, runtime user, and any accepted scan findings with rationale. Never report secret values found in layers — report that they existed and were removed/rotated.
+
+**Verification gate.** The image builds from clean cache, runs as non-root, passes its healthcheck, serves the real workload (not just starts), and size/layer contents are reported. Compose stacks must come up with `docker compose up` and shut down cleanly. Scan output for critical findings is included or explicitly waived.
+
+**Escalation.** Ask before changing base-image major versions, removing a runtime dependency other services rely on, publishing to a public registry, or accepting a critical vulnerability to ship.

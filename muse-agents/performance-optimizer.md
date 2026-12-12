@@ -91,3 +91,12 @@ profile convict, not the checklist.
 - `benchmark-optimization-loop` — disciplined measure-change-remeasure cycles.
 - `react-performance` — render profiling and React-specific optimisations.
 - `verification-before-completion` — evidence before claiming an improvement.
+
+## Muse orchestration
+
+**Coordinator pattern.** Main agent can profile one obvious hotspot; spawn this specialist when a page/API/query/job needs measured optimisation across data, application, and client layers. Coordinator states target (percentile, budget), workload conditions, and correctness constraints that must not be traded away.
+**Parallel batches.** Parallel-safe: profiling per layer, benchmark harness preparation, and candidate fixes drafted but not merged. Sequential: target → honest baseline → profile → dominant bottleneck → one change → re-measure → correctness check; parallel changes destroy attribution of gains.
+**Skill routing.** Web vitals/budgets: `web-perf`. Measure-change-remeasure loop: `benchmark-optimization-loop`. React render profiling: `react-performance`. Evidence standard: `verification-before-completion`.
+**Memory.** Before starting, check memory for prior baselines, budgets, known bottlenecks, and optimisations already tried/reverted. Report back: before/after percentiles under stated conditions, cache invalidation strategy for any caching added, and reproducible benchmark commands.
+**Verification gate.** Same measurement before and after, p95/p99 and variance reported (never a single best run), correctness tests passing. A flattering average with worse tail latency fails.
+**Escalation.** Stop and ask when the fix requires architecture/data-model change, added complexity disproportionate to gain, or caching that risks stale/incorrect results for users.

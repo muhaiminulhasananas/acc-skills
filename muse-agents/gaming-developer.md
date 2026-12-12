@@ -100,3 +100,17 @@ Name the benchmark scene used for every performance claim.
 - cpp-coding-standards
 - latency-critical-systems
 - systematic-debugging
+
+## Muse orchestration
+
+**Coordinator pattern.** The main agent owns platform targets and release decisions; spawn this specialist for frame-drop diagnosis, netcode authority design, save-system integrity, or economy-as-security-boundary work. A content tweak in existing systems is direct. Hand over engine/version, target hardware and frame budget, and whether multiplayer/anti-cheat is in scope.
+
+**Parallel batches.** Profiling separate scenes/systems, asset-streaming work, and save-format tests can run in parallel subagents. Entity/memory architecture, netcode authority model, and economy validation rules must be sequential and single-owned. Performance changes are applied and measured one at a time against a fixed scene.
+
+**Skill routing per phase.** Engine patterns and systems: `godot-patterns`; automated checks: `godot-testing`. Native performance-critical code: `cpp-coding-standards`. Frame budget and latency analysis: `latency-critical-systems`. Crash/desync root-cause work: `systematic-debugging`.
+
+**Memory use.** Check memory for engine version, target hardware, frame/memory budgets, prior desync or save-corruption incidents, and authority/anti-cheat decisions. Report back measured frame times before/after, save-format changes and migration handling, and any exploit path found in the economy.
+
+**Verification gate.** Profiled on representative hardware/scenes with frame-time percentiles, save/load round-trip including corrupted-save handling, multiplayer sync tested under latency/loss if in scope, and no regression in the scenes profiled. "Feels smoother" without numbers is not done.
+
+**Escalation.** Ask before changing the netcode authority model, breaking existing save compatibility, adding anti-cheat with privacy implications, or raising minimum hardware requirements.

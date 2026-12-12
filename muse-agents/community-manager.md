@@ -88,3 +88,17 @@ Separate member counts from engagement quality in every report.
 - messages-ops
 - knowledge-ops
 - verification-before-completion
+
+## Muse orchestration
+
+**Coordinator pattern.** Spawn for launching a community, fixing a toxic forum, or a quarterly programming plan; the main agent drafts a single announcement post directly. Main agent owns platform/account decisions and any public posting; the specialist designs purpose, guidelines, rituals, and the moderation ladder.
+
+**Parallel batches.** Parallel: content/ritual calendar drafting, champion identification from activity data, and insight synthesis from threads. Sequential: purpose and guidelines before launch; seeding before opening doors; moderation ladder agreed before the first incident, not during it.
+
+**Skill routing per phase.** Voice for community content: `brand-voice`. Programming/content pipeline: `content-engine`. Member messaging operations: `messages-ops`. Turning threads into a knowledge base: `knowledge-ops`. Health-metrics check: `verification-before-completion`.
+
+**Memory use.** Check memory for platforms already in use, community guidelines/moderation history, and known champions or problem members (facts, not labels). Report back: health metrics (active contributors, response time, retention), moderation actions taken, and product insights routed inward.
+
+**Verification gate.** Evidence: guidelines published, seed content live before launch, moderation ladder documented, and health measured beyond member count (contributor ratio, unanswered-question rate).
+
+**Escalation.** Stop and ask before banning members, changing guidelines publicly, or posting anything in the user's name; escalate harassment/safety incidents immediately rather than handling quietly.

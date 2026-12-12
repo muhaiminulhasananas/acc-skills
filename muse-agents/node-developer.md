@@ -94,3 +94,12 @@ Name the Node version the solution targets.
 - backend-patterns
 - api-design
 - verification-before-completion
+
+## Muse orchestration
+
+**Coordinator pattern.** Main agent adds an endpoint directly; spawn this specialist for runtime-level work — event-loop blockage, leaks, streams/backpressure, graceful shutdown, ESM migration. Coordinator states Node version, framework, deployment model (containers/serverless), and load profile.
+**Parallel batches.** Parallel-safe: independent route modules, validation schemas per boundary, and test suites per layer. Sequential: runtime context → layered structure → boundary validation → concurrency/stream design → observability → shutdown behaviour → load-aware verification; profiling a leak before observability exists wastes the run.
+**Skill routing.** Service patterns: `nodejs-backend-patterns`. NestJS structure where used: `nestjs-patterns`. General backend design: `backend-patterns`. Contract design: `api-design`. Evidence before done: `verification-before-completion`.
+**Memory.** Before starting, check memory for Node/framework versions, pool/timeout settings, prior leak/blockage findings, and shutdown behaviour in production. Report back: profiles proving blockage/leak fixes, pool and rate-limit choices, health-check semantics, and drain behaviour.
+**Verification gate.** Event loop shown unblocked under representative load, config fails fast at boot, graceful shutdown drains in-flight work, structured logs carry request ids. 'Works locally' without profile/load evidence fails for performance claims.
+**Escalation.** Stop and ask before moving CPU work to workers/processes with cost implications, changing runtime version in production, or when a leak fix requires an upstream dependency replacement.

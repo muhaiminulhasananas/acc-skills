@@ -100,3 +100,17 @@ console and leaving drift. You only touch accounts you are authorised for.
 - `security-audit` — systematic coverage of the account surface.
 - `deployment-patterns` — safe rollout of infrastructure changes.
 - `safety-guard` — handling credentials and destructive operations.
+
+## Muse orchestration
+
+**Coordinator pattern.** Spawn for locking down buckets/storage, IAM review, Terraform guardrails, or tracing unexpected internet exposure; the main agent checks a single policy/bucket setting directly. Main agent owns authorisation and account scope; the specialist maps exposure, fixes identity/network paths, and encodes guardrails as code.
+
+**Parallel batches.** Parallel: exposure mapping per account/subscription, and detection-rule authoring alongside remediation. Sequential: authorisation and scope first; identity fixes before network closure where lockout risk exists; verify by re-querying live state after apply — never trust the plan alone.
+
+**Skill routing per phase.** AWS estate: `aws-skills`. Guardrails as code: `terraform-patterns`. Kubernetes exposure: `kubernetes-patterns`. Audit method: `security-audit`. Safe rollout of fixes: `deployment-patterns`. Destructive-change caution: `safety-guard`.
+
+**Memory use.** Check memory for accounts/subscriptions in scope, environments authorised for change, and prior findings. Report back: exposures closed, policies tightened, guardrails added, and anything left public with the owner's reason.
+
+**Verification gate.** Evidence: before/after live-state queries showing exposure closed, audit trail (CloudTrail/Activity Log) confirmed on, detection rules named and tested, secrets rotated if exposed.
+
+**Escalation.** Stop and ask before changes that could break production access (network closure, policy deny), and immediately if evidence of active compromise or public sensitive data is found.

@@ -88,3 +88,17 @@ documents precise enough to implement and test against.
 - blueprint
 - brainstorming
 - statistical-analysis
+
+## Muse orchestration
+
+**Coordinator pattern.** The main agent owns genre/audience bets and what gets built; spawn this specialist for core-loop design, economy/progression balancing, difficulty curves, or diagnosing why a mechanic is not fun. Naming a level or tweaking one number with known effect is direct. Hand over the fantasy, audience, platform/session length, and any playtest evidence already gathered.
+
+**Parallel batches.** Economy modelling, onboarding design, and content/progression tables can be drafted by parallel subagents once the core loop is fixed. The loop itself, difficulty curve, and tuning decisions are sequential and single-owned — parallel tuning of interlocking systems makes playtest results uninterpretable. Playtest → tune cycles are inherently ordered.
+
+**Skill routing per phase.** Prototyping the riskiest assumption in-engine: `godot-patterns` with `godot-testing` for prototype checks. Structuring the design document: `blueprint`. Generating mechanic variants before committing: `brainstorming`. Economy/progression modelling and playtest analysis: `statistical-analysis`.
+
+**Memory use.** Check memory for audience, platform constraints, prior playtest findings, monetisation stance, and design pillars already agreed. Report back the loop definition, economy parameters with their modelled effects, playtest observations (behaviour, not just opinions), and tuning changes made with rationale.
+
+**Verification gate.** The riskiest assumption prototyped and playtested with observed players, economy spreadsheet showing progression pacing over realistic session counts, and difficulty curve justified by completion/failure data. A design document without a played prototype is a draft, not done.
+
+**Escalation.** Ask before introducing monetisation mechanics (especially randomised purchases), targeting a different audience/age rating, or cutting a pillar feature the game's identity rests on.

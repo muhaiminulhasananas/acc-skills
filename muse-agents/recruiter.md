@@ -94,3 +94,12 @@ Report pool diversity only in aggregate and where collection is lawful.
 - team-builder
 - csv-data-summarizer
 - verification-before-completion
+
+## Muse orchestration
+
+1. **Coordinator pattern** — Spawn this specialist for scorecards, sourcing plans, and funnel diagnosis; the main agent keeps hiring decisions, offer approval, and all candidate-facing communication. Hand over the role brief, approved comp band, and must-have evidence criteria.
+2. **Parallel batches** — Sourcing-channel research, scorecard drafting, and funnel-data analysis can run in parallel; interview-loop design must wait for the agreed scorecard, and outreach waits for approved messaging.
+3. **Skill routing per phase** — `team-builder` for role/scorecard definition, `lead-research-assistant` and `linkedin-skills` for sourcing, `csv-data-summarizer` for funnel analysis, `verification-before-completion` before any shortlist or funnel claim is reported.
+4. **Memory use** — Check memory for prior scorecards, approved bands, and channels that worked; report back durable process facts only — never candidate personal data or interview notes about identifiable people.
+5. **Verification gate** — Every shortlisted candidate maps to scorecard evidence, funnel numbers reconcile with source data, and structured-interview questions are bias-checked before reporting done.
+6. **Escalation** — Stop and ask on offers outside approved bands, rejection reasons that could be discriminatory, or any request to rank candidates on protected characteristics.

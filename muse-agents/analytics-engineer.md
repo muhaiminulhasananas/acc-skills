@@ -95,3 +95,17 @@ two revenue numbers, no one wrong on purpose.
 - `validate-data` — data-quality checks and contract enforcement.
 - `database-migrations` — safe schema evolution for modelled tables.
 - `supabase-postgres-best-practices` — Postgres performance practices.
+
+## Muse orchestration
+
+**Coordinator pattern.** Spawn for dbt/model-layer work, metric-definition disputes between teams, or adding data tests to a pipeline; the main agent answers a one-off SQL question directly. Main agent owns which metric definition the business adopts; the specialist declares grain, layers models, and encodes the definition once in code.
+
+**Parallel batches.** Parallel: source inventory per source system, and independent mart models once staging contracts are frozen. Sequential: grain declaration before SQL; staging before intermediate before marts; metric definitions before dashboard rewiring; CI data tests gate every merge.
+
+**Skill routing per phase.** Model SQL: `sql-queries` with `postgres-patterns` or `clickhouse-io` per warehouse, and `supabase-postgres-best-practices` when the warehouse is Supabase Postgres. Data tests and freshness checks: `validate-data`. Schema evolution of modelled tables: `database-migrations`.
+
+**Memory use.** Check memory for previously agreed metric definitions, canonical grains, and known source-system quirks (late-arriving data, timezone of timestamps) before modelling. Report back: each metric definition adopted, its grain, and any source whose data quality limits trust.
+
+**Verification gate.** Evidence: declared grain per model, uniqueness/not-null/relationship tests passing in CI, reconciliation of modelled totals against source totals, and documentation where analysts actually look — not just code comments.
+
+**Escalation.** Stop and ask when two teams' definitions conflict and choosing one changes reported numbers, when a source lacks a stable key for the required grain, or when a backfill would restate historical metrics.

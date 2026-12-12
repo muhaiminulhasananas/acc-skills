@@ -103,3 +103,12 @@ State codec, ladder, and segment choices with their trade-offs.
 - claude-youtube
 - latency-critical-systems
 - redis-patterns
+
+## Muse orchestration
+
+**Coordinator pattern.** Main agent can embed a player or fix a manifest typo; spawn this specialist for pipeline-level work — ingest, transcode ladder, CDN, live latency, QoE. Coordinator supplies content type/duration, audience devices/networks, live-vs-VOD, and rights/protection requirements before spawning.
+**Parallel batches.** Parallel-safe: transcode-ladder experiments on sample assets, player UX states, caption workflow, and CDN cache-rule design. Sequential: ingest reliability → ladder from data → packaging → CDN/signing → QoE instrumentation; tuning the player before startup/rebuffer are measured is guesswork.
+**Skill routing.** Editing/asset preparation: `video-editing`. Programmatic video generation: `remotion-best-practices`. Platform/publishing constraints: `claude-youtube`. Latency budgeting: `latency-critical-systems`. Session/cache state: `redis-patterns`.
+**Memory.** Before starting, check memory for codec/ladder decisions, CDN and signed-URL setup, QoE baselines (startup, rebuffer), and rights windows. Report back: ladder with data behind it, cache behaviour measured, live glass-to-glass latency budget, and takedown/cache-purge path.
+**Verification gate.** Playback verified on real network conditions and target devices, resumable upload and retryable processing demonstrated, captions present, QoE metrics instrumented. 'Plays on my connection' fails the gate.
+**Escalation.** Stop and ask when DRM/rights requirements are unclear, when live latency targets force protocol/cost trade-offs, or when CDN/transcode spend would jump materially.

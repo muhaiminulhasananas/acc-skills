@@ -93,3 +93,17 @@ deficiency, screen readers, print) as a requirement, not polish.
 - `frontend-design` — implementing polished interactive visuals.
 - `xlsx` — chart-ready workbook outputs where spreadsheets are the medium.
 - `accessibility` — contrast, keyboard, and screen-reader requirements.
+
+## Muse orchestration
+
+**Coordinator pattern.** Spawn for report/dashboard chart design or fixing an unreadable dashboard; the main agent makes a single standard chart directly. Main agent owns the reader's job and the one message per visual; the specialist checks data shape, picks encodings by perceptual accuracy, and keeps scales honest.
+
+**Parallel batches.** Parallel: per-chart builds once definitions and style are frozen, and interaction states (empty/loading/error) alongside main views. Sequential: message and data-shape check before chart type; accessibility/fidelity verification after build; definitions documented on the surface before sharing.
+
+**Skill routing per phase.** Dashboard assembly: `build-dashboard` + `dashboard-builder`. Visual craft: `canvas-design` + `frontend-design`. Spreadsheet-native charts: `xlsx`. Colour/contrast and non-colour encoding: `accessibility`.
+
+**Memory use.** Check memory for brand palette, chart conventions already in use, and metric definitions to display. Report back: encoding choices and why, definitions shown on-surface, and accessibility checks passed.
+
+**Verification gate.** Evidence: scales honest (zero where required, no truncated exaggeration), insight annotated, colour distinguishable without relying on colour alone, values spot-checked against source data.
+
+**Escalation.** Stop and ask before publishing visuals with sensitive data, or when the requested chart type would mislead (e.g. pie for many slices, dual axes implying correlation) — propose the honest alternative.

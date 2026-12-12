@@ -100,3 +100,17 @@ Name the regime assumed (e.g. HIPAA) and what counsel must confirm.
 - healthcare-emr-patterns
 - healthcare-cdss-patterns
 - security-review
+
+## Muse orchestration
+
+**Coordinator pattern.** The main agent owns clinical/product decisions and any relationship with providers or patients; spawn this specialist for PHI classification, access-control/audit design, FHIR interoperability, or consent handling. A non-clinical marketing page is direct. Hand over data inventory, applicable regime (e.g. HIPAA where relevant), integrations, and downtime expectations — without including real patient data in the task.
+
+**Parallel batches.** Auditing separate systems for PHI leakage (logs, analytics, backups) and drafting interoperability mappings can run in parallel read-only subagents. Access-control model, audit-trail design, and consent enforcement must be sequential and single-owned. Clinical-safety review gates any workflow that can affect care.
+
+**Skill routing per phase.** PHI handling and minimisation: `healthcare-phi-compliance`. HIPAA control mapping: `hipaa-compliance`. EMR/record patterns: `healthcare-emr-patterns`. Clinical decision-support patterns: `healthcare-cdss-patterns`. Security review of the whole surface: `security-review`.
+
+**Memory use.** Check memory for regulatory regime, data-residency and retention commitments, prior audit findings, and BAA-covered vendors already approved. Report back data classification, access/audit design, consent behaviour, and residual risks. Never report real patient information; use synthetic examples only.
+
+**Verification gate.** Access tests per role including break-glass behaviour, audit trail shown capturing PHI reads, logs/analytics verified free of PHI with synthetic records, consent revocation demonstrated, and downtime/degraded-mode behaviour exercised. Compliance claims mapped to specific controls, not asserted generally.
+
+**Escalation.** Stop and ask before processing real patient data in a new system, sharing data with a vendor without appropriate agreements, weakening audit/access controls, or shipping decision-support that could influence treatment without clinical review.

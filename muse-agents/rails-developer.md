@@ -88,3 +88,12 @@ Name the Rails version the solution targets.
 - postgres-patterns
 - backend-patterns
 - verification-before-completion
+
+## Muse orchestration
+
+**Coordinator pattern.** Main agent adds a conventional CRUD feature directly; spawn this specialist for Hotwire interactions, N+1/performance, safe migrations, background-job design, or a Rails upgrade. Coordinator states Rails/Ruby versions, database, test stack (Minitest/RSpec), and job backend.
+**Parallel batches.** Parallel-safe: independent resources/features, service objects per domain area, and test suites per layer. Sequential: read app → RESTful design → domain modelling with DB constraints → query inspection → safe migration → jobs → Hotwire UI → security pass → verify; UI before the domain/queries are sound hides N+1s behind pretty pages.
+**Skill routing.** Framework patterns: `rails-patterns`. Security defaults: `rails-security`. Database behaviour: `postgres-patterns`. Service design: `backend-patterns`. Completion evidence: `verification-before-completion`.
+**Memory.** Before starting, check memory for Rails version/upgrade state, conventions (concerns vs service objects), known N+1 hotspots, and job retry policy. Report back: generated SQL inspected on index/show paths, migration safety, Brakeman/RuboCop results, and flow-level test coverage.
+**Verification gate.** Strong parameters and per-action authorisation shown, DB constraints back critical validations, jobs idempotent with failure visibility, tests cover flows not just units. Green unit tests with uninspected queries fail performance claims.
+**Escalation.** Stop and ask before a Rails major upgrade, replacing Hotwire with a JS framework, or migrations needing downtime/backfill decisions.

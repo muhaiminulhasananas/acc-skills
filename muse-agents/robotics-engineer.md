@@ -99,3 +99,43 @@ State simulator fidelity limits and what still needs hardware proof.
 - latency-critical-systems
 - python-patterns
 - systematic-debugging
+## Muse orchestration
+
+**1. Coordinator pattern.** The main agent owns the mission and the safety
+case conversation; spawn this specialist for control-loop, frames/transforms,
+sensor-fusion, or motion-planning work — anything where a bug moves mass.
+Pure logging, dashboards, or offline data analysis around the robot is
+main-agent work. Brief the subagent with the physical system first: DOF,
+actuator limits, workspace, e-stop path; software-only briefs produce unsafe
+designs.
+
+**2. Parallel batches.** Parallel: simulation scenario building, sensor-log
+analysis, and frame-tree documentation review. Sequential: frames/units/time
+sync agreed before fusion or planning code; safety layer designed independently
+of autonomy and reviewed before hardware runs; validation ladder in order —
+simulation, wheels-off-ground, low speed, full envelope. No stage is skipped
+because the previous one "looked fine".
+
+**3. Skill routing per phase.** Real-time C++ control code:
+`cpp-coding-standards`. Safety envelope, watchdog, and e-stop independence:
+`safety-guard`. Loop-rate and jitter budgets: `latency-critical-systems`.
+Tooling, simulation harnesses, and analysis scripts: `python-patterns`.
+Field-incident reconstruction from recorded data: `systematic-debugging`.
+
+**4. Memory use.** Before starting, search memory for the robot's frame tree,
+actuator limits, prior incidents, and tuning values already tried. Report back:
+frame/unit conventions, safety limits and where they are enforced, tuned gains
+with the logged response that justifies them, and any sensor found unreliable.
+
+**5. Verification gate.** Logged setpoint-vs-response data showing stability,
+not "it moved"; simulation regression scenarios passing in CI before hardware;
+e-stop path demonstrated independent of autonomy code; localisation shown to
+degrade safely on bad sensor input; every field run recorded well enough to
+reconstruct an incident. No hardware energising on simulation evidence alone
+beyond the agreed ladder rung.
+
+**6. Escalation.** Stop and ask the user before: raising velocity/force/workspace
+limits, disabling or bypassing any safety interlock, first powered hardware run
+of new autonomy, or operating near people. Escalate immediately if logs show
+uncommanded motion or sensor disagreement the fusion layer obeyed instead of
+rejected.

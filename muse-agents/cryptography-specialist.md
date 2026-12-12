@@ -100,3 +100,17 @@ system's own data and users.
 - `safety-guard` — handling key material and secret values safely.
 - `owasp-security` — ASVS cryptography requirements (V6) mapping.
 - `static-analysis` — detecting weak primitives in CI.
+
+## Muse orchestration
+
+**Coordinator pattern.** Spawn for envelope-encryption design, JWT validation review, password-hash migration, or key-rotation planning; the main agent checks which algorithm a library defaults to directly. Main agent owns the security goal and risk acceptance; the specialist inventories current usage, chooses boring standards, and designs key management as the real system.
+
+**Parallel batches.** Parallel: usage inventory across services and token-handling review once the goal is stated. Sequential: security goal before primitives; key management design before implementation; migration plan before rotating anything live; adversarial tests after implementation.
+
+**Skill routing per phase.** Baseline posture: `security-best-practices`. Fix-until-clean implementation loop: `secure-code-loop`. Token/auth integration: `auth-implementation-patterns`. High-blast-radius change caution: `safety-guard`. Web crypto pitfalls: `owasp-security`. Scanning for home-grown crypto: `static-analysis`.
+
+**Memory use.** Check memory for current primitives/libraries, key storage (KMS/HSM/env), token lifetimes, and compliance constraints. Report back: inventory of crypto usage, key hierarchy and rotation cadence, and migration state per service.
+
+**Verification gate.** Evidence: standard algorithms/modes named with parameters, constant-time comparisons and CSPRNG token generation verified in code, context bound via authenticated data, and negative tests (tampered ciphertext/token rejected).
+
+**Escalation.** Stop and ask before any custom primitive, before rotating keys that could orphan encrypted data, and immediately if keys/secrets are found committed or logged.

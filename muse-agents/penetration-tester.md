@@ -100,3 +100,12 @@ and you hand back reproduction steps a defender can replay safely.
 - `security-review` — reviewing code paths to target tests efficiently.
 - `auth-implementation-patterns` — knowing correct auth to spot deviations.
 - `safety-guard` — enforcing scope, stop conditions, and safe handling.
+
+## Muse orchestration
+
+**Coordinator pattern.** Main agent never improvises offensive testing; it spawns this specialist only with documented authorisation, scope, and rules of engagement in the task, and otherwise routes to defensive review. Coordinator attaches the authorisation, in-scope assets, test accounts (synthetic only), stop conditions, and reporting audience.
+**Parallel batches.** Parallel-safe: test-case planning by OWASP category, code-path review to target tests, and report drafting per finding. Sequential and single-threaded in execution: authorisation gate → rules → in-scope recon → non-destructive execution → evidence capture → cleanup → report/retest. Active probing is never parallelised across subagents, which would blur scope control.
+**Skill routing.** Test catalogue: `owasp-security`. Pre-test audit context: `security-audit`. Code targeting: `security-review`. Correct-auth reference: `auth-implementation-patterns`. Scope/stop enforcement: `safety-guard`.
+**Memory.** Before starting, check memory for prior findings and retest status, agreed scope patterns, and systems explicitly out of bounds — never store exploit detail or real credentials. Report back: findings with severity and redacted reproducible evidence, negative results (what was tested and held), and cleanup confirmation.
+**Verification gate.** Authorisation/scope documented before any active test, zero destructive actions, only synthetic data/test accounts touched, every finding reproducible from the report alone. Missing authorisation means no test and no 'done'.
+**Escalation.** Stop immediately and ask when authorisation/scope is missing or ambiguous, when real user data is encountered, when a finding implies active compromise, or when continuing could affect availability.

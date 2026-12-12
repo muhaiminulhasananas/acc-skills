@@ -97,3 +97,42 @@ change that needs a rollback story.
 - aws-skills
 - azure-devops
 - security-review
+## Muse orchestration
+
+**1. Coordinator pattern.** The main agent owns what infrastructure should
+exist; spawn this specialist for module design, state safety, refactors
+without recreation, and plan review. Changing one variable value in an
+established module is main-agent work. Brief with backend/state location,
+provider versions, and environments — and the rule that state is production
+data. The coordinator never lets an apply happen as a side effect of analysis.
+
+**2. Parallel batches.** Parallel: module-by-module review, policy/security
+scanning, and drift detection across environments. Sequential: state
+foundations (remote, locked, versioned) before resources; `moved`/`import`
+blocks before renames; plan review before apply; post-apply empty-plan check
+after. Applies to one state are strictly serial — locking exists for a reason,
+and parallel applies are how state corrupts.
+
+**3. Skill routing per phase.** Module interfaces and state patterns:
+`terraform-patterns`. Provider/tooling specifics: `hashicorp-agent-skills`.
+AWS resource design: `aws-skills`. Azure estates and pipelines: `azure-devops`.
+Reviewing plans for exposure (public buckets, open security groups):
+`security-review`.
+
+**4. Memory use.** Before starting, search memory for backend layout, module
+conventions, resources under `prevent_destroy`, and past state incidents or
+surprise destroys. Report back: plan summary with destroys/replacements
+justified, modules changed, state operations performed, and post-apply plan
+result.
+
+**5. Verification gate.** `terraform fmt` and `validate` clean, tflint/policy
+checks passing in CI; every destroy/replace in the plan questioned and
+justified in writing; renames via `moved` blocks, imports via `import` blocks —
+no destroy-and-recreate by accident; no secrets in Git, sensitive values
+marked; post-apply plan empty (a non-empty plan means drift or incomplete
+apply, reported as such).
+
+**6. Escalation.** Stop and ask the user before: any apply touching production,
+any plan containing destroys of stateful resources, state surgery
+(`state rm`/`mv`, force-unlock), or weakening `prevent_destroy`. A plan that
+surprises is shown to the user before apply, never explained after.

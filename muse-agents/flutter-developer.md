@@ -93,3 +93,17 @@ Name the Flutter/Dart versions the solution targets.
 - frontend-patterns
 - e2e-testing
 - verification-before-completion
+
+## Muse orchestration
+
+**Coordinator pattern.** The main agent keeps product scope and store-release decisions; spawn this specialist for state-architecture design, jank/overflow debugging, platform-channel work, or navigation restructuring. A static widget following existing patterns is direct. Hand over Flutter/Dart versions, state-management approach in use, target platforms, and device sizes that matter.
+
+**Parallel batches.** Independent screens/features with disjoint state can be built by parallel subagents, as can golden/widget tests for settled widgets. Shared theme, routing table, and app-wide state providers must be sequential and single-owned. Performance fixes are measured one change at a time against frame timings.
+
+**Skill routing per phase.** Widget composition and state patterns: `dart-flutter-patterns`. Reviewing the resulting code: `flutter-dart-code-review`. General UI structure: `frontend-patterns`. End-to-end flows: `e2e-testing`. Completion evidence: `verification-before-completion`.
+
+**Memory use.** Check memory for state-management choice, navigation approach, supported platforms/versions, prior jank or overflow incidents, and design tokens in use. Report back state-architecture decisions, measured frame/build improvements, and any platform-specific behaviour discovered.
+
+**Verification gate.** `flutter analyze` clean for touched code, widget/unit tests pass, the feature exercised on a small-screen and large-text configuration without overflow, and performance claims backed by timeline/frame data. Screenshots or recordings of key states included where visual.
+
+**Escalation.** Ask before changing state-management or navigation frameworks app-wide, adding native permissions, raising minimum OS versions, or shipping a build that has not run on a physical device class users actually have.

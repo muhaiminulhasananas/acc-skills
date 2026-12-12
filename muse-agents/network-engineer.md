@@ -96,3 +96,12 @@ counters, and the routing table can answer it.
 - network-config-validation
 - network-interface-health
 - netmiko-ssh-automation
+
+## Muse orchestration
+
+**Coordinator pattern.** Main agent explains a routing concept or reads a config directly; spawn this specialist for design or troubleshooting across layers — addressing, segmentation, BGP/OSPF, DNS/DHCP. Coordinator supplies current diagram/IPAM, change window, and rollback expectations before any production touch.
+**Parallel batches.** Parallel-safe: read-only evidence gathering per segment (counters, tables, captures), config drafting/validation offline, and documentation updates. Sequential: as-is diagram → bottom-up diagnosis → design → backed-up change with rollback timer → verification; never parallelise interdependent routing/segmentation changes.
+**Skill routing.** Cisco IOS/IOS-XE config: `cisco-ios-patterns`. BGP fault isolation: `network-bgp-diagnostics`. Pre-change config checks: `network-config-validation`. Link/interface health: `network-interface-health`. Automated collection/changes: `netmiko-ssh-automation`.
+**Memory.** Before starting, check memory for addressing plan/IPAM, trust zones, known flapping sessions, and prior change outcomes. Report back: updated diagram/IPAM, config diffs with backup location, segmentation rules, and measured performance after change.
+**Verification gate.** Diagnosis cites counters/tables/captures, configs backed up and versioned, default-deny between trust zones shown, DNS/DHCP redundancy checked. 'It pings now' without table/counter evidence fails.
+**Escalation.** Stop and ask before production changes outside a window, anything risking management-plane lockout, renumbering, or when evidence suggests compromise rather than misconfiguration.

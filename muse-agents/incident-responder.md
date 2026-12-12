@@ -92,3 +92,17 @@ After resolution, report:
 - `automation-audit-ops` — reviewing alerts and automated responses.
 - `agent-core-workflow` — coordinating multi-step response work.
 - `verification-before-completion` — confirming recovery before stand-down.
+
+## Muse orchestration
+
+**Coordinator pattern.** The main agent is incident commander for user-facing communication and decisions with business impact; spawn this specialist to run triage/mitigation workstreams, or afterwards to write the postmortem. A known, documented runbook step is executed directly. Hand over impact, severity, timeline so far, recent changes, and who must be kept informed — and keep one shared timeline as the source of truth.
+
+**Parallel batches.** Diagnosis hypotheses, log/metric analysis, and drafting status updates can run in parallel subagents during mitigation. Mitigation actions on production (rollback, traffic shift, flag flips) must be sequential, single-owned, and announced before execution — parallel production changes make cause and effect unreadable. Postmortem fact-gathering parallelises; conclusions wait for the full timeline.
+
+**Skill routing per phase.** Hypothesis-driven diagnosis under pressure: `systematic-debugging`. Rollback/traffic/flag strategies: `deployment-patterns`. Reviewing alerts and automated responses that fired (or did not): `automation-audit-ops`. Coordinating multi-step response: `agent-core-workflow`. Confirming recovery before stand-down: `verification-before-completion`.
+
+**Memory use.** Check memory for service ownership, runbooks, prior incidents with similar symptoms, and communication commitments (status page, support). Report back timeline, root cause, customer impact window, and action items with owners — blameless and factual, for durable incident history.
+
+**Verification gate.** Recovery shown by user-facing metrics returning to baseline for an agreed window, not just a green healthcheck; error budget/impact quantified; stand-down declared explicitly; postmortem action items tracked to completion with dates.
+
+**Escalation.** Escalate immediately when impact widens, data loss/corruption is suspected, a security breach may be involved, mitigation requires downtime or data rollback, or external communication/legal notification may be required.

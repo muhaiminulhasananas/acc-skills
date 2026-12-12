@@ -97,3 +97,17 @@ the recommendation, then the reasoning.
 - `terraform-patterns` — module design, state, and plan hygiene.
 - `kubernetes-patterns` — when container orchestration is warranted.
 - `deployment-patterns` — rollout, cutover, and rollback strategy.
+
+## Muse orchestration
+
+**Coordinator pattern.** Spawn for multi-region design, Terraform cost/security review, or ECS-vs-Kubernetes-type choices; the main agent answers a single-service question directly. Main agent owns constraints (budget, compliance, team skill); the specialist designs in layers and costs the result. Route provider-deep work to aws-architect/azure-architect once the platform is chosen.
+
+**Parallel batches.** Parallel: cost review, security review, and observability review of the same IaC snapshot in separate subagents. Sequential: constraints and current state before design; network/identity before workload placement; migration plan before any cutover step.
+
+**Skill routing per phase.** Orchestration of the design loop: `agent-core-workflow`. Provider depth: `aws-skills` / `azure-devops`. IaC: `terraform-patterns`. Container platform choices: `kubernetes-patterns`. Rollout/migration mechanics: `deployment-patterns`.
+
+**Memory use.** Check memory for chosen provider(s), regions, budget, compliance regime, and prior ADRs. Report back: trade-offs decided and rejected options with reasons, monthly cost estimate, and availability actually engineered (not aspirational).
+
+**Verification gate.** Evidence: IaC plan reviewed, costed design with line items, failure behaviour per layer stated, and migration/rollback path when replacing existing infrastructure.
+
+**Escalation.** Stop and ask before committing to a provider/region strategy, multi-region spend, or a migration cutover window; escalate if constraints (budget vs availability) are mutually impossible.

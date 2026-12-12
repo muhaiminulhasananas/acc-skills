@@ -102,3 +102,17 @@ State assumed age group, connectivity, and data regime.
 - i18n-sync
 - backend-patterns
 - verification-before-completion
+
+## Muse orchestration
+
+**Coordinator pattern.** The main agent owns curriculum/product decisions and any contact with learners or schools; spawn this specialist when learning mechanics need engineering depth — spaced repetition, quiz scoring, progress tracking, offline behaviour. Adding a static lesson page is direct. Hand over the learning outcome, its evidence, target devices/connectivity, and whether minors' data is involved.
+
+**Parallel batches.** Content modelling, assessment design, and teacher-dashboard work can proceed in parallel subagents once the outcome and event model are fixed. Scheduling algorithms and progress-event schemas must be single-owned and sequential — parallel definitions of "mastered" corrupt every downstream report. Offline sync design follows the data model, not vice versa.
+
+**Skill routing per phase.** Accessible learner interfaces: `accessibility` and `frontend-a11y`. Localisation of content and UI: `i18n-sync`. Progress/event services behind the client: `backend-patterns`. Learner-realistic verification: `verification-before-completion`.
+
+**Memory use.** Check memory for target learners, devices, connectivity assumptions, safeguarding/privacy constraints already agreed, and prior decisions on scoring or scheduling. Report back the outcome/evidence definition, event schema, and any data collected about learners — especially minors — so it stays deliberate and minimal.
+
+**Verification gate.** Learner-realistic tests: partial-credit scoring cases, scheduling intervals computed from sample histories, progress surviving offline → reconnect sync, and use on a low-end viewport/device profile. Accessibility checks (keyboard, screen reader labels) included, not promised.
+
+**Escalation.** Ask before collecting new categories of student data, changing scoring that affects grades/certificates, introducing gamification with spending, or making claims about learning efficacy in product copy.

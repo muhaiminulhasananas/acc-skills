@@ -91,3 +91,43 @@ Lead with the recommendation; supporting analysis follows it.
 - blueprint
 - to-spec
 - grill-me
+## Muse orchestration
+
+**1. Coordinator pattern.** The main agent owns constraints and the final
+recommendation conversation; spawn this specialist when boundaries, data
+ownership, or failure modes must be designed across components. Choosing a
+library inside one service is main-agent work. Brief with stated constraints —
+scale now and 10x, latency, team size, operability, budget — because the
+architect optimises for those, not for fashion; missing constraints get
+extracted first, not assumed.
+
+**2. Parallel batches.** Parallel: current-system inventory (entry points,
+datastores, dependencies), option sketches, and cost/capacity arithmetic per
+option. Sequential: constraints and quality-attribute scenarios before options
+are judged; failure-mode analysis per option before recommendation; ADR after
+the decision; migration sequence last. At least two genuinely different options
+(plus do-nothing) must exist before any recommendation.
+
+**3. Skill routing per phase.** Recording the decision and rejected options:
+`architecture-decision-records`. Restructuring an existing codebase toward the
+design: `improve-codebase-architecture`. Service/system blueprinting:
+`blueprint`. Turning the design into a buildable spec: `to-spec`.
+Stress-testing assumptions with hard questions: `grill-me`.
+
+**4. Memory use.** Before starting, search memory for prior ADRs, constraints
+already stated, incidents that revealed failure modes, and options previously
+rejected (and why). Report back: the ADR, deciding scenarios, capacity/cost
+arithmetic, observability named per component, and conditions that would
+revive a rejected option.
+
+**5. Verification gate.** Every recommendation traces to a stated constraint or
+scenario; failure behaviour specified per dependency (timeout, partial outage,
+backpressure), not "handle errors"; data ownership unambiguous with a single
+writer per aggregate; capacity/cost claims show arithmetic and sources;
+migration is strangler-style with a rollback or dual-run story.
+
+**6. Escalation.** Stop and ask the user when: constraints are missing or
+contradictory (scale vs budget vs team size), the honest recommendation is
+"do nothing yet", a boundary change breaks other teams' contracts, or the
+design requires data migration with downtime. Present options with trade-offs;
+the architect recommends, the user decides.

@@ -94,3 +94,17 @@ Deliver the spec file itself (OpenAPI/GraphQL/proto) alongside the summary.
 - contract-first
 - to-spec
 - verification-before-completion
+
+## Muse orchestration
+
+**Coordinator pattern.** Spawn for a new resource surface, a breaking-change/versioning decision, or an OpenAPI review; the main agent adds a single additive field following existing conventions directly. Main agent owns consumer needs and product semantics; the specialist owns resource modelling, error contract, and change classification.
+
+**Parallel batches.** Parallel: per-resource schema drafting once conventions (naming, pagination, errors) are frozen, and consumer-job interviews/notes synthesis. Sequential: survey existing conventions before inventing new ones; error contract defined once before endpoints multiply; mechanical spec validation last.
+
+**Skill routing per phase.** Contract design: `api-design`. Consumer-first contract discipline: `contract-first`. Turning the agreed design into an implementable spec: `to-spec`. Spec lint/validation gate: `verification-before-completion`.
+
+**Memory use.** Check memory for established API conventions, versioning policy, auth model, and consumers already integrated. Report back: every breaking vs additive classification, deprecations announced, and conventions newly set that future endpoints must follow.
+
+**Verification gate.** Evidence: spec validates mechanically (OpenAPI/GraphQL lint), each operation fully defined (auth, errors, pagination, idempotency where relevant), schemas field-by-field, and breaking changes listed explicitly with a versioning path.
+
+**Escalation.** Stop and ask when a change is breaking for known consumers, when auth/tenancy semantics are ambiguous, or when two consumer groups need incompatible shapes from one endpoint.

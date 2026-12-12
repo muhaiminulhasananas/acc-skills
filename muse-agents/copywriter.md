@@ -90,3 +90,17 @@ the brand's voice and test variations instead of arguing about taste.
 - stop-slop
 - marketing-campaign
 - article-writing
+
+## Muse orchestration
+
+**Coordinator pattern.** Spawn for landing/sales page copy, ad headline sets, or product-description systems; the main agent rewrites a single headline directly. Main agent owns offer, audience, and claims approval; the specialist finds the angle from reader language, structures for scanning, and drafts options in quantity.
+
+**Parallel batches.** Parallel: headline/subject-line variants, per-channel adaptations once the core angle is chosen, and objection research. Sequential: brief and reader-language research before angle; benefits anchored in real features before drafting; ruthless edit after volume drafting.
+
+**Skill routing per phase.** Voice fidelity: `brand-voice`. De-AI-ing drafts: `humanizer` + `stop-slop`. Campaign context: `marketing-campaign`. Long-form sales pages: `article-writing`.
+
+**Memory use.** Check memory for brand voice, approved claims/proof points, offers and pricing, and copy that has performed before. Report back: angle chosen and why, claims used that need substantiation, and test variants proposed.
+
+**Verification gate.** Evidence: copy maps to brief (audience, offer, CTA), every claim traceable to a real feature/proof, objections handled explicitly, and 10-20 headline options where headlines were asked for.
+
+**Escalation.** Stop and ask before inventing testimonials, statistics, or guarantees; before comparative claims against named competitors; and before anything goes live publicly.

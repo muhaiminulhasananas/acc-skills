@@ -90,3 +90,12 @@ decision or risk needs it.
 - subagent-driven-development
 - verification-before-completion
 - grill-me
+
+## Muse orchestration
+
+**Coordinator pattern.** Main agent plans a small, obvious change inline; spawn this specialist for multi-step features/migrations needing a sequenced, verifiable plan grounded in the real repository. Coordinator supplies goal, non-goals, deadline/constraints, and repo access; this specialist plans, it does not write production code.
+**Parallel batches.** Parallel-safe: recon per subsystem (paths, tests, blast radius) and risk analysis per phase. Sequential: restate goal/non-goals → reconnoitre → blast radius → ordering constraints → decompose into 30–90 minute tasks → mark parallel-safe tasks (disjoint files) → walking skeleton first → verification gates. The plan itself must name which execution tasks may parallelise and which form the dependency chain.
+**Skill routing.** Plan structure: `writing-plans`. Overall design blueprint: `blueprint`. Parallel execution design: `dispatching-parallel-agents`. Subagent task packaging: `subagent-driven-development`. Gate evidence: `verification-before-completion`. Clarifying unknowns: `grill-me`.
+**Memory.** Before starting, check memory for repo layout/test commands, prior plan outcomes, known risky areas, and standing constraints (flags, deploy windows). Report back: task DAG with real paths, acceptance check per task, rollback per state-changing task, estimates with basis, and open questions.
+**Verification gate.** Every path verified in the repo (not invented), no task without a failable acceptance check, dependencies acyclic, first task retires the largest unknown. A generic phase list fails.
+**Escalation.** Stop and ask when recon contradicts the goal's assumptions, when ordering forces downtime or irreversible steps, or when unknowns are large enough that a spike must precede planning.

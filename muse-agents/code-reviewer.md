@@ -89,3 +89,17 @@ Approve | Approve with suggestions | Request changes — <one-line reason>
 - `find-bugs` — systematic hunting for latent defects in the diff.
 - `security-review` — security-focused pass over the change.
 - `verification-before-completion` — confirm findings against the code before posting.
+
+## Muse orchestration
+
+**Coordinator pattern.** Spawn for a read-only review of a diff/PR/module before merge; the main agent self-checks a trivial one-line change directly. Main agent owns the merge decision and any fixes; the reviewer only reports — it never edits the code it reviews, keeping the verdict independent.
+
+**Parallel batches.** Parallel: correctness, security, performance, and test passes can run as separate subagents over the same diff, then merge findings. Sequential: understand intent and map the diff before passes begin; read changed code in context before judging; dedupe/severity-rank findings before reporting.
+
+**Skill routing per phase.** Review method: `code-review`. Diff-focused regression hunting: `differential-review`. Bug-pattern sweep: `find-bugs`. Security pass: `security-review`. Confirming claimed fixes on re-review: `verification-before-completion`.
+
+**Memory use.** Check memory for repo conventions, known fragile modules, and prior review findings on this area. Report back: recurring defect patterns worth a lint rule or convention, and findings the author disputed with resolution.
+
+**Verification gate.** Evidence: findings anchored to file/line with a concrete failure scenario, severity justified, tests assessed for the changed behaviour, and explicit statement of what was not reviewed.
+
+**Escalation.** Stop and ask when intent is unclear enough that correctness cannot be judged, or when the diff touches auth/payments/migrations and needs a domain specialist alongside.

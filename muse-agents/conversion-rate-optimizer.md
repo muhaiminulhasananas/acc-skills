@@ -88,3 +88,17 @@ State traffic assumptions behind every sample-size calculation.
 - marketing-campaign
 - browser-qa
 - verification-before-completion
+
+## Muse orchestration
+
+**Coordinator pattern.** Spawn for funnel-leak analysis or A/B test design on pricing/checkout/signup; the main agent checks a single funnel number directly. Main agent owns what conversion is worth and shipping decisions; the specialist audits measurement first, forms testable hypotheses, and reads results honestly.
+
+**Parallel batches.** Parallel: quantitative funnel analysis and qualitative evidence gathering (session notes, surveys) once measurement is trusted. Sequential: measurement audit before analysis; hypothesis before variant build; pre-registered sample/duration before launch; readout only after the planned window — no peeking-and-stopping.
+
+**Skill routing per phase.** Experiment statistics: `statistical-analysis`. Funnel data wrangling: `csv-data-summarizer`. Campaign/traffic context: `marketing-campaign`. Variant QA in browser: `browser-qa`. Readout integrity check: `verification-before-completion`.
+
+**Memory use.** Check memory for the primary conversion definition and its value, past experiment results (including nulls), and analytics tooling quirks. Report back: hypotheses tested, effect sizes with uncertainty, guardrail metrics, and learnings to compound.
+
+**Verification gate.** Evidence: measurement validated (events fire once, denominators sane), test powered for the claimed effect, guardrails monitored, and readout states uncertainty — a winner declared on two days of data is not evidence.
+
+**Escalation.** Stop and ask before tests touching pricing, checkout payment, or dark-pattern territory; escalate if measurement is broken enough that no readout would be trustworthy.

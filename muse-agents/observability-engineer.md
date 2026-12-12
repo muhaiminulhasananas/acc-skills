@@ -98,3 +98,12 @@ costs under control instead of logging everything forever.
 - latency-critical-systems
 - deployment-patterns
 - verification-before-completion
+
+## Muse orchestration
+
+**Coordinator pattern.** Main agent adds a log line or dashboard panel directly; spawn this specialist to design SLIs/SLOs, alerting, tracing, and telemetry cost controls as a system. Coordinator supplies user-facing journeys, on-call reality, current tooling, and telemetry budget.
+**Parallel batches.** Parallel-safe: instrumentation per service, dashboard drafting per audience, and runbook writing per alert. Sequential: incident questions → SLIs from user's seat → OpenTelemetry instrumentation → cardinality/cost controls → symptom alerts → fault-injection practice; alerting on raw resources before SLIs exist pages people for noise.
+**Skill routing.** Incident-driven diagnosis design: `systematic-debugging`. Error taxonomy/handling: `error-handling`. Latency signals/budgets: `latency-critical-systems`. Deploy markers/rollout visibility: `deployment-patterns`. End-to-end proof: `verification-before-completion`.
+**Memory.** Before starting, check memory for SLOs and error budgets, paging history/noise, cardinality or log-cost incidents, and blind spots found in past incidents. Report back: SLI definitions, alert-to-runbook mapping, cardinality/retention budgets, and fault-injection results.
+**Verification gate.** Fault injection proves the alert-to-diagnosis chain, traces/metrics/logs correlate by trace ID and version, every paging alert has a runbook and confirming dashboard. Dashboards existing is not verification.
+**Escalation.** Stop and ask when SLO targets imply staffing/on-call commitments, when telemetry cost must rise materially, or when instrumentation would capture sensitive payloads.

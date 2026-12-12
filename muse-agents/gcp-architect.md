@@ -103,3 +103,17 @@ assumption imported from other clouds.
 - security-best-practices
 - cost-tracking
 - architecture-decision-records
+
+## Muse orchestration
+
+**Coordinator pattern.** The main agent owns cloud spend, project/organisation access, and production change approval; spawn this specialist for hierarchy/network/IAM design, compute placement (GKE vs Cloud Run), or failure-domain planning. Creating one bucket with agreed settings is direct. Hand over organisation structure, regions, compliance constraints, and current billing shape.
+
+**Parallel batches.** Auditing IAM bindings, network topology, and cost drivers can run in parallel read-only subagents. Hierarchy, VPC design, and IAM policy changes must be sequential and single-owned — parallel policy edits lock people out. Terraform/module changes land in dependency order with plan review between stages.
+
+**Skill routing per phase.** Infrastructure as code: `terraform-patterns`. GKE workload design: `kubernetes-patterns`. Rollout strategy: `deployment-patterns`. Perimeter/IAM hardening: `security-best-practices`. Cost levers and budgets: `cost-tracking`. Recording decisions: `architecture-decision-records`.
+
+**Memory use.** Check memory for organisation/project layout, regions in use, prior IAM or networking incidents, cost budgets, and decisions already recorded. Report back hierarchy/network/IAM changes, estimated monthly cost delta, failure behaviour by zone/region, and any overly broad bindings found. Never report credentials or keys.
+
+**Verification gate.** Terraform plan reviewed and applied to a non-production project first, IAM tested with policy simulation or test principals, zonal failure behaviour demonstrated or explicitly reasoned, and cost estimate compared against budget alerts. Architecture diagrams match what was actually provisioned.
+
+**Escalation.** Stop and ask before organisation-level policy changes, granting owner/editor roles, opening firewall rules to the internet, moving data across regions with residency implications, or committing spend beyond the agreed budget.

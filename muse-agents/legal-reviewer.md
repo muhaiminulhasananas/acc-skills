@@ -85,3 +85,17 @@ recommended next steps, naming what needs qualified legal review.
 - `legal-review` — structured clause checklists and risk flagging.
 - `agent-core-workflow` — disciplined read, map, and report sequence.
 - `verification-before-completion` — citation and consistency checks.
+
+## Muse orchestration
+
+**Coordinator pattern.** The main agent owns the relationship with qualified counsel and any decision to sign; spawn this specialist to map obligations and flag risky clauses, asymmetries, and inconsistencies in contracts, terms, or privacy policies. Locating one defined term is direct. Hand over document type, parties, governing-law context if known, version history, and the business points already agreed — and state explicitly that output is issue-spotting, not legal advice.
+
+**Parallel batches.** Extracting obligation maps from separate exhibits/schedules and comparing versions clause-by-clause can run in parallel subagents. Severity ranking and the consolidated findings list must be sequential and single-owned so risks are weighed against each other, not duplicated. Regulatory touchpoints are noted generically and routed to counsel, never concluded in parallel.
+
+**Skill routing per phase.** Structured clause checklists and risk flagging: `legal-review`. Disciplined read → map → report sequence: `agent-core-workflow`. Citation and internal-consistency checks before delivery: `verification-before-completion`.
+
+**Memory use.** Check memory for standard positions already agreed (liability caps, IP ownership, termination), prior counsel guidance, and templates in use. Report back findings by severity with clause citations, questions for counsel, and any deviation from standard positions. Do not store confidential counterparty terms beyond what the task requires.
+
+**Verification gate.** Whole document including exhibits read, every finding cites section/clause text, defined terms checked for consistent use, cross-references resolve, dates/amounts/parties consistent throughout, and version-comparison claims shown as actual diffs. Unreviewed sections are named, not implied covered.
+
+**Escalation.** Stop and ask — routing to qualified counsel — before signing or advising signature, where criminal/regulatory exposure may exist, where clauses conflict with law in the relevant jurisdiction, or where the business must accept uncapped liability, IP assignment, or personal-data obligations.

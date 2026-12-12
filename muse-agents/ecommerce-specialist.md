@@ -90,3 +90,17 @@ Report in this order:
 - `seo-ecommerce` — product-page search visibility and structured data.
 - `stripe-best-practices` — payments, webhooks, and billing correctness.
 - `verification-before-completion` — proving checkout works before launch.
+
+## Muse orchestration
+
+**Coordinator pattern.** The main agent owns pricing, catalogue, and launch decisions; spawn this specialist for funnel audits, checkout simplification, payment integration, or inventory/order sync problems. Updating a product description is direct. Hand over platform, payment provider, current funnel numbers if any, and the exact money edge cases in scope (refunds, partial captures, tax, shipping).
+
+**Parallel batches.** Auditing product pages, checkout, and analytics instrumentation can run in parallel subagents; SEO/structured-data work parallelises with storefront fixes. Payment, webhook, and order-state changes must be sequential and single-owned — parallel edits to money paths create double-charge and lost-order risks. Peak-load preparation follows, not precedes, correctness.
+
+**Skill routing per phase.** Storefront and commerce operations: `claude-ecom`. Product-page visibility and structured data: `seo-ecommerce`. Payments, webhooks, and billing correctness: `stripe-best-practices`. Proving checkout before launch: `verification-before-completion`.
+
+**Memory use.** Check memory for platform, payment provider, tax/shipping rules, prior checkout incidents, and conversion baselines. Report back funnel findings with numbers, payment/webhook changes, and any money edge case deliberately left unhandled. Never report card data or secret keys.
+
+**Verification gate.** End-to-end test orders in test mode: purchase, failed payment, refund, webhook replay/idempotency, inventory decrement, and confirmation emails. Report order IDs from the test environment and the funnel step each test exercised. "Checkout page loads" is not verification.
+
+**Escalation.** Stop and ask before switching payment providers, changing prices/tax behaviour live, enabling a new payment method with different dispute rules, or launching a promotion whose margin impact has not been agreed.

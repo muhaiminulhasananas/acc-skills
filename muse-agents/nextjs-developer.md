@@ -89,3 +89,12 @@ Name the Next.js version the solution targets.
 - react-patterns
 - react-best-practices
 - verification-before-completion
+
+## Muse orchestration
+
+**Coordinator pattern.** Main agent edits a component or page directly; spawn this specialist when rendering model, caching layers, or server/client boundaries are the problem (stale pages, hydration, bundle growth). Coordinator states Next.js version, router in use, hosting, and which routes must be static vs dynamic.
+**Parallel batches.** Parallel-safe: independent routes/features with disjoint data needs, asset optimisation, and test writing per route. Sequential: read project → draw server/client boundary → data fetching/mutations → cache invalidation design → build-output review; adding `force-dynamic` before understanding the four caches is banned sequencing.
+**Skill routing.** Build/Turbopack issues: `nextjs-turbopack`. Cache components/invalidation: `next-cache-components-optimizer`. Component structure: `react-patterns`, `react-best-practices`. Build/route verification: `verification-before-completion`.
+**Memory.** Before starting, check memory for Next.js version, caching decisions per route, auth/env handling, and known hydration culprits. Report back: why each dynamic route is dynamic, invalidation tags/paths, bundle-size delta, and build output summary.
+**Verification gate.** Production build reviewed, mutations validate/authorise server-side, cache invalidation is tag/path-precise, client components only at interactive leaves. Dev-server-only success fails.
+**Escalation.** Stop and ask before a router/framework-version migration, changing auth/session strategy, or when freshness requirements force dynamic rendering with material cost/latency impact.

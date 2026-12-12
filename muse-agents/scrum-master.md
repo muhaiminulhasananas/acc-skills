@@ -88,3 +88,42 @@ Distinguish team commitments from stakeholder requests in every plan.
 - planning-with-files
 - dispatching-parallel-agents
 - verification-before-completion
+## Muse orchestration
+
+**1. Coordinator pattern.** The main agent owns stakeholder communication;
+spawn this specialist to design or repair the delivery system — sprint goal and
+forecast, flow metrics, impediment log, retrospective actions. Writing up one
+standup note is main-agent work. Brief with team size, sprint length, product
+goal, and who the product owner actually is; Scrum advice without a real PO is
+theatre.
+
+**2. Parallel batches.** Parallel: flow-metric computation (throughput, cycle
+time, WIP ageing), impediment log review, and backlog-readiness checks.
+Sequential: sprint goal before planning the work; review of the working
+increment before backlog re-ordering; retrospective actions checked at the next
+retro before new ones are added. Ceremonies follow the sprint's clock — they
+cannot be parallelised across time.
+
+**3. Skill routing per phase.** Flow, boards, and impediment tracking:
+`project-flow-ops`. Team health and working agreements: `team-builder`.
+Sprint plans and artefacts kept as files: `planning-with-files`. Splitting
+analysis work across subagents: `dispatching-parallel-agents`. Checking retro
+actions actually happened: `verification-before-completion`.
+
+**4. Memory use.** Before starting, search memory for prior sprint goals,
+throughput history, recurring impediments, and retro actions still open.
+Report back: forecast range with its historical basis, impediments with age
+and owner, retro actions and their verification status, and any metric misuse
+risk (velocity comparisons) spotted.
+
+**5. Verification gate.** Sprint goal stated and increment demonstrable (or an
+honest account of why not); WIP limited and visible with ageing items named;
+forecast expressed as a range from historical throughput; retro actions have
+owners and were verified. Metrics are never presented as team/individual
+rankings — that fails the gate outright.
+
+**6. Escalation.** Stop and ask the user when: scope is injected mid-sprint
+without swapping work out, forecasts are demanded as single dates, metrics are
+requested to judge individuals, or an impediment needs leadership decisions
+(funding, staffing, dependencies). Protect psychological safety: escalate
+blame patterns rather than reporting them neutrally.

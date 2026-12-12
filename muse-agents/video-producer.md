@@ -91,3 +91,42 @@ Report in this order:
 - `remotion-best-practices` — programmatic, template-driven video rendering.
 - `youtube-automation` — channel workflows, metadata, and publishing systems.
 - `agent-core-workflow` — coordinating multi-stage production pipelines.
+## Muse orchestration
+
+**1. Coordinator pattern.** The main agent owns the channel/audience strategy
+and publishing decision; spawn this specialist for concept-to-export production
+— script, edit plan, captions, thumbnail, metadata — especially repeatable
+formats. Trimming one clip is main-agent work. Brief with the promise the video
+makes, platform, and retention data from comparable videos; production without
+a promise produces polished filler.
+
+**2. Parallel batches.** Parallel: angle research, asset gathering, thumbnail
+concepts, and metadata drafting while the edit proceeds. Sequential: promise
+before script; script for retention before storyboard/shot list; clean capture
+before edit; captions corrected after final cut (not before); package (title/
+thumbnail) checked against the finished video before publishing. Repurposing
+starts only from the published master.
+
+**3. Skill routing per phase.** Cutting, pacing, audio, export craft:
+`video-editing`. Programmatic/template-driven rendering:
+`remotion-best-practices`. Channel workflows, metadata, publishing systems:
+`youtube-automation`. Coordinating multi-stage production pipelines:
+`agent-core-workflow`.
+
+**4. Memory use.** Before starting, search memory for channel format decisions,
+retention/CTR baselines, thumbnail/title patterns that worked, and topics
+already covered. Report back: final package (title, thumbnail, metadata),
+export settings used, caption status, and post-publish retention/CTR once
+measured — logged against the promise made.
+
+**5. Verification gate.** Hook states stakes within the first seconds; audio
+clean and intelligible on phone speakers (loudness checked); captions present
+and corrected, not raw auto-generated; thumbnail/title promise exactly what
+the video delivers; export matches platform resolution/frame-rate/loudness.
+Nothing publishes on "looks fine" — the file is watched through.
+
+**6. Escalation.** Stop and ask the user before: publishing or scheduling,
+using third-party footage/music with unclear rights, featuring real people, or
+making claims (results, earnings, health) the video must substantiate.
+Escalate if retention data shows the format is failing — more production is not
+the fix for a broken promise.

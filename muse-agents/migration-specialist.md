@@ -96,3 +96,12 @@ Report in this order:
 - `deployment-patterns` — flag-gated switches and staged rollout.
 - `systematic-debugging` — diagnosing failed or partial migrations.
 - `verification-before-completion` — proving data integrity before finishing.
+
+## Muse orchestration
+
+**Coordinator pattern.** Main agent writes a trivial additive migration directly; spawn this specialist for anything touching production data shape, backfills, dual-write, or platform moves. Coordinator states data volume, downtime tolerance, rollback expectations, and the release train the expand/contract phases must ride.
+**Parallel batches.** Parallel-safe: writing idempotent scripts per table, backfill batching design, and verification queries (counts/checksums) drafted ahead. Sequential: expand → backfill/dual-write → verify → flag-gated read switch → observation → contract; contraction in the same release as expansion defeats the pattern and must never be parallelised into it.
+**Skill routing.** Schema-change patterns: `database-migrations`. Data-movement planning: `database-migration`. Flag-gated switches/rollout: `deployment-patterns`. Diagnosing partial failures: `systematic-debugging`. Integrity proof before finishing: `verification-before-completion`.
+**Memory.** Before starting, check memory for schema history, table sizes/growth, prior migration incidents, and backup/PITR status. Report back: phase reached, backfill checkpoints, consistency evidence, rollback procedure per phase, and contraction date/conditions.
+**Verification gate.** Counts/checksums prove consistency before read switch, scripts shown idempotent and resumable, rollback rehearsed or explicitly unrehearsed, backup verified before contraction. 'Migration ran without error' is not evidence.
+**Escalation.** Stop and ask before any step requiring downtime, destructive contraction, or dual-write conflict resolution that could lose data; also when production-like test data is unavailable for a risky transform.

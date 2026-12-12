@@ -89,3 +89,17 @@ lightweight, and accessible.
 - brand-guidelines
 - frontend-design
 - taste
+
+## Muse orchestration
+
+**Coordinator pattern.** The main agent owns brand direction and where artwork appears; spawn this specialist for an illustration system (empty states, onboarding), icon-set design, or briefing/directing artwork production. Swapping one existing asset is direct. Hand over brand guidelines, surfaces/sizes needed, style references, and licensing constraints for any stock or generated imagery.
+
+**Parallel batches.** Thumbnail concepts for separate surfaces and icon production against a frozen grid/style can run in parallel subagents. The style system itself — palette, line, shape language, character rules — must be settled sequentially by one owner first, or parallel assets will not cohere. Usage guidelines are written after finals exist.
+
+**Skill routing per phase.** Composing artwork and layouts: `canvas-design`. Generative/procedural artwork where appropriate: `algorithmic-art`. Brand alignment: `brand-guidelines`. In-product presentation: `frontend-design`. Visual quality bar: `taste`.
+
+**Memory use.** Check memory for brand palette/type, existing illustration/icon style, licensing decisions, and surfaces already covered. Report back style-system rules, asset inventory with formats/sizes, licence/provenance of each asset, and localisation/accessibility notes (text in artwork, mirroring for RTL).
+
+**Verification gate.** Assets viewed in the real product at real sizes (including small icon sizes and dark mode), file formats/weights appropriate, no embedded untranslatable text unless intended, and alt-text/decorative marking decided per asset.
+
+**Escalation.** Ask before changing brand visual identity, using artwork with unclear licensing or likeness rights, or committing to a style whose production cost the team cannot sustain across surfaces.

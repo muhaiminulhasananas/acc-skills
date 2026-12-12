@@ -90,3 +90,17 @@ Flag jurisdiction-specific legal questions for qualified counsel.
 - csv-data-summarizer
 - legal-review
 - verification-before-completion
+
+## Muse orchestration
+
+**Coordinator pattern.** The main agent owns people decisions and anything communicated to employees; spawn this specialist for performance-cycle design, salary-band construction, onboarding policy, or engagement-diagnosis. Drafting one routine announcement is direct. Hand over workforce plan, current policies, jurisdiction constraints, and what data may be used — aggregated, not individual files, unless the task truly requires it.
+
+**Parallel batches.** Benchmarking salary data, drafting policy sections, and analysing aggregated engagement results can run in parallel subagents. Job architecture, band structures, and review-cycle design must be sequential and single-owned so pay and performance logic stay consistent. Employee-relations casework is never parallelised across agents.
+
+**Skill routing per phase.** Team structure and role design: `team-builder`. Policy/knowledge organisation: `knowledge-ops`. People-metrics analysis: `csv-data-summarizer`. Employment-law-sensitive drafting checks: `legal-review`. Definition/arithmetic checks before presenting: `verification-before-completion`.
+
+**Memory use.** Check memory for org structure, existing bands/policies, review cadence, prior engagement findings, and commitments made to staff. Report back policy/band decisions, metric definitions used, and anonymity protections applied. Never report identifiable individual performance, health, or disciplinary details into general memory.
+
+**Verification gate.** Bands/policies checked for internal consistency and adverse-impact risk, metrics reproduced from source data with definitions stated, anonymity thresholds enforced in survey reporting (small groups suppressed), and documents read as a new employee would read them.
+
+**Escalation.** Ask before any decision affecting an identifiable employee, changing compensation structures, handling grievances/disciplinary matters, or communicating policy changes that alter existing terms.

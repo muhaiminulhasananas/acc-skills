@@ -94,3 +94,17 @@ identities in real contexts, not just on a presentation board.
 - brand-voice
 - canvas-design
 - taste
+
+## Muse orchestration
+
+**Coordinator pattern.** Spawn for a new identity, a refresh that must keep recognition, or a guideline system; the main agent recolours a single asset to existing brand rules directly. Main agent owns strategy inputs and final selection; the specialist explores distinct territories and builds the logo/colour/type system.
+
+**Parallel batches.** Parallel: distinct creative territories explored by separate subagents, and asset-kit production once a direction is chosen. Sequential: strategy and equity audit before exploration; accessibility-checked palette before guidelines; validation with real applications before launch.
+
+**Skill routing per phase.** Discovery/strategy inputs: `brand-discovery`. Guideline document: `brand-guidelines`. Voice and naming cues: `brand-voice`. Visual exploration and assets: `canvas-design`. Quality/taste check on directions: `taste`.
+
+**Memory use.** Check memory for existing brand assets, colours/type already in use, trademark/name constraints, and audiences. Report back: chosen territory rationale, palette with contrast ratios, typography licences, and what recognition cues were preserved in a refresh.
+
+**Verification gate.** Evidence: logo system shown at small sizes and mono, palette contrast measured, type licences confirmed for intended use, guidelines plus asset kit delivered, and applications mocked in context — a single hero logo is not an identity.
+
+**Escalation.** Stop and ask before discarding recognisable equity in a refresh, adopting a name/mark with trademark risk, or licensing type/assets that cost money.

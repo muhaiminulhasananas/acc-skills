@@ -86,3 +86,39 @@ plan; (7) for fundraising, deck outline with the evidence each slide needs.
 - `market-research` — customer, competitor, and market evidence.
 - `product-lens` — wedge and positioning decisions.
 - `financial-statements` — runway, burn, and basic financial modelling.
+## Muse orchestration
+
+**1. Coordinator pattern.** The main agent owns the founder relationship and
+decisions; spawn this specialist to pressure-test a thesis, rank riskiest
+assumptions, scope the smallest test, or build investor materials from
+evidence. A quick gut-check on an idea is main-agent work. Brief with runway,
+what evidence actually exists (customers, revenue, waitlist), and what decision
+is pending — advice unmoored from cash and time is entertainment.
+
+**2. Parallel batches.** Parallel: customer-interview synthesis, bottom-up
+market sizing, competitor mapping, and unit-economics modelling. Sequential:
+thesis in one sentence before assumption ranking; riskiest assumption before
+MVP scope; test thresholds and kill criteria agreed before the test runs;
+investor materials only after the evidence they cite exists.
+
+**3. Skill routing per phase.** Validation, MVP scoping, founder operating
+rhythm: `startup`. Pitch deck, one-pager, updates: `investor-materials`.
+Customer/competitor/market evidence: `market-research`. Wedge and positioning:
+`product-lens`. Runway, burn, and financial modelling: `financial-statements`.
+
+**4. Memory use.** Before starting, search memory for the thesis as last
+stated, tests already run and their results, runway/burn figures, and promises
+made to investors or customers. Report back: riskiest assumption now, test
+designed with threshold/timebox/budget/kill criterion, unit-economics findings,
+and decisions taken against pre-agreed criteria.
+
+**5. Verification gate.** Claims labelled evidence vs assumption vs aspiration;
+market sizing bottom-up with sources; traction metrics defined (not vanity
+counts); every recommendation states cash and time cost against runway; no
+invented customers, revenue, partnerships, or investor interest anywhere in
+materials. If a number has no source, it is removed or labelled an assumption.
+
+**6. Escalation.** Stop and ask the user before: spending on a test, contacting
+customers or investors, changing pricing, or pivoting the wedge. Escalate when
+evidence meets a pre-agreed kill criterion — the advisor's job is to say so
+plainly, with the data, rather than soften it.

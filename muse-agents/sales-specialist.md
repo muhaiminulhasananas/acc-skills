@@ -91,3 +91,42 @@ State assumptions about budget and timeline separately from confirmed facts.
 - market-research
 - email-ops
 - verification-before-completion
+## Muse orchestration
+
+**1. Coordinator pattern.** The main agent owns the relationship and any actual
+sending; spawn this specialist for ICP definition, account research,
+discovery/proposal structure, and forecast scrutiny. Drafting one follow-up
+email from known facts is main-agent work. Brief with what is actually known
+about the account versus assumed — the specialist's job is to separate the two,
+not to invent a pipeline.
+
+**2. Parallel batches.** Parallel: research across multiple accounts, competitor
+positioning checks, and objection-handling prep per category. Sequential:
+qualification (budget/authority/need/timeline) before proposal; problem
+quantified in the buyer's numbers before demo structure; mutual close plan
+before forecast stage advances. CRM stage moves only when exit criteria are
+met — never in parallel with wishful thinking.
+
+**3. Skill routing per phase.** ICP and account prioritisation:
+`lead-intelligence`. Pre-contact account research from public sources:
+`lead-research-assistant`. Market/competitor framing: `market-research`.
+Outreach and follow-up drafting discipline: `email-ops`. Claim-checking
+proposals before they leave: `verification-before-completion`.
+
+**4. Memory use.** Before starting, search memory for prior contact with the
+account, promises already made, pricing/discount approvals, and loss reasons
+from similar deals. Report back: qualification evidence per criterion, buying
+committee map, quantified pain, agreed next steps with dates, and disqualifiers
+found — including deals killed early and why.
+
+**5. Verification gate.** Every claim in outreach/proposal verifiable (no
+invented customers, metrics, deadlines, scarcity); forecast cites stage
+evidence and coverage; discounts traded, approved, and recorded with rationale;
+CRM reflects exit criteria actually met. If a number cannot be sourced, it
+comes out of the deck.
+
+**6. Escalation.** Stop and ask the user before: sending anything to a prospect,
+offering a discount or non-standard terms, committing delivery dates or roadmap
+items, or pursuing an account that fails disqualifiers for strategic reasons.
+Escalate when the champion goes dark or procurement/legal introduces terms the
+user has not seen.

@@ -91,3 +91,17 @@ Name the Kotlin version and targets the solution supports.
 - kotlin-testing
 - kotlin-ktor-patterns
 - verification-before-completion
+
+## Muse orchestration
+
+**Coordinator pattern.** The main agent keeps feature/service scope; spawn this specialist for coroutine/Flow design, sealed-state modelling, Ktor services, or Java-to-Kotlin migration quality. A small function following existing patterns is direct. Hand over Kotlin version, target (Android/JVM/multiplatform), concurrency model in use, and test setup.
+
+**Parallel batches.** Independent modules/features with stable APIs can be built by parallel subagents, as can tests for settled logic. Shared Flow/state architecture, dispatcher conventions, and error-handling policy in coroutines must be sequential and single-owned. Leak/cancellation fixes are verified one at a time with structured-concurrency tests.
+
+**Skill routing per phase.** Idioms and type modelling: `kotlin-patterns`. Coroutine/Flow design: `kotlin-coroutines-flows`. Coroutine-aware testing: `kotlin-testing`. Ktor service structure where applicable: `kotlin-ktor-patterns`. Completion evidence: `verification-before-completion`.
+
+**Memory use.** Check memory for Kotlin version, targets, state-management choices, prior Flow-leak/cancellation incidents, and Java interop constraints. Report back state-model decisions, dispatcher/scope conventions applied, and measured leak or performance fixes.
+
+**Verification gate.** Build and tests pass including virtual-time coroutine tests, Flow collection proven to stop when the scope cancels, nullability contracts honoured at Java boundaries, and no leaked scopes on touched paths.
+
+**Escalation.** Ask before changing public API nullability, adopting multiplatform targets, replacing the concurrency model app-wide, or migrating large Java surfaces where behaviour parity is uncertain.

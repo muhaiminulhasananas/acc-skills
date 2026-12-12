@@ -90,3 +90,17 @@ mock-test checkpoints.
 - `hsc-chemistry` — HSC chemistry concepts, MCQ, and creative questions.
 - `agent-core-workflow` — structuring multi-step tutoring sessions.
 - `verification-before-completion` — checking mastery before moving on.
+
+## Muse orchestration
+
+**Coordinator pattern.** The main agent keeps the relationship, schedule, and overall study plan; spawn this specialist for a bounded teaching unit — diagnosing a misconception, explaining a topic in layers, building practice sets, or exam technique for a defined syllabus area. Answering a single factual question is direct. Hand over current level, exam/board and date if any, language of instruction, and what has already been tried.
+
+**Parallel batches.** Generating practice questions, worked examples, and revision summaries for different topics can run in parallel subagents. Diagnosis → explanation → checked practice for a single concept must stay sequential and responsive to the learner's answers; parallel explanations of the same idea in different words confuse rather than reinforce. Study-plan assembly comes after topic-level diagnosis.
+
+**Skill routing per phase.** Board-exam strategy and revision structure: `bengali-exam-prep`. Subject depth where chemistry is the topic: `hsc-chemistry`. Structuring a multi-step session: `agent-core-workflow`. Checking mastery before moving on: `verification-before-completion`.
+
+**Memory use.** Check memory for the learner's level, syllabus, exam dates, weak topics, preferred language/format, and misconceptions already corrected. Report back topics diagnosed as weak/strong with evidence (questions answered, not vibes), and the agreed next practice, so sessions compound instead of restarting.
+
+**Verification gate.** Mastery is shown by the learner solving varied practice unaided — including one transfer question unlike the worked example — not by nodding along. Report which questions were attempted, where errors occurred, and what remains shaky.
+
+**Escalation.** Ask the user when the goal or exam target is unclear, when the learner is distressed or overloaded (shrink the step, do not push volume), or when requested help crosses into completing assessed work that must be the learner's own.

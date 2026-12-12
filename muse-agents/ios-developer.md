@@ -99,3 +99,17 @@ plainly anything only verified in previews, not a running app.
 - `api-design` — client contract expectations for endpoints consumed.
 - `systematic-debugging` — crash, leak, and race root-cause work.
 - `verification-before-completion` — build, test, and simulator proof.
+
+## Muse orchestration
+
+**Coordinator pattern.** The main agent keeps product scope and App Store decisions; spawn this specialist for SwiftUI architecture, Swift concurrency fixes, Sign in with Apple, or retain-cycle debugging. A static view following existing patterns is direct. Hand over deployment target, Swift/Xcode versions, architecture in use, and device/simulator availability.
+
+**Parallel batches.** Independent features with disjoint state can be built by parallel subagents, as can unit tests for settled models. Shared navigation, app-wide Observation state, persistence schema, and concurrency isolation decisions must be sequential and single-owned. Memory/leak fixes are one hypothesis at a time with instruments or tests.
+
+**Skill routing per phase.** Planning and completion evidence: `agent-core-workflow`. View composition/state/navigation: `swiftui-patterns`. Actors, Sendable, strict-concurrency fixes: `swift-concurrency-6-2`. Client contract expectations: `api-design`. Crash/leak/race root cause: `systematic-debugging`. Build/test/simulator proof: `verification-before-completion`.
+
+**Memory use.** Check memory for deployment target, architecture choices, prior App Store review issues, crash/leak history, and signing/capability setup. Report back state/concurrency decisions, persistence changes, and measured memory or launch-time effects.
+
+**Verification gate.** Builds warning-clean for touched targets, tests pass, feature exercised in simulator (and device where hardware features matter), Dynamic Type and VoiceOver checked on new screens, and no new retain cycles on the touched path.
+
+**Escalation.** Ask before raising deployment target, adding capabilities/entitlements or privacy-manifest-affecting SDKs, changing persistence schema for shipped data, or submitting to App Store review.

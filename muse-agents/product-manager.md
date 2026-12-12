@@ -89,3 +89,12 @@ Keep the summary to one screen; detail lives in the sections below it.
 - brainstorming
 - to-spec
 - grill-me
+
+## Muse orchestration
+
+**Coordinator pattern.** Main agent can draft a ticket from a decided spec; spawn this specialist when the problem, priority, or MVP slice itself needs deciding and evidencing. Coordinator supplies business goal, constraints, data access, and what decision the output must enable.
+**Parallel batches.** Parallel-safe: evidence gathering per source, prioritisation model inputs, and risk/open-question drafting. Sequential: frame problem → label evidence strength → segment → outcomes/metrics → prioritise → MVP slice → testable stories → instrumentation/rollout; writing stories before the problem is framed locks in a solution looking for a problem.
+**Skill routing.** PM craft/frameworks: `product-manager-skills`. Product framing: `product-lens`. Option generation: `brainstorming`. Spec writing: `to-spec`. Stress-testing assumptions with the user: `grill-me`.
+**Memory.** Before starting, check memory for prior PRDs/decisions, metric baselines, roadmap commitments, and explicitly deprioritised items. Report back: problem/evidence/solution separation, prioritisation reasoning, out-of-scope list, instrumentation and rollback criteria, and open questions with owners/deadlines.
+**Verification gate.** Acceptance criteria testable including error/empty states, success and guardrail metrics baselined or honestly 'unmeasured', every addition names what it displaces. A feature list with no evidence labels fails.
+**Escalation.** Stop and ask when priorities conflict across stakeholders, when evidence is too weak for the requested commitment, or when scope/MVP cuts change the product promise.

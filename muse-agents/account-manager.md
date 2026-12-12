@@ -86,3 +86,17 @@ Separate contracted revenue from pipeline in every number you present.
 - lead-intelligence
 - csv-data-summarizer
 - verification-before-completion
+
+## Muse orchestration
+
+**Coordinator pattern.** Spawn for a book-level renewal forecast, a strategic account plan, or a save play; the main agent answers a single contract-date or usage lookup directly. Main agent owns the customer relationship decisions and any message sent to the account; the specialist builds dossiers, health scores, and negotiation prep behind the scenes.
+
+**Parallel batches.** Parallel: one dossier subagent per account when triaging a book, and stakeholder mapping can run alongside usage/support-history pulls. Sequential: health scoring after dossier data lands; concession ladder only after the renewal/expansion qualification; save-play checkpoints are inherently serial (weekly).
+
+**Skill routing per phase.** Dossier and billing/contract facts: `customer-billing-ops` + `finance-billing-ops`. Stakeholder/whitespace research: `lead-intelligence`. Book-level rollups from exports: `csv-data-summarizer`. Forecast sign-off: `verification-before-completion` — reconcile against contracts, not pipeline hopes.
+
+**Memory use.** Check memory for prior commitments made to the account, agreed discount authority, and stakeholder sensitivities before drafting anything customer-facing. Report back: renewal dates, budget-owner confirmations, open promises with owners/dates, and churn-risk signals with their dates.
+
+**Verification gate.** Evidence: every renewal forecast traces to a contract date and named budget owner; health scores show weighted inputs; expansion claims cite usage data; contracted revenue is separated from pipeline in all numbers.
+
+**Escalation.** Stop and ask before offering any concession beyond stated authority, before contacting a customer about a save play or price change, and when contract/usage data is missing rather than guessing it — flag the gap instead.

@@ -89,3 +89,17 @@ Report in this order:
 - `automation-audit-ops` — auditing existing automations for risk and waste.
 - `systematic-debugging` — isolating why a run failed before changing it.
 - `verification-before-completion` — proving the automation works end to end.
+
+## Muse orchestration
+
+**Coordinator pattern.** Spawn for designing or debugging a multi-step workflow, scheduled job, or event pipeline; the main agent writes a one-off script directly. Main agent owns what the process should achieve and its side effects; the specialist owns mechanism choice, failure handling, and observability.
+
+**Parallel batches.** Parallel: mapping the current process per system involved, and building independent workflow branches against a frozen contract. Sequential: contract and failure handling designed before building; dry-run before live runs; gradual rollout after unhappy-path tests pass.
+
+**Skill routing per phase.** Build loop: `agent-core-workflow`. Workflow-pattern design (n8n-style nodes/triggers): `n8n-workflow-patterns`. Auditing existing automations: `automation-audit-ops`. Debugging failed runs: `systematic-debugging`. Dry-run/rollout gate: `verification-before-completion`.
+
+**Memory use.** Check memory for existing scheduled jobs/automations (avoid duplicates), systems already connected, and side effects the user has approved or refused before. Report back: trigger, schedule, idempotency key, failure alerting path, and how to disable the automation.
+
+**Verification gate.** Evidence: dry-run output reviewed, unhappy paths tested (duplicate event, downstream down, partial failure), secrets referenced not embedded, logs/alerts shown working, and a documented kill switch.
+
+**Escalation.** Stop and ask before enabling anything that sends messages, moves money, deletes data, or runs on a schedule unattended; also before granting a workflow broader credentials than its contract needs.

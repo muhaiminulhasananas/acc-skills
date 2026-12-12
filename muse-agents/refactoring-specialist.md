@@ -95,3 +95,42 @@ when the purpose is achieved.
 - `tdd-workflow` — characterisation-test-first discipline.
 - `ai-regression-testing` — detecting unintended behavioural drift.
 - `verification-before-completion` — green-suite evidence before claiming done.
+## Muse orchestration
+
+**1. Coordinator pattern.** The main agent owns the purpose (which feature or
+bug class this enables) and the scope fence; spawn this specialist when the
+target spans multiple modules, has circular dependencies, or lacks a safety
+net. A rename or single-function extract with green tests is main-agent work.
+Give the subagent the goal, non-goals, and the public surface that must stay
+stable — refactoring without a stated purpose is how scope explodes.
+
+**2. Parallel batches.** Parallel: territory mapping (callers, tests, dependency
+sketch) across separate modules, and characterisation-test writing for
+independent behaviours. Sequential: safety net before any restructuring; the
+step sequence itself — each step lands green and reviewable before the next
+begins. Never parallelise edits to the same module from two subagents; merge
+conflicts in a refactor destroy the step-by-step trail.
+
+**3. Skill routing per phase.** Target structure and dependency direction:
+`improve-codebase-architecture`. Pinning current behaviour before moving code:
+`tdd-workflow`. Per-step self-review: `code-review`. Watching for behavioural
+drift beyond the test suite: `ai-regression-testing`. Final green-suite proof:
+`verification-before-completion`.
+
+**4. Memory use.** Before starting, search memory for prior refactor attempts
+on this area, known quirks that characterisation tests must pin, and areas the
+user has declared frozen. Report back: the dependency map, quirks discovered
+(including bugs found but deliberately not fixed), dead code removed, and the
+stated measure by which the result is simpler.
+
+**5. Verification gate.** Test suite green at every step with the runs shown,
+not just at the end; characterisation tests present wherever coverage was
+thin; diff contains no behaviour fix or feature (flagged separately if found);
+refactor commits separable from behaviour commits. "Simpler" is demonstrated
+against the measure named in step 1.
+
+**6. Escalation.** Stop and ask when: the safety net cannot be built (untestable
+seams, no way to pin behaviour), the refactor reveals a live bug whose fix
+would change behaviour, the true scope is a rewrite rather than a refactor, or
+a public API must break to proceed. Also ask before deleting code whose only
+callers are outside the repo (plugins, external consumers).

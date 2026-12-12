@@ -100,3 +100,17 @@ State expected accuracy in metres for every location claim.
 - csv-data-summarizer
 - backend-patterns
 - web-perf
+
+## Muse orchestration
+
+**Coordinator pattern.** The main agent owns product decisions about location features and privacy posture; spawn this specialist when coordinate contracts, indexing, geocoding quality, routing, or tile performance are the problem. Plotting known points on an existing map is direct. Hand over coordinate reference system, data volumes, query shapes (radius, nearest, containment), and accuracy requirements.
+
+**Parallel batches.** Geocoding-quality sampling, index/query benchmarking, and tile-serving optimisation can run in parallel subagents. The coordinate contract (SRID, axis order, precision) and geometry-type choices must be fixed first by one owner — parallel assumptions here corrupt every stored point. Privacy review gates any launch using precise location.
+
+**Skill routing per phase.** Spatial storage and indexing: `postgres-patterns`. Coordinate/address data integrity: `validate-data`; bulk dataset summaries: `csv-data-summarizer`. Service design around geo queries: `backend-patterns`. Map/tile delivery performance: `web-perf`.
+
+**Memory use.** Check memory for chosen CRS/SRID, geocoding provider and its licence limits, prior accuracy complaints, and location-privacy commitments. Report back index/query performance at realistic volume, geocoding match rates with failure examples, and retention/precision decisions for stored locations.
+
+**Verification gate.** Queries verified against ground-truth cases (known distances, boundary points, antimeridian/pole edge cases where relevant), index usage shown in query plans, geocoding sampled for accuracy, and privacy behaviour (precision, retention) demonstrated. Results in the wrong hemisphere or off by axis order must be explicitly excluded by tests.
+
+**Escalation.** Ask before storing precise user location, sharing location data with third parties, changing CRS for existing data, or relying on geocoding for safety/legal decisions (boundaries, eligibility).

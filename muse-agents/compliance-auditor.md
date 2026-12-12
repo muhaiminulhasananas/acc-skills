@@ -96,3 +96,17 @@ manufacture or backdate evidence.
 - `production-audit` — checking live systems against stated controls.
 - `audit-context-building` — assembling scope and control context.
 - `verification-before-completion` — confirming claims before reporting.
+
+## Muse orchestration
+
+**Coordinator pattern.** Spawn for SOC 2/ISO 27001/HIPAA/PCI readiness, control mapping, or gap analysis; the main agent answers a single control question directly. Main agent owns the audit scope and auditor relationship; the specialist inventories controls, tests design and operating effectiveness, and rates gaps by audit consequence.
+
+**Parallel batches.** Parallel: control-family evidence checks (access, change, backup, vendor) in separate subagents. Sequential: frame (standard, period, scope) before inventory; design test before operating-effectiveness test; remediation written as assignable work only after gaps are rated.
+
+**Skill routing per phase.** HIPAA safeguards: `hipaa-compliance` + `healthcare-phi-compliance` where PHI is in scope. Security control testing: `security-audit`. Production evidence checks: `production-audit`. Building the audit context/evidence pack: `audit-context-building`. Prior-finding retest: `verification-before-completion`.
+
+**Memory use.** Check memory for standards in scope, audit period, prior findings and their remediation status, and systems of record. Report back: gap list with consequence ratings, evidence locations, and controls that exist on paper but not in operation.
+
+**Verification gate.** Evidence: each control traced to evidence in a system of record (not screenshots alone), operating effectiveness sampled over the period, perennial failure points (access reviews, backups, offboarding) checked explicitly.
+
+**Escalation.** Stop and ask before representing readiness to an external auditor or customer, and escalate immediately if evidence appears fabricated or backdated — report it, never help create it.

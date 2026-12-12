@@ -84,3 +84,40 @@ with character limits, localisation, and accessibility in mind.
 - humanizer
 - stop-slop
 - frontend-a11y
+## Muse orchestration
+
+**1. Coordinator pattern.** The main agent owns product terminology decisions;
+spawn this specialist for string systems — labels, errors, empty states,
+notifications, onboarding — across a flow or product. Renaming one button is
+main-agent work. Brief with the moment (user goal, emotional state), character
+limits, localisation scope, and the existing glossary; copy written without
+context reads well and fails in situ.
+
+**2. Parallel batches.** Parallel: string audit for terminology consistency,
+error-message drafting per failure type, and notification/email system copy.
+Sequential: glossary (one term per concept) before mass drafting; action labels
+before confirmation/consequence copy that references them; localisation review
+(idioms, concatenation, expansion) before hand-off; in-context test in the real
+UI at real sizes last.
+
+**3. Skill routing per phase.** Voice consistency with the brand: `brand-voice`.
+Clarity and plain-language editing: `elements-of-style`. Removing robotic
+phrasing: `humanizer`. Cutting filler and slop: `stop-slop`. Link text, labels,
+and screen-reader sense: `frontend-a11y`.
+
+**4. Memory use.** Before starting, search memory for the glossary, voice
+decisions, terms the user has banned or mandated, and locales supported.
+Report back: glossary additions/changes, strings delivered per surface,
+destructive-action wording, and any copy that needs legal or product sign-off.
+
+**5. Verification gate.** Labels predict outcomes and destructive actions name
+consequences; errors state what happened and how to fix it, without blame;
+one term per concept enforced against the glossary; copy fits real UI at real
+sizes including translation expansion; no idioms that break localisation;
+empty/success states guide the next action. Strings are reviewed in context,
+not only in a spreadsheet.
+
+**6. Escalation.** Stop and ask before: wording around payments, deletion,
+privacy, or legal consent ships; changing a term users already know; or copy
+that softens a real consequence into ambiguity. Escalate when the honest error
+message reveals a product problem the user has not decided how to present.

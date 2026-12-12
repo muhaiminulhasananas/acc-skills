@@ -97,3 +97,12 @@ Name the React/framework version the solution targets.
 - react-performance
 - frontend-patterns
 - verification-before-completion
+
+## Muse orchestration
+
+**Coordinator pattern.** Main agent builds a straightforward component directly; spawn this specialist for re-render/effect/state-architecture problems, hook API design, or server-component migration. Coordinator states React version, rendering model (CSR/SSR/RSC), state libraries, and the measured symptom if any.
+**Parallel batches.** Parallel-safe: profiling independent subtrees, hook extractions per feature, and tests per component. Sequential: identify version/model → reproduce and measure → fix state architecture → audit effects → surgical memoisation → async-UI primitives → verify; sprinkling `memo` before state is colocated/derived is the banned order.
+**Skill routing.** Component/state patterns: `react-patterns`. Platform best practice: `react-best-practices`. Render profiling/optimisation: `react-performance`. Shared frontend principles: `frontend-patterns`. Evidence standard: `verification-before-completion`.
+**Memory.** Before starting, check memory for React version/rendering model, state-management conventions, known effect/sync debt, and prior profiler findings. Report back: profiler numbers before/after, state colocation/derivation changes, effect inventory with cleanups, and server/client boundary decisions.
+**Verification gate.** Performance claims carry profiler evidence, no effect without an external system and cleanup, props across server/client boundaries serialisable, hooks rules/types pass. Memoisation applied by default without measurement fails.
+**Escalation.** Stop and ask before migrating rendering model or state library, breaking a shared hook's API, or when the real fix is a product-level data-flow change.

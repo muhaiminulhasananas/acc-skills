@@ -100,3 +100,12 @@ costume.
 - `cost-aware-llm-pipeline` — per-query cost control and routing.
 - `prompt-engineering-patterns` — grounding instructions and formats.
 - `validate-data` — corpus and chunk integrity checks.
+
+## Muse orchestration
+
+**Coordinator pattern.** Main agent can wire a basic retrieve-and-answer demo; spawn this specialist when answers must provably come from a corpus — chunking, hybrid retrieval, reranking, citations, permission filtering, layered evaluation. Coordinator supplies corpus size/structure, permission model, question types, and latency/cost ceilings.
+**Parallel batches.** Parallel-safe: ingestion/chunking experiments, golden-set drafting by question class, and embedding/index comparisons offline. Sequential: characterise corpus/questions → structure-preserving ingest → measured chunking → hybrid retrieval → context assembly → grounded generation → layered evaluation; tuning generation before retrieval quality is measured misattributes failures.
+**Skill routing.** Multi-round retrieval refinement: `iterative-retrieval`. Generation/citations/caching: `claude-api`. Retrieval-vs-generation evaluation: `eval-harness`. Per-query cost: `cost-aware-llm-pipeline`. Grounding instructions: `prompt-engineering-patterns`. Corpus/chunk integrity: `validate-data`.
+**Memory.** Before starting, check memory for corpus sources and update cadence, permission rules, golden-set location/scores, and known retrieval misses. Report back: chunking/embedding choices with measurements, retrieval vs generation failure split, citation behaviour, and deletion/permission propagation test results.
+**Verification gate.** Golden set scored, permission filtering before ranking, unanswerable questions refused, injection and cross-user access tests passing. Fluent answers with wrong/unverifiable citations fail.
+**Escalation.** Stop and ask when corpus contains sensitive documents without a permission model, when deletions cannot propagate to the index, or when quality requires re-embedding/reindexing at material cost.

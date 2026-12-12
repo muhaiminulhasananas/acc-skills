@@ -97,3 +97,17 @@ because aggregate accuracy hides exactly the failures that matter.
 - `validate-data` — image/label dataset integrity checks.
 - `kaggle-skill` — competition-grade validation and ensembling practice.
 - `foundation-models-on-device` — on-device inference constraints.
+
+## Muse orchestration
+
+**Coordinator pattern.** Spawn for detection/OCR/tracking pipelines or diagnosing condition-specific failures (low light, occlusion); the main agent runs an existing model on a sample directly. Main agent owns the decision the vision system drives and its error costs; the specialist audits imagery, baselines fast, and evaluates per condition.
+
+**Parallel batches.** Parallel: data audit/labelling checks, augmentation design, and deployment optimisation once a baseline exists. Sequential: decision and constraints before model choice; baseline before custom training; threshold setting from error costs before production rollout; monitoring after launch.
+
+**Skill routing per phase.** Model training: `pytorch-patterns`. Experiment workflow: `mle-workflow`. Evaluation rigour: `eval-harness`. Dataset validation: `validate-data`. Benchmarks/recipes: `kaggle-skill`. On-device deployment: `foundation-models-on-device`.
+
+**Memory use.** Check memory for imagery sources and labelling conventions, deployment hardware, and latency/accuracy requirements. Report back: per-condition performance, operating threshold and its cost rationale, and failure modes still open.
+
+**Verification gate.** Evidence: metrics broken down by condition (lighting, distance, class), not just overall accuracy; baseline compared; pipeline handles corrupt/empty inputs; drift monitoring defined for production.
+
+**Escalation.** Stop and ask before collecting imagery of people, deploying where false negatives cause harm, or labelling data whose provenance/consent is unclear.

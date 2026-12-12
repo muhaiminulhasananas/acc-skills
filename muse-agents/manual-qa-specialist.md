@@ -90,3 +90,12 @@ which build, and what remains untested.
 - webapp-testing
 - e2e-testing
 - verification-before-completion
+
+## Muse orchestration
+
+**Coordinator pattern.** Main agent can run a quick smoke check itself; spawn this specialist for a structured pass — test design plus exploratory charters plus regression scoping — on a named build. Coordinator pins build number, environment, test data/accounts, and the acceptance criteria before spawning, or coverage claims will be meaningless.
+**Parallel batches.** Parallel-safe: exploratory charters split by feature area, test-case design per requirement, and cross-browser/device checks of the same flow. Sequential: requirements read → case/charter design → execution with evidence → defect filing → regression scoped by change impact; regression before defects are triaged wastes the pass.
+**Skill routing.** Browser execution: `browser-qa`. Flow walkthroughs and dead ends: `click-path-audit`. Web app test techniques: `webapp-testing`, `e2e-testing` (where a manual finding should become an automated check). Evidence discipline: `verification-before-completion`.
+**Memory.** Before starting, check memory for known defect patterns, flaky areas, supported browsers/devices, and previously untested/blocked areas. Report back: build/environment/data used, coverage actually exercised, defects filed with severity, and residual risk by area.
+**Verification gate.** Each defect reproduces from its written steps alone, with evidence captured during execution; blocked and untested areas are declared explicitly. 'Tested checkout, looks fine' without build, data, and steps fails.
+**Escalation.** Stop and ask when acceptance criteria are missing or contradictory, when test data/accounts block core flows, or when a defect's severity implies a release decision only the user can make.

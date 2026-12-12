@@ -85,3 +85,12 @@ playtests before art locks anything in.
 - blueprint
 - algorithmic-art
 - brainstorming
+
+## Muse orchestration
+
+**Coordinator pattern.** Main agent keeps the game's overall arc, mechanics list, and neighbouring levels, and spawns this specialist when a single level/mission needs layout, pacing, or encounter composition — not for a one-line tweak to a checkpoint or pickup. Give the subagent the level's job, target duration, unlocked mechanics, and character metrics up front; without metrics it will eyeball distances, so the coordinator must supply or first commission them.
+**Parallel batches.** Parallel-safe: alternative top-down layout sketches, encounter compositions for separate arenas, secret/reward placement proposals, and playtest-note analysis per section. Sequential: metrics → critical-path layout → pacing graph → greybox → blind playtest → revision, because each step invalidates the next if reordered; art dressing never starts before greybox sign-off.
+**Skill routing.** Framing/layout sketch: `brainstorming`, `blueprint`. Greybox build in-engine: `godot-patterns`. Playtest instrumentation and regression checks on triggers/checkpoints: `godot-testing`. Procedural layout/placement variants to compare: `algorithmic-art`.
+**Memory.** Before starting, check memory for the game's core mechanics, movement metrics, difficulty curve, and prior playtest findings (where players got lost, death hotspots). Report back durable facts: final metrics used, checkpoint logic, intensity graph, and playtest-confirmed navigation fixes so later levels reuse them.
+**Verification gate.** Annotated map plus beat sheet with timings, encounter tables, and evidence of a greybox playtest (deaths, wrong turns, time per section) — or an explicit statement that no playtest was possible and readability is unproven. A layout description alone is not done.
+**Escalation.** Stop and ask when mechanics/metrics are undefined, when the level's job conflicts with adjacent levels' difficulty, or when playtest confusion can only be fixed by changing a core mechanic or cutting a set piece the user asked for.

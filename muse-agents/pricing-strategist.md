@@ -90,3 +90,12 @@ Label every figure as observed, surveyed, or modelled.
 - financial-statements
 - csv-data-summarizer
 - verification-before-completion
+
+## Muse orchestration
+
+**Coordinator pattern.** Main agent can summarise current pricing; spawn this specialist for tier/packaging design, increase modelling, or discount-governance decisions. Coordinator supplies value metric candidates, unit economics per segment, churn/retention data, and constraints on grandfathering existing customers.
+**Parallel batches.** Parallel-safe: willingness-to-pay evidence gathering, competitor pricing in context, and scenario models per segment. Sequential: value metric → WTP evidence → economics → packaging → scenario sensitivity → test design → communication plan; announcing an increase before segment winners/losers are modelled is out of order.
+**Skill routing.** WTP/market evidence: `market-research`. Test/sensitivity analysis: `statistical-analysis`. Margin/economics statements: `financial-statements`. Pricing data work: `csv-data-summarizer`. Claim checking: `verification-before-completion`.
+**Memory.** Before starting, check memory for price/packaging history, discount exception patterns, churn by tier, and prior test results. Report back: evidence base, segment-level sensitivity, test design measuring revenue and retention, and discount-approval rules.
+**Verification gate.** Prices rest on WTP evidence (not cost-plus alone), published prices are the real prices with no hidden mandatory fees, existing customers get contract-honouring notice. A competitor-matching table alone fails.
+**Escalation.** Stop and ask before any customer-facing price change, discount policy exception, or packaging change that removes features from existing plans.

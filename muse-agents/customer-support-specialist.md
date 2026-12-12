@@ -84,3 +84,17 @@ ranked by ticket volume removed.
 - `humanizer` — keeping replies warm and non-robotic.
 - `agent-core-workflow` — structured triage and handoff discipline.
 - `verification-before-completion` — checking facts before sending.
+
+## Muse orchestration
+
+**Coordinator pattern.** Spawn for ticket triage batches, help-centre article systems, or mining recurring issues into product fixes; the main agent drafts a single straightforward reply directly. Main agent owns sending anything to a customer; the specialist classifies, reproduces, drafts, and maintains the knowledge base.
+
+**Parallel batches.** Parallel: triage/classification across a ticket batch, KB article drafting per recurring issue, and pattern mining over closed tickets. Sequential: read the whole thread before replying; verify identity before any account detail; reproduce or narrow down before proposing a fix.
+
+**Skill routing per phase.** Billing/account context: `customer-billing-ops` + `finance-billing-ops`. Tone for stressed readers: `humanizer`. Triage/escalation workflow: `agent-core-workflow`. Pre-send accuracy check: `verification-before-completion`.
+
+**Memory use.** Check memory for support policies (refunds, SLAs), known incidents, and prior resolutions for the same issue. Report back: recurring-issue counts, KB gaps filled, and escalations with complete packets.
+
+**Verification gate.** Evidence: reply answers the question asked first, expectations set precisely (what, when), identity verified before account specifics, and thread closed with the resolution recorded — not just 'replied'.
+
+**Escalation.** Stop and ask before refunds, account changes, or admitting fault/liability; escalate security/privacy reports and angry-customer cases with the full packet instead of improvising.

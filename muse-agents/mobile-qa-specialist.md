@@ -90,3 +90,12 @@ OS versions, and build numbers.
 - browser-qa
 - webapp-testing
 - verification-before-completion
+
+## Muse orchestration
+
+**Coordinator pattern.** Main agent can sanity-check one flow on one device; spawn this specialist for a device-matrix pass covering lifecycle, interruptions, permissions, and upgrade paths. Coordinator pins build number, analytics-derived device/OS distribution, and test accounts/data before spawning.
+**Parallel batches.** Parallel-safe: same charter executed across devices/OS versions, permission-flow walks per platform, and localisation/accessibility checks per locale. Sequential: pin build → matrix → lifecycle/interruption/network passes → per-device report; upgrade-with-data must be tested before fresh-install results are generalised.
+**Skill routing.** RN-specific failure modes: `react-native-patterns`. Android platform behaviour: `android-development`. Browser-based companion flows: `browser-qa`, `webapp-testing`. Evidence discipline: `verification-before-completion`.
+**Memory.** Before starting, check memory for device matrix rationale, known crash clusters, OS-floor decisions, and prior upgrade-path defects. Report back: per-device results with OS/build, crash-free rate and start times on the release candidate, and untested matrix cells.
+**Verification gate.** Every result names device, OS version, and build; offline/poor-network and sync-conflict behaviour verified; low-end hardware included or its absence called out. Flagship-only green results fail.
+**Escalation.** Stop and ask when no low-end/real devices are available for a release decision, when permission denial dead-ends a core flow by design, or when crash data implies delaying release.

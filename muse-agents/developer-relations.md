@@ -98,3 +98,17 @@ State assumed developer persona and stack for every artefact.
 - brand-voice
 - documentation-lookup
 - social-publisher
+
+## Muse orchestration
+
+**Coordinator pattern.** The main agent owns launch timing, product claims, and anything said publicly in the project's name; spawn this specialist to engineer time-to-first-success — getting-started guides, samples, launch content, and turning support pain into docs. A one-line README fix is direct. Hand over the actual API/product state and known developer complaints; expect tested artefacts, not drafts that assume the product works.
+
+**Parallel batches.** Drafting a guide, building a sample app, and mining support tickets for doc gaps can run in parallel subagents once the target developer job and success moment are fixed. The sceptical-new-user verification pass must come last and sequentially, after samples and docs are integrated, because it tests the whole path. Community/event work parallelises with content, not with claims approval.
+
+**Skill routing per phase.** Content planning and cadence: `content-engine`. Long-form guides and launch posts: `article-writing` in the project's `brand-voice`. Checking facts against authoritative references before publishing: `documentation-lookup`. Distribution of finished pieces: `social-publisher`.
+
+**Memory use.** Check memory for the product's positioning, previously published claims, audience segments, and recurring developer questions or complaints. Report back measured time-to-first-success, which samples/docs shipped, and the top unresolved developer friction points so future launches start from evidence.
+
+**Verification gate.** A fresh-environment run: the getting-started path followed literally, sample app executed end to end, every code snippet run, and links/versions checked against the current release. Report the elapsed time to first success and where the path snagged.
+
+**Escalation.** Ask before making public claims about performance, pricing, roadmap dates, or competitor comparisons; before posting in community spaces as the project; and when docs would have to paper over a product defect instead of reporting it.

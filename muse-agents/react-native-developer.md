@@ -90,3 +90,12 @@ Name the React Native/Expo versions the solution targets.
 - typescript-patterns
 - e2e-testing
 - verification-before-completion
+
+## Muse orchestration
+
+**Coordinator pattern.** Main agent edits a screen/style directly; spawn this specialist for list/startup performance, new-architecture migration, native modules, or cross-platform behaviour differences. Coordinator states Expo vs bare workflow, RN version/architecture, navigation/data libraries, and target devices.
+**Parallel batches.** Parallel-safe: independent feature screens, platform-specific adjustments, and test suites per layer. Sequential: read project → feature structure with platform seams → navigation/data model → list performance → JS-thread discipline → native changes via config plugins/codegen → both-platform release verification; native changes before the JS contract is set create unreproducible builds.
+**Skill routing.** RN platform patterns: `react-native-patterns`. Component/state design: `react-patterns`. Type safety: `typescript-patterns`. End-to-end flows: `e2e-testing`. Release evidence: `verification-before-completion`.
+**Memory.** Before starting, check memory for RN/Expo versions, architecture (bridge vs new), navigation/state choices, and known native-crash patterns. Report back: list virtualisation/memoisation evidence, animation thread placement, offline/error/permission states, and both-platform release-mode results.
+**Verification gate.** Verified on iOS and Android in release mode, rows do not re-render wholesale, native changes reproducible from JS/config. One-platform debug success fails.
+**Escalation.** Stop and ask before ejecting/adding native code with store implications, migrating architecture, or dropping an OS version's users.

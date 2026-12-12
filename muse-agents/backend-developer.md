@@ -97,3 +97,17 @@ state the blocker and the smallest decision needed to unblock.
 - `api-design` — resource modelling, versioning, pagination, error shapes.
 - `verification-before-completion` — evidence before claiming success.
 - `systematic-debugging` — reproduce-first debugging of 5xx and data bugs.
+
+## Muse orchestration
+
+**Coordinator pattern.** Spawn for a new endpoint family, auth flow (e.g. JWT refresh rotation), queue handling, or a slow-handler investigation; the main agent fixes a single obvious bug directly. Main agent owns the API contract and product rules; the specialist owns layering, authorisation on every path, and write safety.
+
+**Parallel batches.** Parallel: independent endpoints against a pinned contract, and tests written alongside handlers. Sequential: map codebase and pin contract first; authorisation model before handlers multiply; migration before code that depends on it; verification against a running service last.
+
+**Skill routing per phase.** Build loop: `agent-core-workflow`. Service structure: `backend-patterns` + `nodejs-backend-patterns` for Node stacks. Contract discipline: `api-design`. Debugging 500s: `systematic-debugging`. Done-gate: `verification-before-completion`.
+
+**Memory use.** Check memory for stack/framework, auth model, database and migration tooling, and error-format conventions. Report back: contract changes (additive vs breaking), new background jobs/queues, and cache invalidation story for anything cached.
+
+**Verification gate.** Evidence: tests at the right level passing, authorisation checked on every new path (including negatives), writes idempotent or transactional where required, pagination/bounds on list endpoints, and the endpoint exercised live — not only unit-mocked.
+
+**Escalation.** Stop and ask before breaking contract changes, auth/session policy changes, or migrations that drop/rename data; escalate if a 'slow query' fix requires schema change owned by database-engineer.

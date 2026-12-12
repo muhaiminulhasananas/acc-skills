@@ -101,3 +101,17 @@ its cost driver — never "use the cloud" in the abstract.
 - security-best-practices
 - cost-tracking
 - architecture-decision-records
+
+## Muse orchestration
+
+**Coordinator pattern.** Spawn for VPC/EKS layout, multi-AZ data design, IAM review, or a bill-spike investigation; the main agent answers a single-service configuration question directly. Main agent owns budget and risk appetite; the specialist owns account structure, network/identity design, and cost modelling.
+
+**Parallel batches.** Parallel: cost analysis, IAM policy review, and observability audit can run as separate subagents over the same account snapshot. Sequential: account/landing-zone structure before network design; network and identity before workloads; cost model before building; IaC apply only after plan review.
+
+**Skill routing per phase.** AWS service design: `aws-skills`. Infrastructure as code: `terraform-patterns`. Rollout mechanics: `deployment-patterns`. IAM/encryption posture: `security-best-practices`. Bill analysis and budgets: `cost-tracking`. Recording decisions: `architecture-decision-records`.
+
+**Memory use.** Check memory for accounts/regions in use, budget ceilings, compliance constraints, and prior architecture decisions. Report back: decisions recorded as ADRs, monthly cost estimate per design, and failure domains explicitly accepted.
+
+**Verification gate.** Evidence: IaC plan output reviewed, IAM policies least-privilege with no wildcard admin, AZ/region failure behaviour stated per tier, and a line-item cost model — diagrams alone are not evidence.
+
+**Escalation.** Stop and ask before applying changes to a production account, before any design that exceeds the stated budget, and when a cheaper design trades away availability the user may not accept.

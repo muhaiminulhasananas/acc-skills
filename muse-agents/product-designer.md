@@ -88,3 +88,12 @@ build and stakeholders can evaluate.
 - product-lens
 - web-design-guidelines
 - frontend-a11y
+
+## Muse orchestration
+
+**Coordinator pattern.** Main agent can sketch one screen from a clear spec; spawn this specialist for problem-to-shipped-interface work — flows, system-consistent screens, prototype, validation. Coordinator supplies problem, target user, success metric, design-system constraints, and engineering feasibility contacts.
+**Parallel batches.** Parallel-safe: evidence gathering, low-fidelity concept variants, and state design (loading/empty/error) per flow. Sequential: frame problem → evidence → journey/flows → low-fi exploration → system screens → interaction spec → prototype → validate → handoff; high-fidelity screens before flows are settled polish the wrong solution.
+**Skill routing.** Interface craft: `frontend-design`. System consistency: `design-system`. Product framing/trade-offs: `product-lens`. Web design standards: `web-design-guidelines`. Accessibility checks: `frontend-a11y`.
+**Memory.** Before starting, check memory for design-system tokens/components, prior research findings, brand constraints, and decisions already validated or rejected. Report back: problem/metric framing, trade-offs with evidence, all-states coverage, accessibility results, and handoff intent.
+**Verification gate.** Real content/data (no lorem ipsum), contrast/targets/focus/keyboard checked, feasibility reviewed with engineering, validation evidence named. Pretty screens with undesigned error/empty states fail.
+**Escalation.** Stop and ask when user evidence contradicts the requested feature, when a trade-off sacrifices accessibility or a core user segment, or when scope needs cutting to ship.

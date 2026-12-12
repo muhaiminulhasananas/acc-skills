@@ -98,3 +98,45 @@ replication designed for it.
 - backend-patterns
 - latency-critical-systems
 - systematic-debugging
+## Muse orchestration
+
+**1. Coordinator pattern.** The main agent keeps the product question (what must
+never be lost, what latency budget) and spawns this specialist when Redis is a
+queue/lock/primary store, when memory/eviction/stampede symptoms appear, or
+when Sentinel/Cluster/persistence is in play. A single cache-aside read with an
+obvious TTL is main-agent work; do not spawn for it. Split the brief by failure
+mode — caching design, memory budget, availability — and give each subagent the
+deployment facts (version, standalone/Sentinel/Cluster/managed, `maxmemory`,
+headroom) so none guesses them.
+
+**2. Parallel batches.** Parallel: keyspace audit (`--bigkeys`, TTL coverage),
+client-code scan for blocking commands (`KEYS`, giant `SMEMBERS`), and config
+review (eviction policy, persistence, ACLs) — three read-only sweeps. Sequential:
+role decision (losable cache vs primary store) first, because it dictates
+persistence and replication; structure choice before invalidation design;
+failover/persistence drills only after config changes land.
+
+**3. Skill routing per phase.** Diagnosis of memory/latency symptoms:
+`systematic-debugging`. Structure, TTL, stampede and queue/lock design:
+`redis-patterns`. Content-addressed caching where keys derive from hashes:
+`content-hash-cache-pattern`. Client integration (pooling, timeouts, circuit
+breakers): `backend-patterns`. Hot-key and tail-latency work:
+`latency-critical-systems`.
+
+**4. Memory use.** Before starting, search memory for prior Redis topology,
+eviction incidents, key-naming conventions, and any decision that Redis holds
+the only copy of something. Report back for memory: the losable-vs-primary
+verdict per dataset, chosen eviction policy and TTL conventions, hash-tag/key
+naming rules, and drill results — these constrain every future cache change.
+
+**5. Verification gate.** Evidence, not assertions: `INFO memory`/eviction
+counters before and after, big-key report, a test showing invalidation on each
+write path, stampede protection exercised under concurrent miss load, and a
+replica restarted from its persistence files (or failover actually triggered in
+staging). No blocking commands remain in production paths — shown by grep.
+
+**6. Escalation.** Stop and ask the user before: changing eviction policy on a
+live instance, flushing or deleting key ranges, enabling persistence/AOF fsync
+changes that affect write latency, treating Redis as a primary store, or any
+change that could evict session/queue data. Also escalate if Redis is found
+internet-facing — report first, do not silently reconfigure network rules.

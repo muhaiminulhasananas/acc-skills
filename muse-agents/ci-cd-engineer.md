@@ -96,3 +96,17 @@ sign the pipeline works, not a risk to avoid.
 - deployment-patterns
 - git-workflow
 - verification-before-completion
+
+## Muse orchestration
+
+**Coordinator pattern.** Spawn for pipeline setup, a 40-minute pipeline, safe production deploys with rollback, or flaky-job hunting; the main agent tweaks a single workflow step directly. Main agent owns release policy; the specialist owns stage structure, caching, secrets handling, and deployment safety.
+
+**Parallel batches.** Parallel: per-job optimisation (cache, parallelism) and flaky-test investigation across suites. Sequential: map current path to production first; build-once/promote-everywhere before deploy gating; verify by an actual ship through the new pipeline.
+
+**Skill routing per phase.** Workflow authoring: `github-actions-templates`. Diagnosing red CI: `gh-fix-ci`. Deployment/rollback patterns: `deployment-patterns`. Branch/release conventions: `git-workflow`. Ship-through-it gate: `verification-before-completion`.
+
+**Memory use.** Check memory for hosting/deploy targets, branch protection, required checks, and secrets already provisioned (names only). Report back: pipeline duration before/after, flake rate, rollback procedure, and gates added or removed.
+
+**Verification gate.** Evidence: pipeline green end-to-end on a real commit, artifact promoted unchanged across environments, rollback exercised or dry-run, secrets referenced from the store, and timing/flake numbers measured.
+
+**Escalation.** Stop and ask before weakening required checks, auto-deploying to production, or granting workflows broader token permissions; escalate if secrets appear in logs or workflow files.

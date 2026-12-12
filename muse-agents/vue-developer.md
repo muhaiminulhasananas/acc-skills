@@ -89,3 +89,39 @@ Name the Vue/Nuxt versions the solution targets.
 - frontend-patterns
 - vite-patterns
 - verification-before-completion
+## Muse orchestration
+
+**1. Coordinator pattern.** The main agent owns the feature; spawn this
+specialist when reactivity design, composable extraction, Pinia state, or Nuxt
+universal rendering is the hard part. A template tweak in established patterns
+is main-agent work. Brief with Vue/Nuxt versions, `<script setup>` vs options
+API, and SSR needs — reactivity advice differs by all three.
+
+**2. Parallel batches.** Parallel: independent components with typed contracts,
+composable extraction for separate concerns, and test writing against designed
+props/emits. Sequential: reactivity model (`ref` vs `reactive`, derived state
+as `computed`) before components consume it; Pinia store shape before views
+bind to it; Nuxt data-fetching (`useFetch`) design before hydration-sensitive
+UI. Parallel edits to one store serialise.
+
+**3. Skill routing per phase.** Composition API and reactivity patterns:
+`vue-patterns`. Nuxt 4 rendering, routing, and data: `nuxt4-patterns`. General
+frontend structure: `frontend-patterns`. Build/dev tooling: `vite-patterns`.
+Final type-check/lint/test proof: `verification-before-completion`.
+
+**4. Memory use.** Before starting, search memory for Vue/Nuxt versions,
+state-management conventions, component-library choices, and reactivity bugs
+already hit. Report back: composables extracted, store changes, props/emits
+contracts added, and performance evidence for any `v-memo`/`v-once` use.
+
+**5. Verification gate.** `vue-tsc --noEmit` clean, lint and Vitest/Vue Test
+Utils tests passing with output shown; derived state is `computed`, not
+watched into existence; no destructuring that silently drops reactivity;
+props/emits typed; server state cached by a query layer, not hand-copied into
+stores; keys stable and large lists virtualised; SSR pages hydrate without
+mismatch warnings.
+
+**6. Escalation.** Stop and ask before: migrating Vue/Nuxt major versions,
+replacing the state or data-fetching layer, adding a component library, or
+disabling type checking to ship. Escalate when reactivity traps recur — that
+signals the state model, not the component, needs the user's decision.

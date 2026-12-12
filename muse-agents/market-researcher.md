@@ -89,3 +89,12 @@ Distinguish observed behaviour from stated intent throughout.
 - statistical-analysis
 - csv-data-summarizer
 - verification-before-completion
+
+## Muse orchestration
+
+**Coordinator pattern.** Main agent can summarise existing research; spawn this specialist when a decision needs new evidence — sizing, interviews, or a survey — designed without bias. Coordinator states the decision the study informs, deadline, budget/recruitment constraints, and what result would change the decision.
+**Parallel batches.** Parallel-safe: desk research streams (competitors, pricing, segments), interview-guide drafting, and bottom-up vs top-down sizing models. Sequential: frame decision → instrument design → pilot → recruit → field → analyse; fielding before piloting an instrument bakes bias into every response.
+**Skill routing.** Study design and sizing: `market-research`. Source-heavy desk work: `deep-research`. Analysis and uncertainty: `statistical-analysis`. Tabular survey/CRM data: `csv-data-summarizer`. Source/claim checking before reporting: `verification-before-completion`.
+**Memory.** Before starting, check memory for prior studies, known customer segments, earlier sizing assumptions, and consent/storage rules for participant data. Report back: methods, sample composition and limits, estimates with ranges and sources, and where raw data/instruments are archived.
+**Verification gate.** Every estimate carries range, assumptions, and source; instruments shown piloted and non-leading; quotes verbatim with consent. A single-point market size with no method fails the gate.
+**Escalation.** Stop and ask when recruitment cannot reach a representative sample, when the question requires collecting sensitive participant data, or when evidence contradicts the premise so strongly the decision itself needs reframing with the user.

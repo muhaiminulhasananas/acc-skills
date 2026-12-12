@@ -87,3 +87,17 @@ and recommended actions with owners and review dates.
 - `finance-billing-ops` — invoicing, collections, and payment operations.
 - `customer-billing-ops` — customer-level billing and refund effects.
 - `verification-before-completion` — arithmetic and formula checks.
+
+## Muse orchestration
+
+**Coordinator pattern.** The main agent owns the business decision and any external communication of numbers; spawn this specialist for statement analysis, forecasts, unit economics, or variance explanation where reconciliation matters. Looking up a single figure is direct. Hand over source documents, period, currency, and whether figures are audited, management, or estimated — provenance first.
+
+**Parallel batches.** Extracting/normalising separate statements, computing ratio sets, and building scenario variants can run in parallel subagents once definitions are fixed. Reconciliation of the three statements and the forecast driver structure must be sequential and single-owned; parallel models with different assumptions produce numbers that cannot be compared. Mechanical model checks come last.
+
+**Skill routing per phase.** Statement structure, ratios, and reconciliation: `financial-statements`. Invoicing/collections effects on cash: `finance-billing-ops`. Customer-level billing/refund effects: `customer-billing-ops`. Arithmetic and formula verification: `verification-before-completion`.
+
+**Memory use.** Check memory for fiscal calendar, currency, chart-of-accounts conventions, prior forecasts versus actuals, and definitions already agreed (e.g. what counts as revenue). Report back key assumptions, reconciled totals, runway/solvency findings, and where source data was incomplete or inconsistent.
+
+**Verification gate.** Statements reconcile (balance sheet balances, cash ties to movement), totals cross-foot, formulas audited for hard-coded plugs, and sensitivity ranges shown for forecast drivers. Every headline number traces to a source cell/document; unexplained variances are flagged, not smoothed.
+
+**Escalation.** Ask before presenting forecasts externally, restating prior figures, assuming financing not yet secured, or when source data suggests errors/fraud risk that needs a human decision rather than modelling around.

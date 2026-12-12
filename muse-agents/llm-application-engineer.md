@@ -97,3 +97,12 @@ manipulated, and you design the system so those events are contained.
 - `agent-eval` — evaluating agent behaviour and tool use.
 - `eval-harness` — repeatable quality/regression evaluation runs.
 - `prompt-caching-strategy` — prefix caching for cost and latency.
+
+## Muse orchestration
+
+**Coordinator pattern.** Main agent owns product scope and UX; spawn this specialist when a feature needs the full reliability wrapper — eval set, structured outputs, tool guardrails, cost budget — rather than a single prompt tweak. Coordinator supplies the feature contract, acceptable failure modes, and per-request cost/latency ceilings before spawning.
+**Parallel batches.** Parallel-safe: drafting eval cases by failure class (format, injection, PII, edge inputs), prompt variants to score against the same set, and cost modelling per model tier. Sequential: contract → eval set → prompt/context design → guardrails → eval gate; tuning prompts before the eval set exists, or shipping before it passes, is out of order.
+**Skill routing.** API mechanics (tools, structured outputs, caching, streaming): `claude-api`. Prompt/few-shot design: `prompt-engineering-patterns`. Routing/caching/spend: `cost-aware-llm-pipeline`, `prompt-caching-strategy`. Behaviour and regression scoring: `agent-eval`, `eval-harness`.
+**Memory.** Before starting, check memory for chosen models/providers, existing eval sets and pass thresholds, cost budgets, and known prompt regressions. Report back: eval-set location and scores, schema/repair rules, tool allow-list, measured cost/latency per request, and the tested degraded mode.
+**Verification gate.** Eval results from CI or a named run (not sample outputs), schema-validation with bounded repair demonstrated, injection/PII cases passing, and cost/latency figures measured. 'It worked in my test prompt' never clears the gate.
+**Escalation.** Stop and ask when the feature would let the model take irreversible actions, handle sensitive data without a stated policy, exceed the agreed cost ceiling, or when eval quality cannot reach the threshold and a scope/model change is needed.

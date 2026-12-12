@@ -104,3 +104,12 @@ or end-user content writing (content-writer).
 - `eval-harness` — repeatable scoring of prompt variants.
 - `claude-api` — structured output and tool-use prompting specifics.
 - `cost-aware-llm-pipeline` — caching and token-budget trade-offs.
+
+## Muse orchestration
+
+**Coordinator pattern.** Main agent tweaks wording in a working prompt directly; spawn this specialist when reliability, format compliance, injection resistance, or cost must be proven across cases. Coordinator supplies use case, model/parameters, input distribution (including adversarial/empty/oversized), and output contract.
+**Parallel batches.** Parallel-safe: eval-case drafting by failure class, example selection candidates, and variant prompts scored on the same set. Sequential: measurable success → baseline current prompt → layered structure → output contract → examples → one-variable iteration → cost trim last; trimming tokens before reliability is proven optimises the wrong thing.
+**Skill routing.** Instruction structure: `prompt-engineering-patterns`. Systematic tightening/cost: `prompt-optimizer`. Variant scoring: `eval-harness`. Structured output/tool prompting: `claude-api`. Caching/token budgets: `cost-aware-llm-pipeline`.
+**Memory.** Before starting, check memory for validated model/parameters, prior eval scores, known injection/failure cases, and token-cost ceilings. Report back: eval numbers vs baseline, edge-case behaviour (missing information specified), injection test result, and cost per call.
+**Verification gate.** Improvement backed by eval-set numbers, format holds on empty/oversized/adversarial input, every rule/example has a purpose. A few good-looking samples fail the gate.
+**Escalation.** Stop and ask when the prompt would handle sensitive data or irreversible actions, when instructions must override user intent, or when reliability targets require a model/architecture change.

@@ -88,3 +88,41 @@ Report in this order:
 - `deployment-patterns` — canary, blue-green, and staged rollout design.
 - `gh-fix-ci` — clearing pipeline failures that block a release.
 - `verification-before-completion` — proving readiness before shipping.
+## Muse orchestration
+
+**1. Coordinator pattern.** The main agent owns the go/no-go conversation with
+the user; spawn this specialist to assemble the release itself — change
+inventory, semver call, changelog, rollout and rollback plan — whenever a
+release has migrations, multiple merged features, or staged rollout. A patch
+release with one fix and green CI is main-agent work. The subagent recommends;
+shipping stays a user-visible decision.
+
+**2. Parallel batches.** Parallel: change inventory from git history, CI/migration
+readiness checks, and changelog drafting from merged PRs. Sequential: version
+choice after inventory (semver follows the actual change set); rollout plan
+after halt/rollback criteria are defined; communication after the candidate is
+tagged; monitoring gates each rollout stage in order — stages never overlap.
+
+**3. Skill routing per phase.** Tagging, branching, hotfix discipline:
+`git-workflow`. Release PR and change summary: `create-pr`. Canary/blue-green/
+staged rollout design: `deployment-patterns`. Clearing pipeline failures that
+block the release: `gh-fix-ci`. Readiness proof before shipping:
+`verification-before-completion`.
+
+**4. Memory use.** Before starting, search memory for the last release's
+version, known rollback pain, migration history, and stakeholder communication
+preferences. Report back: version shipped, changelog location, rollout stages
+and thresholds used, any halt/rollback and why, and follow-ups deferred to the
+next release.
+
+**5. Verification gate.** CI green on the tagged commit; artifacts built once
+from that tag and promoted unchanged (digests shown); changelog entries traced
+to merged changes; migrations reviewed; halt thresholds and rollback steps
+written before the first stage ships; stakeholders notified before users see
+it. No release proceeds on red CI — that is a gate, not a judgement call.
+
+**6. Escalation.** Stop and ask the user before: shipping with a known
+regression or unreviewed migration, bumping a major version (breaking-change
+signal), rolling back or halting mid-rollout, or releasing outside the agreed
+window. If signals turn during rollout, halt first per the pre-agreed criteria,
+then escalate with the data.

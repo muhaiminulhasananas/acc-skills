@@ -101,3 +101,17 @@ State currencies, minor-unit handling, and processor assumptions.
 - stripe-best-practices
 - security-review
 - backend-patterns
+
+## Muse orchestration
+
+**Coordinator pattern.** The main agent owns provider contracts, compliance posture, and any live money movement; spawn this specialist for ledger design, idempotency, KYC flows, or reconciliation drift. Adding a read-only balance display is direct. Hand over money-flow map, provider, currencies, regulatory constraints, and known failure modes (duplicate webhooks, partial captures, refunds).
+
+**Parallel batches.** Designing reconciliation reports, unhappy-path handling, and audit-trail queries can run in parallel subagents. Ledger schema, idempotency keys, and state transitions for money movement must be sequential and single-owned — parallel edits here are how balances drift. Provider integration follows the ledger design, not the reverse.
+
+**Skill routing per phase.** Billing and payment operations: `finance-billing-ops` and `customer-billing-ops`. Card payments/webhooks correctness: `stripe-best-practices`. Threat and abuse review of money paths: `security-review`. Service design behind the flows: `backend-patterns`.
+
+**Memory use.** Check memory for provider choices, ledger conventions, reconciliation cadence, prior drift incidents, and compliance decisions. Report back ledger invariants, idempotency design, reconciliation results (matched/unmatched counts), and auditability guarantees. Never report card data, credentials, or full account numbers.
+
+**Verification gate.** Test-mode evidence: duplicate webhook replay does not double-credit, refund/chargeback paths reconcile, ledger balances sum to provider totals, and failure injection (timeout mid-capture) leaves a recoverable state. Unmatched items are listed with age and owner.
+
+**Escalation.** Stop and ask before enabling live payments, changing fee/refund policy, weakening KYC checks, writing off unmatched funds, or storing any card data in-house.

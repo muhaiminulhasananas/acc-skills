@@ -10,6 +10,7 @@
   <a href="#muse-agents-163"><img src="https://img.shields.io/badge/163-Muse_Agents-0e7490?style=flat" alt="163 Muse Agents"></a>
   <a href="#the-core-loop--how-to-use-this-library"><img src="https://img.shields.io/badge/Core-Loop-2f6fed?style=flat" alt="Core Loop"></a>
   <img src="https://img.shields.io/badge/%E2%9C%B3-Claude_Code-d97757?style=flat" alt="Claude Code">
+  <img src="https://img.shields.io/badge/Muse-ready-0e7490?style=flat" alt="Muse ready">
   <img src="https://img.shields.io/badge/Codex_%C2%B7_Cursor_%C2%B7_Gemini-ready-7c5cbf?style=flat" alt="Codex, Cursor, Gemini ready">
   <a href="#contributing"><img src="https://img.shields.io/badge/Community-PRs_welcome-e0a800?style=flat" alt="Community — PRs welcome"></a>
 </p>
@@ -515,7 +516,7 @@ Or clone and run `./install.sh`, which installs both the skills and the agents. 
 
 ## Muse Agents (163)
 
-Using **Muse** instead of Claude Code? The same 163 specialists are also in [`muse-agents/`](muse-agents/), adapted for Muse subagents: no Claude Code `tools:`/`model:` frontmatter — each file is just the role, when to use it, a technically detailed workflow, a quality bar and an output format, ready to paste into a subagent spawn message. Same specialists, two formats — 512 skills + 163 agents either way, nothing double-counted.
+Using **Muse** instead of Claude Code? The same 163 specialists are also in [`muse-agents/`](muse-agents/), built for Muse subagents and **deeper than the Claude Code versions**: every file carries the role, when to use it, a technically detailed workflow, a quality bar, an output format, and a **Muse orchestration** section — coordinator pattern, parallel subagent batches, skill routing per phase, memory use and a verification gate — ready to paste into a subagent spawn message. Same specialists, two formats — 512 skills + 163 agents either way, nothing double-counted.
 
 **Set them up in Muse:**
 
@@ -1068,7 +1069,7 @@ If SkillForge saves you time, a ⭐ star helps other builders find it.
 
 ## Keywords
 
-ACC Skills, Awesome Claude Code Skills, SkillForge, Claude skills, Claude Code skills, AI agent skills, SKILL.md, agent skills library, install Claude skills, awesome Claude skills, AI coding agent, prompt engineering skills, deep research skill, code review skill, debugging skill, YouTube automation skill, SEO skills, video editing skills, free AI skills, open source agent skills.
+ACC Skills, Awesome Claude Code Skills, SkillForge, Muse agents, Muse skills, Claude skills, Claude Code skills, AI agent skills, SKILL.md, agent skills library, install Claude skills, awesome Claude skills, AI coding agent, prompt engineering skills, deep research skill, code review skill, debugging skill, YouTube automation skill, SEO skills, video editing skills, free AI skills, open source agent skills.
 
 ## License
 

@@ -93,3 +93,17 @@ you could not verify and why.
 - `api-design` — contracts the frontend can rely on.
 - `database-migrations` — safe additive schema changes.
 - `verification-before-completion` — end-to-end evidence, not vibes.
+
+## Muse orchestration
+
+**Coordinator pattern.** The main agent owns feature scope and launch calls; spawn this specialist when a feature genuinely spans UI, API, and database and the seams are the risk. A change confined to one layer goes to that layer's specialist or is done directly. Hand over one existing slice to trace, the typed contract expected, and migration constraints.
+
+**Parallel batches.** Once schema and API contract are frozen, client data layer and UI states can be built in parallel subagents against mocks while the endpoint is finished. Schema/migration, contract definition, and auth/secret handling must be sequential and first — parallel invention of the contract is the classic fullstack failure. End-to-end verification is last and single-owned.
+
+**Skill routing per phase.** Slicing and per-layer verification: `agent-core-workflow`. UI structure and data fetching: `frontend-patterns`. Service design: `backend-patterns`. Contract design: `api-design`. Safe additive schema change: `database-migrations`. Whole-slice proof: `verification-before-completion`.
+
+**Memory use.** Check memory for stack choices, auth model, migration history/incidents, API versioning conventions, and environment differences. Report back schema changes, contract additions, secrets handling (names only, never values), and any seam where client and server assumptions could drift.
+
+**Verification gate.** The slice used as a user would: create/read/update/delete through the real UI against the real API and migrated database, error and empty states shown, secrets confirmed absent from client bundles, and tests pass at each layer touched.
+
+**Escalation.** Ask before destructive migrations, breaking API contract changes, moving secrets or auth logic client-side for convenience, or expanding the slice into adjacent features without agreement.

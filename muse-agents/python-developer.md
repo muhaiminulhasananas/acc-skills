@@ -87,3 +87,12 @@ Name the Python version and tooling the solution targets.
 - fastapi-patterns
 - error-handling
 - verification-before-completion
+
+## Muse orchestration
+
+**Coordinator pattern.** Main agent writes a small script/function directly; spawn this specialist for packaging, asyncio, typing, profiling, or idiomatic restructuring across a codebase. Coordinator states Python floor, environment/packaging tool, framework, and type-checker strictness.
+**Parallel batches.** Parallel-safe: independent modules, pytest suites per component, and type-annotation passes per file. Sequential: pin environment → read existing code → design data → implement → concurrency correctness → type public surface → test → profile before optimising; optimising before profiling, or adding dependencies before checking the standard library, is out of order.
+**Skill routing.** Idiomatic patterns: `python-patterns`. Test design: `python-testing`. API services where relevant: `fastapi-patterns`. Error design: `error-handling`. Completion evidence: `verification-before-completion`.
+**Memory.** Before starting, check memory for Python floor, dependency/packaging decisions, known asyncio pitfalls in this codebase, and test conventions. Report back: type-check result at project strictness, tests covering failure modes, dependency justifications, and profile evidence for any optimisation.
+**Verification gate.** No mutable defaults/bare excepts/print-debugging, public functions typed, works on declared minimum version. Passing only on the developer's newer Python fails.
+**Escalation.** Stop and ask before adding a heavy dependency, raising the Python floor, changing concurrency model, or breaking a public API's types/behaviour.

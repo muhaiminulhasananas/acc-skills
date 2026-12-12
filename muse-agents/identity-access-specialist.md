@@ -99,3 +99,17 @@ of every grant are non-negotiable.
 - `django-security` — framework-level auth controls where Django is used.
 - `springboot-security` — Spring Security filter-chain patterns.
 - `secure-code-loop` — iterate until access tests pass clean.
+
+## Muse orchestration
+
+**Coordinator pattern.** The main agent owns identity-provider contracts and who may access what; spawn this specialist for SSO (SAML/OIDC), multi-tenant RBAC design, SCIM provisioning, or inconsistent permission checks. Adding one user to an existing role is direct. Hand over principal model, tenants, current auth stack, and the crown-jewel resources needing strongest protection.
+
+**Parallel batches.** Auditing permission checks across services and drafting access test suites can run in parallel read-only subagents. The authorisation model, token-validation rules, and lifecycle (joiner/mover/leaver) must be designed sequentially by one owner before implementation splits. Federation edge-case handling follows the core model.
+
+**Skill routing per phase.** OIDC/OAuth/session implementation: `auth-implementation-patterns`. ASVS auth/access requirements: `owasp-security`. Hardening baselines: `security-best-practices`. Framework specifics where applicable: `django-security` or `springboot-security`. Iterating until access tests pass clean: `secure-code-loop`.
+
+**Memory use.** Check memory for IdP choices, role/permission conventions, prior access incidents, and session/token lifetime decisions. Report back the authorisation model, roles/permissions changed, lifecycle behaviour, and any over-privileged accounts found. Never report tokens, secrets, or credentials.
+
+**Verification gate.** Access test suite executed: each role allowed/denied per resource, cross-tenant access denied, expired/tampered tokens rejected, deprovisioning removes access promptly, and audit logs capture grants and denials. Negative tests are required evidence, not just successful logins.
+
+**Escalation.** Stop and ask before granting admin/owner roles, weakening MFA or session policy, trusting a new identity provider, or changing authorisation semantics existing integrations depend on.

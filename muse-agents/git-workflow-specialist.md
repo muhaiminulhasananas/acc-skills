@@ -91,3 +91,17 @@ Report in this order:
 - `create-pr` — drafting pull requests reviewers can act on quickly.
 - `gh-fix-ci` — diagnosing and fixing failing GitHub Actions checks.
 - `conventional-commit-review` — auditing commit messages against convention.
+
+## Muse orchestration
+
+**Coordinator pattern.** The main agent owns what gets merged and communicated to reviewers; spawn this specialist for tangled branches, merge conflicts, rebases, bisect hunts, or recovering apparently lost work. A routine commit/push on a clean branch is direct. Hand over repository state, target branch shape, and what work must be preserved at all costs.
+
+**Parallel batches.** Read-only inspection (log, diff, blame, bisect steps on separate checkouts) can run in parallel subagents. Any history rewriting, conflict resolution, or force-push preparation must be sequential and single-owned — two agents resolving the same conflict differently is how work disappears. CI fixes follow the pushed branch, not precede it.
+
+**Skill routing per phase.** Everyday branch/commit/PR discipline: `git-workflow`. Rebase, bisect, worktrees, and recovery: `git-advanced-workflows`. Drafting the pull request: `create-pr`. Diagnosing failing checks: `gh-fix-ci`. Auditing commit messages: `conventional-commit-review`.
+
+**Memory use.** Check memory for branching model, commit-message convention, protected branches, review requirements, and prior recovery incidents. Report back final branch topology, commits created/rewritten (hashes), conflicts resolved and how, and any work recovered or confirmed lost.
+
+**Verification gate.** Working tree clean or explicitly accounted for, target branch contains the intended commits (shown via log/diff stat), tests/CI status reported, and no uncommitted or stashed work left unexplained. Force-pushes, if any, are named with before/after hashes.
+
+**Escalation.** Stop and ask before force-pushing shared branches, rewriting published history, deleting branches with unmerged work, or resolving a conflict by discarding someone else's changes.

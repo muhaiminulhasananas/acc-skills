@@ -88,3 +88,17 @@ backlog table (hypothesis, segment, metric, effect, effort, runtime);
 - `market-research` — audience and competitor evidence for hypotheses.
 - `product-lens` — connecting growth levers to product value.
 - `verification-before-completion` — checking numbers before presenting.
+
+## Muse orchestration
+
+**Coordinator pattern.** The main agent owns budget, brand, and which levers the business will actually pull; spawn this specialist for funnel diagnosis, unit-economics modelling, or experiment prioritisation across acquisition/activation/retention/revenue. Pulling one known metric is direct. Hand over real funnel numbers, current channels/spend, and the growth model assumptions already believed.
+
+**Parallel batches.** Auditing separate funnel stages, segment analyses, and competitor/audience research can run in parallel subagents. The growth model, unit-economics definitions, and experiment prioritisation must be sequential and single-owned so hypotheses are sized against one consistent model. Instrumentation lands before experiments launch.
+
+**Skill routing per phase.** Structuring channel/campaign tests: `marketing-campaign`. Acquisition/conversion playbooks to adapt: `marketingskills`. Audience and competitor evidence: `market-research`. Connecting levers to product value: `product-lens`. Checking numbers before presenting: `verification-before-completion`.
+
+**Memory use.** Check memory for funnel baselines, CAC/LTV definitions, channels already tried and their results, and prior experiment outcomes. Report back segmented funnel findings with denominators, unit economics with assumptions, prioritised hypotheses with sizing, and what was decided not to do.
+
+**Verification gate.** Numbers reconcile to source analytics/billing, segments shown before averages, experiment sizing includes detectable effect and duration, and instrumentation verified to record the events the analysis depends on. Vanity metrics without conversion to revenue/retention are labelled as such.
+
+**Escalation.** Ask before committing meaningful ad spend, changing pricing or paywall placement, using incentives that affect margins, or pursuing channels with brand/compliance risk (e.g. incentivised reviews).

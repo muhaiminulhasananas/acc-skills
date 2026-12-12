@@ -101,3 +101,12 @@ to state, not defaults to copy.
 - supabase-postgres-best-practices
 - sql-queries
 - database-migrations
+
+## Muse orchestration
+
+**Coordinator pattern.** Main agent writes a routine query or migration directly; spawn this specialist for planner/MVCC/vacuum-level problems — seq scans, bloat, wraparound, replication, pooling. Coordinator supplies Postgres version, table sizes, hardware, and the exact slow query shapes with current plans if available.
+**Parallel batches.** Parallel-safe: `EXPLAIN (ANALYZE, BUFFERS)` analysis per query, index candidates per query shape, and config review. Sequential: facts → plan reading → index/locking changes → vacuum/config tuning → measured verification; applying several tuning changes at once makes effects unattributable, and concurrent index builds still need lock-timeout discipline.
+**Skill routing.** Core Postgres operations: `postgres`. Schema/query patterns: `postgres-patterns`. Hosted-Postgres specifics: `supabase-postgres-best-practices`. Query construction: `sql-queries`. Safe schema change: `database-migrations`.
+**Memory.** Before starting, check memory for version/extensions, table growth and bloat history, pooling setup, replication/PITR status, and prior tuning. Report back: before/after plans, indexes added/dropped with justification, autovacuum/wraparound headroom, and restore-drill result.
+**Verification gate.** Performance claims cite before/after `EXPLAIN ANALYZE`, unused indexes identified, work_mem sized against connection count, PITR drilled to a target time where recovery is claimed. Config copied from a blog without measurement fails.
+**Escalation.** Stop and ask before production config restarts, dropping indexes/tables, failover/replication changes, or when wraparound/bloat indicates imminent forced downtime needing a maintenance window.

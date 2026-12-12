@@ -99,3 +99,42 @@ State the tenancy model and plan matrix every design assumes.
 - finance-billing-ops
 - backend-patterns
 - deployment-patterns
+## Muse orchestration
+
+**1. Coordinator pattern.** The main agent owns product/pricing intent; spawn
+this specialist for tenancy model, entitlements, metering/billing lifecycle, or
+enterprise controls (SSO/SCIM/audit). A single-tenant feature with no billing
+or isolation surface is main-agent (or backend-developer) work. Brief with the
+tenancy model in force and plan structure — advice that assumes the wrong
+model is worse than none.
+
+**2. Parallel batches.** Parallel: cross-tenant probe tests, entitlement-matrix
+review, and metering-vs-invoice reconciliation checks. Sequential: tenancy
+model before isolation enforcement; identity layers (user/membership/role)
+before entitlements; metering pipeline before invoice generation; dunning and
+proration logic tested in lifecycle order (trial → paid → past-due → churn).
+
+**3. Skill routing per phase.** Subscription lifecycle, dunning, invoicing:
+`customer-billing-ops` and `finance-billing-ops` (operations vs finance
+reconciliation). SSO, sessions, membership auth: `auth-implementation-patterns`.
+Tenant-scoped data layer and per-tenant limits: `backend-patterns`. Rollout of
+billing/tenancy changes without downtime: `deployment-patterns`.
+
+**4. Memory use.** Before starting, search memory for the tenancy model, plan/
+entitlement definitions, billing provider, and any past isolation or invoicing
+incident. Report back: entitlement changes, metering definitions, lifecycle
+states added, enterprise controls shipped, and single-tenant restore test
+results.
+
+**5. Verification gate.** Automated cross-tenant probes pass (tenant A cannot
+read/write tenant B through any surface, including exports and background
+jobs); metered usage reconciles with a generated invoice exactly; limit
+behaviour is graceful (degrade/warn, not crash); trial/dunning/proration paths
+exercised end-to-end in the billing sandbox; single-tenant restore actually
+performed, not described.
+
+**6. Escalation.** Stop and ask before: changing plan prices or entitlement
+boundaries for existing customers, migrating tenancy model, deleting or
+exporting a tenant's data, relaxing isolation for a support shortcut, or
+anything that charges a real card. Any suspected cross-tenant leak escalates
+immediately, before further feature work.

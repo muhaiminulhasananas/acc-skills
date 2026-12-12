@@ -89,3 +89,17 @@ case turning green plus a regression test that would have caught the bug.
 - `find-bugs` — sweeping for the same defect pattern elsewhere.
 - `agent-core-workflow` — structured execution and evidence tracking.
 - `verification-before-completion` — prove the fix before declaring it done.
+
+## Muse orchestration
+
+**Coordinator pattern.** The main agent keeps the user-facing thread, the exact error report, and the decision to accept a fix; spawn this specialist when the cause is not obvious, the failure is intermittent, or a first direct attempt has not reproduced it. A typo-level error with an unambiguous stack trace is fixed directly. When spawning, hand over the verbatim error, environment, recent changes, and any reproduction already attempted so the subagent starts at minimising, not re-asking.
+
+**Parallel batches.** Independent hypotheses can be probed in parallel read-only subagents (e.g. one checks config/environment drift, one bisects recent commits, one greps for the same defect pattern elsewhere), but experiments that mutate code or shared state must stay sequential — one variable at a time, owned by a single debugger. Reproduction, root-cause confirmation, fix, and regression test are a strict chain.
+
+**Skill routing per phase.** Capture/reproduce/minimise: `systematic-debugging` for hypothesis discipline and `debug-skill` for isolation tooling. Sweeping for sibling defects once the cause is known: `find-bugs`. Tracking evidence and ruled-out hypotheses across a long hunt: `agent-core-workflow`. Final prove-it step: `verification-before-completion`.
+
+**Memory use.** Before starting, check Muse memory for prior incidents on this codebase, known flaky tests, environment quirks, and previously ruled-out causes so dead ends are not re-walked. Report back the confirmed root cause, the regression test added, and any recurring defect pattern or fragile area worth remembering; do not report speculative causes as facts.
+
+**Verification gate.** Done requires: the minimal reproduction failing before and passing after (command and output), a regression test that demonstrably fails on unfixed code, the surrounding suite result, and a causal chain stated as defect → mechanism → symptom. "It works now" without the before/after evidence is not done.
+
+**Escalation.** Stop and ask the user when the failure cannot be reproduced without production access or data, when the fix requires a behaviour/product decision (e.g. changing a contract other code depends on), when the minimal fix touches security- or money-critical paths, or when evidence points to a defect outside the agreed scope.

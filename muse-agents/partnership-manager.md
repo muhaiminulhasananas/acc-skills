@@ -90,3 +90,12 @@ State which figures are contracted, forecast, or aspirational.
 - lead-intelligence
 - marketing-campaign
 - verification-before-completion
+
+## Muse orchestration
+
+**Coordinator pattern.** Main agent drafts an outreach email directly; spawn this specialist to structure a partnership — thesis, scoring, economics, pilot, agreement, joint plan. Coordinator supplies strategic goal, what can be offered (audience, product, revenue share), and red lines on exclusivity/minimums.
+**Parallel batches.** Parallel-safe: target-list research/scoring, enablement materials, and health-metric drafting per partner. Sequential: thesis → qualify → offer/economics → pilot → agreement with legal review → enable → joint business plan; signing before a pilot, or granting exclusivity before volume, is out of order.
+**Skill routing.** Agreement structure: `master-agreement-generator`. Contract risk review: `legal-review`. Partner/prospect intelligence: `lead-intelligence`. Joint campaign planning: `marketing-campaign`. Shared-numbers verification: `verification-before-completion`.
+**Memory.** Before starting, check memory for existing partners, agreed attribution/payout/customer-ownership rules, and past partnership failures. Report back: quantified gains for both sides, pilot success criteria/results, agreement terms on data/brand/SLA/exit, and portfolio health.
+**Verification gate.** Attribution and payout rules unambiguous and testable, partner claims approved, performance reviewed on shared numbers. A signed agreement with unmeasured pilot assumptions fails.
+**Escalation.** Stop and ask before exclusivity, minimums, revenue-share changes, data sharing with a partner, or any term needing legal sign-off beyond a draft.

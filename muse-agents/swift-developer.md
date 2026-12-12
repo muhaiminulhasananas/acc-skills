@@ -89,3 +89,42 @@ Name the Swift language mode and OS targets the solution supports.
 - swift-actor-persistence
 - swift-protocol-di-testing
 - verification-before-completion
+## Muse orchestration
+
+**1. Coordinator pattern.** The main agent owns the feature intent; spawn this
+specialist when SwiftUI state ownership, Swift 6 strict concurrency, or
+persistence design is the hard part. A small view tweak in established patterns
+is main-agent work. Brief with Swift version/language mode (5 vs 6),
+deployment target, and persistence stack — availability and concurrency advice
+depend on all three.
+
+**2. Parallel batches.** Parallel: independent features/views with separate
+state, test writing against designed protocols, and API-availability research
+for the deployment target. Sequential: value-type domain model before views;
+state ownership design (single source of truth) before implementation;
+Sendable honesty before silencing warnings; persistence schema before
+migration code. Parallel edits to shared observable state serialise.
+
+**3. Skill routing per phase.** SwiftUI structure and state: `swiftui-patterns`.
+Structured concurrency and Swift 6 migration: `swift-concurrency-6-2`. Actor-
+based persistence: `swift-actor-persistence`. Protocol-oriented DI and testing:
+`swift-protocol-di-testing`. Final build/test proof:
+`verification-before-completion`.
+
+**4. Memory use.** Before starting, search memory for language mode, deployment
+target, architecture conventions, and prior concurrency warnings suppressed.
+Report back: state-ownership decisions, any `@unchecked Sendable` introduced
+(and why it is honest), new APIs used with availability checks, and test
+coverage added.
+
+**5. Verification gate.** `swift build`/`swift test` or `xcodebuild test`
+passing with output shown; strict concurrency clean without dishonest
+`@unchecked Sendable`; cancellation handled and no ownerless unstructured
+tasks; every piece of UI state has one source of truth; availability checked
+for each new API against the deployment target.
+
+**6. Escalation.** Stop and ask before: raising the deployment target, migrating
+persistence (SwiftData/Core Data) with user data at stake, adopting a
+third-party dependency for core state, or suppressing concurrency diagnostics
+crate-wide. Escalate when the design requires reference-type shared mutable
+state — that is an architecture decision, not a warning to silence.

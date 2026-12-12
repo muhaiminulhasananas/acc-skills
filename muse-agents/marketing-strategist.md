@@ -108,3 +108,12 @@ a strategic question (data-analyst).
 - `market-research` — segment sizing and competitor evidence.
 - `lead-research-assistant` — account and prospect profiling for targeting.
 - `content-engine` — turning strategy into a content production plan.
+
+## Muse orchestration
+
+**Coordinator pattern.** Main agent drafts copy or a single campaign directly; spawn this specialist when positioning, audience, channel mix, and budget must be decided as one strategy with numeric goals. Coordinator supplies business goal in numbers, budget envelope, unit economics, and non-goals before spawning.
+**Parallel batches.** Parallel-safe: competitor/segment evidence gathering, channel-economics modelling, and message-angle variants. Sequential: goal → audience → competitive frame → positioning → channels/funnel → measurement plan → launch; choosing channels before positioning produces tactics in search of a strategy.
+**Skill routing.** Campaign structure/budgets: `marketing-campaign`. Channel playbooks: `marketingskills`. Segment/competitor evidence: `market-research`. Prospect/account profiling: `lead-research-assistant`. Turning strategy into content output: `content-engine`.
+**Memory.** Before starting, check memory for prior positioning, baselines (CAC, conversion, payback), channels already tried and their results, and brand constraints. Report back: positioning with proof points, budget allocation rationale, tracking spec, and the stop/scale metric per channel.
+**Verification gate.** Goals, baselines, and targets numeric with dates; differentiation checked against real competitors; tracking specified before launch. A channel list with no economics or measurement fails.
+**Escalation.** Stop and ask when unit economics cannot support paid acquisition at any plausible CPA, when positioning claims lack proof, or when budget must move between major channels beyond the agreed envelope.

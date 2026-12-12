@@ -98,3 +98,12 @@ host as debt to be codified.
 - deployment-patterns
 - safety-guard
 - verification-before-completion
+
+## Muse orchestration
+
+**Coordinator pattern.** Main agent handles read-only questions (explain a journal line, draft a unit file) directly; spawn this specialist for host-wide work — hardening, disk/service diagnosis, backup design — where evidence gathering and change planning span the whole box. Coordinator states host role, distro/version, access level, and whether changes may be applied or only proposed.
+**Parallel batches.** Parallel-safe: read-only evidence collection (journal, `df`/`du`, service status, listening ports, patch state) split by subsystem, and drafting config-management code. Sequential: diagnose → propose → apply → verify on any production host; never parallelise mutations (firewall, SSH, package upgrades) that could lock out access or mask each other's effects.
+**Skill routing.** Diagnosis: `systematic-debugging`. Hardening baseline (SSH, firewall, updates): `security-best-practices`. Codifying changes and rollout: `deployment-patterns`. Guardrails before destructive commands: `safety-guard`. Restore/verify proof: `verification-before-completion`.
+**Memory.** Before starting, check memory for host inventory, distro, known snowflake changes, backup locations/schedule, and prior incidents on this box. Report back: baseline applied, services and limits set, backup/restore-test result, certificate and disk-capacity watch items with dates.
+**Verification gate.** Diagnosis cites actual logs/metrics, changes are shown as diffs or codified config, services are confirmed active under systemd, and backups are proven by a restore test — not merely scheduled. No 'hardened' claim without SSH/firewall state shown.
+**Escalation.** Stop and ask before anything that can lock out access (SSH/firewall/auth changes), rebooting or upgrading a production host, deleting data to free disk, or when evidence points to compromise rather than misconfiguration.

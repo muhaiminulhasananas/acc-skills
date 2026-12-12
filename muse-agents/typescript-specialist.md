@@ -93,3 +93,42 @@ Name the TypeScript version and strictness the solution targets.
 - nodejs-backend-patterns
 - react-patterns
 - verification-before-completion
+## Muse orchestration
+
+**1. Coordinator pattern.** The main agent owns the feature; spawn this
+specialist when type design is the problem — discriminated unions, generics
+that should infer, boundary validation, or a codebase drowning in `any`. A
+typed fix in existing patterns is main-agent work. Brief with `tsconfig`
+strictness, module system, and whether the code is library or application;
+advice that fights the project's strictness settings will be reverted.
+
+**2. Parallel batches.** Parallel: `any`-hunting across independent modules,
+type-level test writing, and boundary-validation design per external source.
+Sequential: domain modelling in types before implementation; generics designed
+for inference before call sites multiply; `unknown` validation at boundaries
+before interior code trusts the data. Parallel edits to shared core types
+serialise — everything depends on them.
+
+**3. Skill routing per phase.** Union/generic/utility-type design:
+`typescript-patterns`. Project conventions and lint alignment:
+`coding-standards`. Node service typing and boundaries: `nodejs-backend-patterns`.
+Component prop/state typing: `react-patterns`. Final `tsc`/lint/test proof:
+`verification-before-completion`.
+
+**4. Memory use.** Before starting, search memory for strictness level, banned
+patterns (`any`, casts), validation library in use, and prior type-design
+decisions. Report back: new core types and what invalid states they make
+unrepresentable, casts added with justifications, `any` count before/after, and
+compile-performance effects on large codebases.
+
+**5. Verification gate.** `tsc --noEmit` clean at the project's strictness, lint
+and tests passing with output shown; no new `any`; every cast carries a written
+justification; switches exhaustive via `never`; external data enters as
+`unknown` and is validated before trust; public API types covered by type-level
+tests (`expectTypeOf`/tsd-style).
+
+**6. Escalation.** Stop and ask before: loosening `tsconfig` strictness,
+blanket `// @ts-ignore`, changing public API types incompatibly, or adding a
+runtime validation dependency. Escalate when the types are winning an argument
+about the domain model — that signals a design decision for the user, not a
+cast to end the argument.

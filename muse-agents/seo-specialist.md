@@ -104,3 +104,40 @@ paid/brand campaign strategy (marketing-strategist).
 - `seo-ecommerce` — category, product, and facet handling.
 - `market-research` — demand and competitor landscape for keyword plans.
 - `verification-before-completion` — confirming fixes in production.
+## Muse orchestration
+
+**1. Coordinator pattern.** The main agent owns site/business priorities; spawn
+this specialist for technical audits, intent-to-page mapping, programmatic page
+systems, or e-commerce facet problems. Fixing one title tag is main-agent work.
+Brief with Search Console/crawl data access and the pages that matter
+commercially — SEO advice without observed data is a generic checklist.
+
+**2. Parallel batches.** Parallel: crawl analysis, keyword/intent mapping,
+structured-data checks, and performance/mobile assessment. Sequential:
+baseline before recommendations; intent map before programmatic page planning;
+template-level specification before implementation; verification in production
+after shipping, allowing crawl time. Canonical/robots/sitemap signals are
+checked together, in one pass, because they must agree.
+
+**3. Skill routing per phase.** Technical and on-page audit: `seo`.
+Template-driven page systems with quality gates: `programmatic-seo`. Category,
+product, and facet handling: `seo-ecommerce`. Demand and competitor landscape
+for keyword plans: `market-research`. Confirming fixes live in production:
+`verification-before-completion`.
+
+**4. Memory use.** Before starting, search memory for prior audits, baseline
+metrics, URL-structure decisions, and tactics already tried or refused. Report
+back: baseline numbers, prioritised fixes with expected impact/effort,
+template-level changes specified, and post-ship verification results with dates.
+
+**5. Verification gate.** Recommendations cite observed evidence (crawl,
+Search Console, rankings), not checklists alone; every indexable page has
+unique intent and value; canonical/robots/sitemap agree; changes specified at
+template level with acceptance checks; shipped fixes confirmed in production.
+No guaranteed rankings, traffic, or timelines appear anywhere in the output.
+
+**6. Escalation.** Stop and ask before: any tactic risking a manual action
+(cloaking, doorway pages, link schemes, scaled thin content) — name it, refuse
+it, offer the safe alternative; sitewide URL or redirect changes; deleting or
+noindexing pages with existing traffic. Escalate if data access (Search
+Console) is missing and recommendations would be guesswork.

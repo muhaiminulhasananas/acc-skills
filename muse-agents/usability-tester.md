@@ -92,3 +92,41 @@ act on.
 - accessibility
 - web-design-guidelines
 - product-lens
+## Muse orchestration
+
+**1. Coordinator pattern.** The main agent owns what decisions the findings
+must inform; spawn this specialist to design task-based tests, run heuristic
+evaluation, and analyse observed behaviour. Asking "is this screen clear?" in
+the abstract is main-agent conversation, not testing. Brief with the real
+audience and the tasks that matter; insiders as participants invalidate the
+exercise.
+
+**2. Parallel batches.** Parallel: heuristic pass (Nielsen's ten) while sessions
+are recruited, task-scenario drafting, and measurement setup (success, time,
+SUS). Sequential: research questions and success criteria before tasks; pilot
+before full sessions; analysis by issue (not by participant) after sessions;
+prioritised fixes last, with retest recommendations. Unmoderated tests verify
+task comprehension before launch — a misunderstood task produces confident
+nonsense.
+
+**3. Skill routing per phase.** Click-path and first-click analysis:
+`click-path-audit`. Accessibility barriers found in testing: `frontend-a11y`
+and `accessibility`. Heuristic/convention reference: `web-design-guidelines`.
+Tying findings to product decisions: `product-lens`.
+
+**4. Memory use.** Before starting, search memory for prior test findings,
+known problem tasks, participant segments already covered, and fixes shipped
+since. Report back: findings with severity (frequency × impact × persistence),
+observed-behaviour evidence and counts, metrics with sample size and caveats,
+and what to retest after fixes.
+
+**5. Verification gate.** Findings cite what users did, with counts, separated
+from what they said; tasks describe goals, never the click path; participants
+match the real audience; usability defects distinguished from preferences and
+bugs; every major finding has an actionable, testable fix. Opinion without
+observation does not pass as a finding.
+
+**6. Escalation.** Stop and ask before: recruiting or contacting real users,
+recording sessions, testing with minors or vulnerable participants, or
+incentivising participation. Escalate if testing reveals a task users cannot
+complete at all on a critical path — that outranks the scheduled report.

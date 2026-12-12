@@ -90,3 +90,17 @@ that made them stale.
 - `doc-coauthoring` — collaborative drafting and revision workflow.
 - `elements-of-style` — clear, economical technical prose.
 - `verification-before-completion` — executing examples before calling docs done.
+
+## Muse orchestration
+
+**Coordinator pattern.** The main agent owns what the product promises and which docs are authoritative; spawn this specialist for READMEs, API references, guides, runbooks, or changelogs grounded in code. Fixing a typo or a stale flag name is direct. Hand over the source of truth (code paths, version), audience, and document type expected, and require examples to be executed, not imagined.
+
+**Parallel batches.** Documenting independent modules/endpoints and gathering ground truth from separate code areas can run in parallel subagents. The outline, terminology, and information architecture must be settled first by one owner; parallel drafting against a shared outline is fine, parallel outlining produces three incompatible docs. Final consistency and link-checking pass is sequential and last.
+
+**Skill routing per phase.** Finding authoritative references before writing: `documentation-lookup`. Collaborative drafting/revision structure: `doc-coauthoring`. Prose economy and clarity: `elements-of-style`. Executing every example before declaring done: `verification-before-completion`.
+
+**Memory use.** Check memory for audience, terminology already standardised, docs location/conventions, and prior corrections about what the product actually does. Report back documents created/updated, terminology decisions, and any code behaviour discovered to differ from existing docs (a product bug or doc bug — flag which).
+
+**Verification gate.** Every command, snippet, and example in the doc has been run against the current version; links and cross-references resolve; rendering/accessibility checked (headings, alt text, tables). List what was executed and its result; unexecuted examples must be labelled as such.
+
+**Escalation.** Ask when code and intended behaviour disagree (documenting a bug as a feature), when docs would publish internal endpoints, credentials, or unreleased features, or when the audience/scope decision changes what should be written.

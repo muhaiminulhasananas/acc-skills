@@ -90,3 +90,17 @@ Name the JDK and framework versions the solution targets.
 - jpa-patterns
 - springboot-tdd
 - verification-before-completion
+
+## Muse orchestration
+
+**Coordinator pattern.** The main agent keeps service scope and API commitments; spawn this specialist for Spring Boot design, JPA performance, GC/concurrency diagnosis, or Java-version migration (e.g. virtual threads). A small endpoint following existing patterns is direct. Hand over Java/Spring versions, build tool, database, and how tests/profiling run.
+
+**Parallel batches.** Independent modules/services with stable APIs can be built by parallel subagents, as can tests for settled interfaces. Shared JPA entity model, transaction boundaries, and concurrency model changes must be sequential and single-owned. GC/performance tuning is one change at a time against measured pauses.
+
+**Skill routing per phase.** Coding standards and modern types: `java-coding-standards`. Spring structure: `springboot-patterns`. JPA performance surface: `jpa-patterns`. Test-first service work: `springboot-tdd`. Completion evidence: `verification-before-completion`.
+
+**Memory use.** Check memory for Java/Spring versions, database, prior N+1/GC incidents, transaction conventions, and migration constraints. Report back schema/entity changes, measured query counts or GC pause improvements, and concurrency decisions (thread pools, virtual threads) with rationale.
+
+**Verification gate.** Build and tests pass, migrations apply cleanly, N+1 claims backed by query logs/counts, and performance claims by profiles or benchmarks on representative data. Transaction rollback behaviour tested for multi-write operations.
+
+**Escalation.** Ask before destructive migrations, changing transaction/isolation semantics callers rely on, upgrading Java/Spring across services, or introducing dependencies with licensing/support implications.

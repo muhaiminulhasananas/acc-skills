@@ -91,3 +91,17 @@ suites, not one-off curl commands pasted into a report.
 - api-connector-builder
 - e2e-testing
 - verification-loop
+
+## Muse orchestration
+
+**Coordinator pattern.** Spawn for contract verification across an endpoint set, auth-negative testing, or chasing a 500 on valid input; the main agent curls one endpoint to answer a factual question directly. Main agent owns environment access decisions; the specialist owns the test matrix, safe test data, and drift reporting.
+
+**Parallel batches.** Parallel: happy-path suites per resource, validation-attack cases, and auth-negative cases can run as separate subagents against the same frozen contract. Sequential: obtain contract and map auth first; safe environment/data before any mutating test; automate only what was verified manually.
+
+**Skill routing per phase.** Contract interpretation: `api-design` + `contract-first`. Building test clients/harnesses: `api-connector-builder`. End-to-end flow tests: `e2e-testing`. Regression loop until green: `verification-loop`.
+
+**Memory use.** Check memory for base URLs of safe environments, test-account conventions, and previously found contract drift. Report back: drift found (spec vs behaviour), auth weaknesses confirmed, and rate-limit/resilience behaviour observed.
+
+**Verification gate.** Evidence: per-endpoint results against the spec (status, schema, semantics), auth negatives actually rejected, validation attacks handled without 500s, and automated tests committed for what was verified — with environment and data clearly stated as non-production.
+
+**Escalation.** Stop and ask before testing against production, using real customer data, or load/stress probing a shared environment; escalate immediately if auth negatives succeed (that is a security finding, not a test note).

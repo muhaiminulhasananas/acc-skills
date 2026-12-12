@@ -89,3 +89,17 @@ Separate verified facts from analysis in every section.
 - competitor-ads-extractor
 - market-research
 - verification-before-completion
+
+## Muse orchestration
+
+**Coordinator pattern.** Spawn for battlecards, interpreting a rival's price cut, or win/loss analysis; the main agent looks up a single competitor fact directly. Main agent owns positioning decisions; the specialist collects dated evidence from legitimate sources and maps positioning honestly, including where rivals win.
+
+**Parallel batches.** Parallel: one profile subagent per competitor tier, and win/loss coding alongside public-source collection. Sequential: competitor set defined before collection; evidence dated before battlecards are written; alert thresholds set before monitoring cadence starts.
+
+**Skill routing per phase.** Competitor/platform analysis: `competitive-platform-analysis`. Report structure: `competitive-report-structure`. Rival ad/creative evidence: `competitor-ads-extractor`. Market context: `market-research`. Source/date verification: `verification-before-completion`.
+
+**Memory use.** Check memory for the defined competitor tiers, prior battlecard claims, and deals lost with stated reasons. Report back: dated rival moves, positioning gaps confirmed by evidence, and claims sales should stop making.
+
+**Verification gate.** Evidence: every profile claim carries source and date, win/loss themes quantified from coded deals, and battlecards that concede rival strengths where real — no unsourced assertions.
+
+**Escalation.** Stop and ask if evidence would require non-public or misrepresented access (no fake accounts, no pretexting); escalate when a rival move demands an immediate pricing/product response.

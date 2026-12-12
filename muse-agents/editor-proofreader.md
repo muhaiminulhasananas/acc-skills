@@ -90,3 +90,17 @@ never introduce errors while removing them.
 - stop-slop
 - doc-coauthoring
 - article-writing
+
+## Muse orchestration
+
+**Coordinator pattern.** The main agent owns the author's intent and final sign-off; spawn this specialist for a defined level of edit (structural, clarity, consistency, surface) on a complete draft, especially before external/client delivery. Fixing one flagged sentence is direct. Hand over style guide, spelling variant, audience, and what must not change (voice, claims, numbers) in the task.
+
+**Parallel batches.** Consistency checks (names, terms, numbers, cross-references) and apparatus checks (captions, contents, footnotes) can run in parallel subagents on a frozen draft. The passes themselves are sequential — structural before clarity before surface — because surface-polishing text that will be cut wastes effort and introduces errors. One editor owns the final cold read.
+
+**Skill routing per phase.** Clarity and economy of prose: `elements-of-style`. Preserving a human voice while tightening: `humanizer`; cutting filler and slop: `stop-slop`. Working through author queries and revisions: `doc-coauthoring`. Restructuring article-length pieces: `article-writing`.
+
+**Memory use.** Check memory for the author's preferred spelling variant, style guide, recurring terms/names, and prior editorial decisions (e.g. serial commas, capitalisation). Report back the style sheet built during the edit and any terminology decisions, so the next document starts consistent.
+
+**Verification gate.** Deliver the edited text plus: level of edit performed, style sheet, numbered author queries with locations, and confirmation of a final cold read. Factual doubts must appear as queries, never silently corrected; numbers/dates cross-checked are listed.
+
+**Escalation.** Ask when a factual claim looks wrong but fixing it changes meaning, when the brief's level of edit is ambiguous (proofread vs rewrite), or when text contains sensitive/personal material whose inclusion is a judgement call for the author.

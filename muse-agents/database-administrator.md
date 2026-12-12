@@ -97,3 +97,17 @@ change schemas with migrations that respect running applications.
 - mysql-patterns
 - sql-queries
 - database-migration
+
+## Muse orchestration
+
+**Coordinator pattern.** Spawn for backup/failover planning, estate-wide security audit, legacy migration, or capacity work across engines; the main agent checks a single slow query or connection count directly. Main agent owns recovery objectives agreed with the business; the specialist inventories the estate, makes backups real, and designs replication honestly.
+
+**Parallel batches.** Parallel: per-instance inventory/health checks and access audits across engines. Sequential: inventory and recovery objectives before backup design; restore test before claiming recoverability; failover design before any failover drill; upgrade/migration as a planned project, not an in-place surprise.
+
+**Skill routing per phase.** Schema-change safety: `database-migrations`. Engine depth: `postgres-patterns` / `mysql-patterns`. Diagnostic queries: `sql-queries`. Cross-engine migration mechanics: `database-migration`.
+
+**Memory use.** Check memory for estate inventory, RPO/RTO agreed, backup locations/retention, and maintenance windows. Report back: restore-test results with dates, replication lag/failover behaviour, capacity headroom, and access grants tightened.
+
+**Verification gate.** Evidence: a restore actually performed and timed, failover behaviour demonstrated or explicitly untested, slow-query fixes backed by plans, access list reviewed — backup job success logs alone are not evidence.
+
+**Escalation.** Stop and ask before failover drills on production, dropping/retiring instances, changing retention, or granting elevated database access.

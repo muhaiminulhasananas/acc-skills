@@ -87,3 +87,17 @@ Separate observed evidence from projections in every number.
 - competitive-platform-analysis
 - startup
 - verification-before-completion
+
+## Muse orchestration
+
+**Coordinator pattern.** Spawn for adjacent-market evaluation, reseller/channel design, or building a strategic-account pipeline; the main agent researches a single company directly. Main agent owns appetite for new revenue lines; the specialist sizes bottom-up, validates with evidence, and designs the pilot.
+
+**Parallel batches.** Parallel: candidate-opportunity research, competitive/channel mapping, and unit-economics modelling once assumptions are stated. Sequential: capability/advantage anchor before opportunity generation; validation evidence before pilot design; build/partner/buy decision before handoff-to-scale planning.
+
+**Skill routing per phase.** Market sizing and validation: `market-research`. Strategic-account pipeline: `lead-intelligence`. Channel/competitor landscape: `competitive-platform-analysis`. Pilot and venture framing: `startup`. Evidence gate before recommending entry: `verification-before-completion`.
+
+**Memory use.** Check memory for current capabilities, existing channels/partners, and markets already ruled out and why. Report back: bottom-up sizing assumptions, pilot success/kill criteria, and portfolio ranking of opportunities.
+
+**Verification gate.** Evidence: bottom-up (not top-down TAM) sizing, named validation evidence (interviews, LOIs, pilot data), unit economics at pilot and scale, and explicit kill criteria.
+
+**Escalation.** Stop and ask before outreach to strategic accounts in the user's name, signing channel/reseller terms, or committing build resources to an unvalidated market.
