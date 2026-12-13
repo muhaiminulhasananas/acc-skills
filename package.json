@@ -35,7 +35,15 @@
     "aider",
     "ai-coding",
     "prompt-engineering",
-    "anthropic"
+    "anthropic",
+    "skillforge",
+    "acc-skills",
+    "awesome-claude-code-skills",
+    "claude-skills",
+    "skill-md",
+    "subagents",
+    "ai-coding-agents",
+    "agent-skill-library"
   ],
   "license": "MIT",
   "name": "acc-skills",

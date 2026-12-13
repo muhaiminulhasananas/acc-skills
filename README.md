@@ -1078,6 +1078,20 @@ If SkillForge saves you time, a ⭐ star helps other builders find it.
 
 [![Star History Chart](https://api.star-history.com/svg?repos=muhaiminulhasananas/acc-skills&type=Date)](https://star-history.com/#muhaiminulhasananas/acc-skills&Date)
 
+## Frequently asked questions
+
+### How do I install Claude Code skills?
+Run `npx acc-skills` to install all 512 skills and 163 agents, or `npx skills add muhaiminulhasananas/acc-skills` to install straight from GitHub. Restart Claude Code afterwards.
+
+### What is ACC Skills / SkillForge?
+SkillForge (ACC Skills — Awesome Claude Code Skills) is a free, open-source library of 512 `SKILL.md` agent skills plus 163 specialist subagents for Claude Code, Muse, Cursor, Codex, Gemini CLI and other AI coding agents.
+
+### Are these agent skills free?
+Yes. SkillForge is MIT-licensed, free for personal and commercial use, needs no API key, and works offline after install.
+
+### Which AI coding agents do these skills work with?
+Claude Code, Muse, Claude AI, Cursor, Codex, Gemini CLI, GitHub Copilot, Windsurf, Cline, Aider, Antigravity and any agent that reads `SKILL.md` files.
+
 ## Keywords
 
 ACC Skills, Awesome Claude Code Skills, SkillForge, Muse agents, Muse skills, Claude skills, Claude Code skills, AI agent skills, SKILL.md, agent skills library, install Claude skills, awesome Claude skills, AI coding agent, prompt engineering skills, deep research skill, code review skill, debugging skill, YouTube automation skill, SEO skills, video editing skills, free AI skills, open source agent skills.
